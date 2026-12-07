@@ -1,0 +1,153 @@
+/* JURIVA Phase 01 — motion + interaction layer. Loaded after app.css.
+   Motion is used only to explain change: where something came from, that the system is working, or what to look at.
+   Every rule has a reduced-motion fallback (OS setting or Themes & reading > Reduce motion). */
+:root {
+  --dur-1:120ms;   /* hover, press, colour changes */
+  --dur-2:180ms;   /* modals, toasts, small reveals */
+  --dur-3:240ms;   /* page enter, bottom sheets, theme cross-fade */
+  --dur-4:320ms;   /* progress width, large panels */
+  --ease-out:cubic-bezier(.2,.8,.2,1);   /* things arriving */
+  --ease-std:cubic-bezier(.4,0,.2,1);    /* things changing in place */
+  --ease-in:cubic-bezier(.4,0,1,1);      /* things leaving */
+  --tint:color-mix(in srgb, var(--accent) 9%, transparent);
+  --ring:0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
+  --lift:0 10px 28px rgba(0,0,0,.30);
+}
+
+/* ---------- Keyframes ---------- */
+@keyframes jv-enter { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@keyframes jv-fade { from { opacity:0; } to { opacity:1; } }
+@keyframes jv-pop { from { opacity:0; transform:translateY(8px) scale(.97); } to { opacity:1; transform:none; } }
+@keyframes jv-sheet { from { transform:translateY(100%); } to { transform:none; } }
+@keyframes jv-toast { from { opacity:0; transform:translate(-50%,12px); } to { opacity:1; transform:translate(-50%,0); } }
+@keyframes jv-msg { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+@keyframes jv-indet { from { transform:translateX(-110%); } to { transform:translateX(260%); } }
+@keyframes jv-shimmer { from { background-position:200% 0; } to { background-position:-200% 0; } }
+@keyframes jv-dots { 0%,80%,100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-2px); } }
+@keyframes jv-spin { to { transform:rotate(360deg); } }
+@keyframes jv-edge { 0%,100% { opacity:1; } 50% { opacity:.45; } }
+@keyframes jv-flash { 0% { box-shadow:0 0 0 0 rgba(255,200,60,.95); } 100% { box-shadow:0 0 0 12px rgba(255,200,60,0); } }
+
+/* ---------- 1. Page enter (route change only, not on modal open / resize) ---------- */
+.page { animation:jv-enter var(--dur-3) var(--ease-out) both; }
+[data-same] .page { animation:none; }
+
+/* ---------- 2. Overlays ---------- */
+.scrim { animation:jv-fade var(--dur-2) var(--ease-std) both; }
+.modal { animation:jv-pop var(--dur-2) var(--ease-out) both; }
+.toast { animation:jv-toast var(--dur-2) var(--ease-out) both; }
+.toast.out { opacity:0; transform:translate(-50%,8px); transition:opacity var(--dur-2) var(--ease-in), transform var(--dur-2) var(--ease-in); }
+
+/* ---------- 3. AI working / streaming ---------- */
+.msgs .new { animation:jv-msg var(--dur-2) var(--ease-out) both; }
+.bar.indet { position:relative; } .bar.indet i { width:40%; animation:jv-indet 1.2s var(--ease-std) infinite; }
+.bar i { transition:width var(--dur-4) var(--ease-std); }
+.dots { display:inline-flex; gap:3px; margin-left:4px; } .dots i { width:5px; height:5px; border-radius:50%; background:currentColor; animation:jv-dots 1.2s infinite; }
+.dots i:nth-child(2) { animation-delay:.15s; } .dots i:nth-child(3) { animation-delay:.3s; }
+.skel { border-radius:6px; height:12px; background:linear-gradient(90deg,var(--hover) 25%,var(--raised) 50%,var(--hover) 75%); background-size:200% 100%; animation:jv-shimmer 1.4s linear infinite; }
+.spin svg.i { animation:jv-spin 1s linear infinite; }
+
+/* ---------- 4. Attention: citation target, scanner ---------- */
+.paper mark.flash { animation:jv-flash 900ms var(--ease-out) 2; }
+.camera .edge { animation:jv-edge 1.6s ease-in-out infinite; }
+.shutter { transition:transform var(--dur-1) var(--ease-std); } .shutter:active, .shutter.is-active { transform:scale(.9); }
+
+/* ---------- 5. State changes in place (colour / position, never layout jumps) ---------- */
+body, .side, .main, .card, .btn, .chip, .nav, .input, .seg button, .li, .table td, .mtop, .bnav, .paper, .themecard, .choice, .sel, .searchbox, .cal .d, .iconbtn {
+  transition:background-color var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std),
+             box-shadow var(--dur-1) var(--ease-std), transform var(--dur-1) var(--ease-std), opacity var(--dur-1) var(--ease-std);
+}
+html.theme-fade body, html.theme-fade .side, html.theme-fade .main, html.theme-fade .card { transition-duration:var(--dur-3); }
+.switch::after { transition:left var(--dur-1) var(--ease-std), background-color var(--dur-1); }
+
+/* =============================== HOVER, PRESS, FOCUS ===============================
+   .is-hover / .is-active / .is-focus mirror :hover / :active / :focus-visible so the states gallery (#/states) can show them statically. */
+/* Navigation */
+.nav:hover, .nav.is-hover { background:var(--hover); }
+.nav:hover svg.i, .nav.is-hover svg.i { color:var(--accent); }
+.nav.on:hover { background:var(--selected); }
+.nav:active, .nav.is-active { background:var(--selected); }
+.switch { display:inline-block; vertical-align:middle; }
+.bnav a:hover { color:var(--text); }
+
+/* Buttons */
+.btn:hover, .btn.is-hover { background:var(--hover); border-color:var(--control); }
+.btn:active, .btn.is-active { transform:translateY(1px); }
+.btn:not(.pri):not(.danger):active, .btn:not(.pri):not(.danger).is-active { background:var(--selected); border-color:var(--control); }
+.btn.danger:active, .btn.danger.is-active { background:color-mix(in srgb, var(--err) 32%, var(--err-bg)); }
+.btn.pri:hover, .btn.pri.is-hover { background:var(--accent-h); border-color:var(--accent-h); box-shadow:0 4px 14px color-mix(in srgb, var(--accent) 35%, transparent); }
+.btn.pri:active, .btn.pri.is-active { background:var(--accent-p); border-color:var(--accent-p); box-shadow:none; transform:translateY(1px); }
+.btn.ghost:hover, .btn.ghost.is-hover { background:var(--hover); border-color:transparent; }
+.btn.danger:hover, .btn.danger.is-hover { background:color-mix(in srgb, var(--err) 22%, var(--err-bg)); border-color:transparent; }
+.btn:focus-visible, .btn.is-focus, .iconbtn.is-focus, .chip.is-focus, .nav.is-focus { outline:2px solid var(--accent); outline-offset:2px; }
+.btn[disabled], .btn.disabled, .btn.disabled:hover { background:transparent; border-color:var(--divider); color:var(--disabled); cursor:not-allowed; box-shadow:none; transform:none; }
+.send:hover, .send.is-hover { background:var(--accent-h); transform:scale(1.05); }
+.send:active, .send.is-active { background:var(--accent-p); transform:scale(.96); }
+.iconbtn:active, .iconbtn.is-active { background:var(--selected); }
+.iconbtn.is-hover { background:var(--hover); color:var(--text); }
+
+/* Cards, rows, tables */
+.card.click:hover, .card.click.is-hover { border-color:var(--control); transform:translateY(-2px); box-shadow:var(--lift); }
+.card.click:active, .card.click.is-active { transform:translateY(0); box-shadow:none; }
+a.li { border-radius:8px; } a.li:hover, .li.is-hover { background:var(--tint); }
+.table tbody tr:hover td, .table tbody tr.is-hover td { background:color-mix(in srgb, var(--hover) 55%, transparent); }
+.newcard:hover, .newcard.is-hover { border-color:var(--accent); color:var(--text); background:var(--tint); }
+.themecard:hover, .themecard.is-hover, .choice:hover, .choice.is-hover { border-color:var(--control); }
+.cal .d:hover, .cal .d.is-hover { border-color:var(--control); background:var(--raised); }
+.cal .ev { cursor:pointer; } .cal .ev:hover { filter:brightness(1.15); }
+.sect:hover, .sect.is-hover { background:var(--hover); }
+.drop.is-drag, .drop:hover { border-color:var(--accent); background:var(--tint); color:var(--text); }
+
+/* Chips, selectors, links */
+.chip:hover, .chip.is-hover { border-color:var(--control); background:var(--hover); }
+.chip.src:hover, .chip.src.is-hover { border-color:var(--link); text-decoration:underline; text-underline-offset:3px; }
+.sel:hover, .sel.is-hover, .searchbox:hover, .searchbox.is-hover { border-color:var(--control); }
+.seg button:not(.on):hover, .seg button.is-hover { color:var(--text); background:color-mix(in srgb, var(--raised) 55%, transparent); }
+a:not(.btn):not(.nav):not(.chip):not(.li):not(.card):not(.searchbox):hover { text-decoration-thickness:2px; }
+.para-ref:hover { color:var(--accent-h); }
+
+/* Form controls */
+.input:hover, .input.is-hover { border-color:var(--text2); }
+.input:focus, .input.is-focus { outline:none; border-color:var(--accent); box-shadow:var(--ring); }
+.input.is-error { border-color:var(--err); box-shadow:0 0 0 3px color-mix(in srgb, var(--err) 25%, transparent); }
+.switch:not(.lock):hover, .switch.is-hover { border-color:var(--text2); }
+.composer:focus-within, .composer.is-focus { border-color:var(--accent); box-shadow:var(--ring); }
+
+/* Tooltips: icon-only controls get a label after a 400 ms hover-intent delay. */
+[data-tip] { position:relative; }
+[data-tip]:hover::after, [data-tip].is-hover::after, [data-tip]:focus-visible::after {
+  content:attr(data-tip); position:absolute; bottom:calc(100% + 8px); left:50%; transform:translateX(-50%);
+  background:var(--text); color:var(--canvas); font-size:12px; font-weight:500; line-height:1.35; padding:5px 9px; border-radius:6px;
+  white-space:nowrap; pointer-events:none; z-index:60; box-shadow:0 6px 18px rgba(0,0,0,.35); animation:jv-fade var(--dur-1) var(--ease-out) 400ms both;
+}
+.tip-wide[data-tip]:hover::after, .tip-wide[data-tip].is-hover::after, .tip-wide[data-tip]:focus-visible::after { white-space:normal; width:280px; text-align:left; font-family:Georgia,serif; font-size:12.5px; }
+.side [data-tip]:hover::after, .side [data-tip].is-hover::after, .side [data-tip]:focus-visible::after { left:calc(100% + 10px); bottom:auto; top:50%; transform:translateY(-50%); }
+.is-hover[data-tip]::after { animation-delay:0ms; }
+
+/* Touch devices: no sticky hover lifts; press feedback instead. */
+@media (hover:none) {
+  .card.click:hover { transform:none; box-shadow:none; }
+  [data-tip]:hover::after { display:none; }
+  .btn:active, .chip:active, .card.click:active, .nav:active, a.li:active { background:var(--selected); }
+}
+
+/* Mobile: dialogs arrive as bottom sheets. */
+@media (max-width:767px) { .modal { animation:jv-sheet var(--dur-3) var(--ease-out) both; } }
+
+/* ---------- Reduced motion: keep feedback (colour) but drop movement ---------- */
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation-duration:1ms !important; animation-iteration-count:1 !important; transition-duration:1ms !important; scroll-behavior:auto !important; }
+  .card.click:hover, .send:hover { transform:none; }
+}
+html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration:1ms !important; animation-iteration-count:1 !important; transition-duration:1ms !important; }
+html[data-motion="reduce"] .card.click:hover { transform:none; }
+
+/* Documentation helper: ?freeze=<ms> pauses every animation at that moment (used to make storyboard frames). */
+html[data-freeze] *, html[data-freeze] *::before, html[data-freeze] *::after { animation-play-state:paused !important; animation-delay:var(--freeze) !important; transition:none !important; }
+
+/* ---------- States gallery (#/states) ---------- */
+.states-row { display:grid; grid-template-columns:150px repeat(5,minmax(0,1fr)); gap:14px; align-items:center; padding:12px 0; border-bottom:1px solid var(--divider); }
+.states-row .lab { font-size:.86em; color:var(--text2); font-weight:600; }
+.states-head { font-size:.74em; text-transform:uppercase; letter-spacing:.08em; color:var(--text2); font-weight:700; }
+@media (max-width:1199px) { .states-row { grid-template-columns:110px repeat(5,minmax(0,1fr)); gap:8px; } .states-row .btn { padding:7px 9px; font-size:.82em; } }
+@media (max-width:767px) { .states-row { grid-template-columns:repeat(3,minmax(0,1fr)); } .states-row .lab { grid-column:1 / -1; } .states-head { display:none; } }
