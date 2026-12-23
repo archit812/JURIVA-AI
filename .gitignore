@@ -1,0 +1,9 @@
+/app/premium/
+
+__pycache__/
+.env
+.env.*
+
+/src-tauri/target/
+/src-tauri/gen/
+/node_modules/

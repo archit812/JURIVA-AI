@@ -1,0 +1,981 @@
+//! An archive holds only saved personal cases. The encrypted header binds the
+//! count, followed by each case and its attachments in document order.
+use super::*;
+use std::{
+    collections::HashSet,
+    fs::File,
+    io::{Read, Seek, Write},
+    path::PathBuf,
+};
+use tauri_plugin_dialog::DialogExt;
+use tempfile::NamedTempFile;
+
+const MAGIC: &[u8; 8] = b"JURIVA01";
+const BAD: &str = "Cannot verify this backup. Check its password, version and file integrity.";
+const IO: &str = "Could not read or write the backup. Check the destination and available space.";
+const INVALID_RECORD: &str = "A case or attachment is incomplete. No cases were imported.";
+const MAX_CASE: usize = 64 * 1024 * 1024;
+const KEEP: usize = 3;
+fn io<T>(_: T) -> String {
+    IO.into()
+}
+fn bad<T>(_: T) -> String {
+    BAD.into()
+}
+
+struct Archive<'a> {
+    file: &'a mut File,
+    key: Key,
+    context: String,
+    index: u64,
+}
+impl<'a> Archive<'a> {
+    fn start(
+        file: &'a mut File,
+        s: &Session,
+        password: Option<&str>,
+        writing: bool,
+    ) -> Result<Self> {
+        let mut salt = [0u8; 16];
+        if writing {
+            salt = bytes();
+            file.write_all(MAGIC).map_err(io)?;
+            file.write_all(&salt).map_err(io)?;
+        } else {
+            file.rewind().map_err(io)?;
+            let mut magic = [0u8; 8];
+            file.read_exact(&mut magic).map_err(bad)?;
+            if &magic != MAGIC {
+                return Err(BAD.into());
+            }
+            file.read_exact(&mut salt).map_err(bad)?;
+        }
+        let key = match password {
+            Some(p) => {
+                validate_password(p)?;
+                derive(p, &salt)?
+            }
+            None => s.key.clone(),
+        };
+        let context = format!(
+            "backup/1/{}/{}",
+            if password.is_some() {
+                "portable"
+            } else {
+                "local"
+            },
+            URL_SAFE_NO_PAD.encode(salt)
+        );
+        Ok(Self {
+            file,
+            key,
+            context,
+            index: 0,
+        })
+    }
+    fn aad(&mut self) -> String {
+        self.index += 1;
+        format!("{}/{}", self.context, self.index)
+    }
+    fn write(&mut self, raw: &[u8]) -> Result<()> {
+        if raw.len() > MAX_CASE {
+            return Err("Case exceeds the 64 MiB backup record limit.".into());
+        }
+        let label = self.aad();
+        let blob = seal(&self.key, &label, raw)?;
+        self.file
+            .write_all(&(blob.len() as u32).to_be_bytes())
+            .map_err(io)?;
+        self.file.write_all(&blob).map_err(io)
+    }
+    fn read(&mut self, limit: usize) -> Result<Zeroizing<Vec<u8>>> {
+        let mut n = [0; 4];
+        self.file.read_exact(&mut n).map_err(bad)?;
+        let size = u32::from_be_bytes(n) as usize;
+        if size < 28 || size > limit + 28 {
+            return Err(BAD.into());
+        }
+        let mut blob = vec![0; size];
+        self.file.read_exact(&mut blob).map_err(bad)?;
+        let label = self.aad();
+        open(&self.key, &label, &blob).map_err(bad)
+    }
+}
+
+fn records(v: &Value) -> Result<&Vec<Value>> {
+    v.as_array().ok_or_else(|| INVALID_RECORD.into())
+}
+// Records introduced by 0.6 are optional on old vaults. Only case-local
+// document identifiers may be referenced, including on a portable import.
+pub(super) fn validate_register(v: &Value) -> Result<()> {
+    if let Some(title) = v.get("mainTitle") {
+        if title.as_str().is_none_or(|s| s.trim().is_empty()) {
+            return Err(INVALID_RECORD.into());
+        }
+    }
+    let mut threads = std::collections::HashSet::new();
+    if let Some(items) = v.get("threads") {
+        for thread in records(items)? {
+            let id = checked_id(field(thread, "id")?)?;
+            if id == "main"
+                || id.bytes().all(|b| b.is_ascii_digit())
+                || !threads.insert(id)
+                || field(thread, "title")?.trim().is_empty()
+            {
+                return Err(INVALID_RECORD.into());
+            }
+        }
+    }
+    if let Some(chat) = v.get("chat") {
+        for turn in records(chat)? {
+            if let Some(thread) = turn.get("thread") {
+                if !threads.contains(thread.as_str().ok_or(INVALID_RECORD)?) {
+                    return Err(INVALID_RECORD.into());
+                }
+            }
+        }
+    }
+    if let Some(activity) = v.get("activity") {
+        for event in records(activity)? {
+            field(event, "label")?;
+            if !event["at"].is_u64() {
+                return Err(INVALID_RECORD.into());
+            }
+        }
+    }
+    let Some(reg) = v.get("register") else {
+        return Ok(());
+    };
+    let reg = reg.as_object().ok_or(INVALID_RECORD)?;
+    let docs = records(&v["docs"])?
+        .iter()
+        .filter_map(|d| d["id"].as_str())
+        .collect::<HashSet<_>>();
+    for (group, rows) in reg {
+        if !matches!(
+            group.as_str(),
+            "people" | "events" | "exhibits" | "tasks" | "hearings" | "closures"
+        ) {
+            return Err(INVALID_RECORD.into());
+        }
+        let mut ids = HashSet::new();
+        let mut numbers = HashSet::new();
+        for r in records(rows)? {
+            if !ids.insert(checked_id(field(r, "id")?)?) || field(r, "title")?.trim().is_empty() {
+                return Err(INVALID_RECORD.into());
+            }
+            for (key, value) in r.as_object().ok_or(INVALID_RECORD)? {
+                let valid = match key.as_str() {
+                    "bundle" | "informed" | "done" => value.is_boolean(),
+                    "updated" => value.is_u64(),
+                    "responses" if group == "exhibits" => {
+                        let mut ids = HashSet::new();
+                        for response in records(value)? {
+                            let id = checked_id(field(response, "id")?)?;
+                            if !ids.insert(id)
+                                || field(response, "party")?.trim().is_empty()
+                                || !response
+                                    .as_object()
+                                    .ok_or(INVALID_RECORD)?
+                                    .values()
+                                    .all(Value::is_string)
+                            {
+                                return Err(INVALID_RECORD.into());
+                            }
+                            if let Some(file) =
+                                response["pleading"].as_str().filter(|v| !v.is_empty())
+                            {
+                                if !docs.contains(file) {
+                                    return Err(INVALID_RECORD.into());
+                                }
+                            }
+                        }
+                        true
+                    }
+                    _ => value.is_string(),
+                };
+                if !valid {
+                    return Err(INVALID_RECORD.into());
+                }
+            }
+            if matches!(group.as_str(), "events" | "hearings" | "closures")
+                && field(r, "date")?.is_empty()
+            {
+                return Err(INVALID_RECORD.into());
+            }
+            if group == "exhibits" {
+                let number = field(r, "number")?
+                    .split_whitespace()
+                    .collect::<String>()
+                    .to_lowercase();
+                if number.is_empty() || !numbers.insert(number) {
+                    return Err("Use a unique exhibit number.".into());
+                }
+            }
+            for key in ["source", "pleading", "certifiedFile"] {
+                if let Some(doc) = r[key].as_str().filter(|s| !s.is_empty()) {
+                    if !docs.contains(doc) {
+                        return Err("A linked document is missing from this case.".into());
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn validate(v: &Value) -> Result<()> {
+    validate_register(v)?;
+    checked_id(field(v, "id")?)?;
+    field(v, "title")?;
+    for k in [
+        "client", "number", "stage", "court", "date", "time", "kind", "cnr", "owner", "bench",
+        "room", "purpose", "team", "members",
+    ] {
+        if v.get(k).is_some() {
+            field(v, k)?;
+        }
+    }
+    for name in ["notes", "docs", "chat", "drafts", "research", "invoices"] {
+        if v.get(name).is_none() && matches!(name, "research" | "drafts" | "invoices") {
+            continue;
+        }
+        let mut seen = HashSet::new();
+        for item in records(&v[name])? {
+            if name != "chat" && !seen.insert(checked_id(field(item, "id")?)?) {
+                return Err(INVALID_RECORD.into());
+            }
+            let required: &[&str] = match name {
+                "docs" => &["name"],
+                "chat" => &["question", "answer"],
+                "notes" => &["section", "text"],
+                "invoices" => &["title", "due"],
+                _ => &["title", "text"],
+            };
+            for k in required {
+                field(item, k)?;
+            }
+            if name == "docs"
+                && !matches!(item["size"].as_u64(),Some(n) if n>0 && n<=MAX_FILE as u64)
+            {
+                return Err(INVALID_RECORD.into());
+            }
+            if name == "invoices" && !item["paise"].is_u64() {
+                return Err(INVALID_RECORD.into());
+            }
+        }
+    }
+    Ok(())
+}
+
+fn walk(
+    db: &Connection,
+    s: &Session,
+    only: Option<&str>,
+    mut visit: impl FnMut(usize, Option<&Value>, &[u8]) -> Result<()>,
+) -> Result<usize> {
+    let uid = &s.uid;
+    let mut q = db
+        .prepare("SELECT cid,sealed FROM records WHERE uid=? AND space='personal' ORDER BY cid")
+        .map_err(err)?;
+    let mut rows = q.query([uid]).map_err(err)?;
+    let mut count = 0;
+    while let Some(row) = rows.next().map_err(err)? {
+        let cid: String = row.get(0).map_err(err)?;
+        if only.is_some_and(|id| id != cid) {
+            continue;
+        }
+        let raw: Vec<u8> = row.get(1).map_err(err)?;
+        let data = open(&s.key, &format!("case/{uid}/personal/{cid}"), &raw)?;
+        let v: Value = serde_json::from_slice(&data).map_err(bad)?;
+        validate(&v)?;
+        if v["id"] != cid {
+            return Err(INVALID_RECORD.into());
+        }
+        count += 1;
+        visit(count, None, &data)?;
+        for doc in records(&v["docs"])? {
+            let fid = field(doc, "id")?;
+            let raw:Vec<u8>=db.query_row("SELECT sealed FROM documents WHERE uid=? AND space='personal' AND cid=? AND fid=?",params![uid,cid,fid],|r|r.get(0)).map_err(|_|INVALID_RECORD)?;
+            let body = open(&s.key, &format!("file/{uid}/personal/{cid}/{fid}"), &raw)?;
+            if body.len() as u64 != doc["size"].as_u64().unwrap_or_default() {
+                return Err(INVALID_RECORD.into());
+            }
+            visit(count, Some(doc), &body)?;
+        }
+    }
+    Ok(count)
+}
+
+fn create(db: &Connection, s: &Session, path: &Path, password: Option<&str>) -> Result<Value> {
+    create_selected(db, s, path, password, None)
+}
+fn create_selected(
+    db: &Connection,
+    s: &Session,
+    path: &Path,
+    password: Option<&str>,
+    only: Option<&str>,
+) -> Result<Value> {
+    let folder = path.parent().ok_or(IO)?;
+    let mut tmp = NamedTempFile::new_in(folder).map_err(io)?;
+    let tx = db.unchecked_transaction().map_err(err)?;
+    let count: usize = tx
+        .query_row(
+            "SELECT count(*) FROM records WHERE uid=? AND space='personal' AND (?2 IS NULL OR cid=?2)",
+            params![&s.uid,only],
+            |r| r.get(0),
+        )
+        .map_err(err)?;
+    if count == 0 {
+        return Err("There are no personal cases to back up yet.".into());
+    }
+    let mut archive = Archive::start(tmp.as_file_mut(), s, password, true)?;
+    archive.write(&serde_json::to_vec(&json!({"cases":count,"at":now()})).map_err(err)?)?;
+    walk(&tx, s, only, |_, _, data| archive.write(data))?;
+    tx.commit().map_err(err)?;
+    tmp.as_file().sync_all().map_err(io)?;
+    let summary = inspect(tmp.as_file_mut(), s, password, None)?;
+    tmp.persist_noclobber(path)
+        .map_err(|_| "Choose a new filename. Existing files are never overwritten.")?;
+    Ok(summary)
+}
+
+// An import runs in one SQLite transaction. Existing IDs are never replaced.
+// Verify-only traverses exactly the same frames without executing any writes.
+fn inspect(
+    file: &mut File,
+    s: &Session,
+    password: Option<&str>,
+    db: Option<&Connection>,
+) -> Result<Value> {
+    if !file.metadata().map_err(io)?.is_file() {
+        return Err(BAD.into());
+    }
+    let mut archive = Archive::start(file, s, password, false)?;
+    let header: Value = serde_json::from_slice(&archive.read(1024)?).map_err(bad)?;
+    let count = header["cases"].as_u64().filter(|n| *n > 0).ok_or(BAD)?;
+    let mut files = 0;
+    let uid = &s.uid;
+    let mut contacts = std::collections::HashMap::new();
+    for _ in 0..count {
+        let mut v: Value = serde_json::from_slice(&archive.read(MAX_CASE)?).map_err(bad)?;
+        validate(&v)?;
+        let cid = URL_SAFE_NO_PAD.encode(bytes::<18>());
+        if let Some(tx) = db {
+            v["id"] = json!(cid);
+            // Restored copies share links with each other only, never with pre-existing folders.
+            if let Some(people) = v
+                .get_mut("register")
+                .and_then(|r| r.get_mut("people"))
+                .and_then(Value::as_array_mut)
+            {
+                for person in people {
+                    if let Some(Value::String(link)) = person.get_mut("contactId") {
+                        *link = contacts
+                            .entry(link.clone())
+                            .or_insert_with(|| URL_SAFE_NO_PAD.encode(bytes::<18>()))
+                            .clone();
+                    }
+                }
+            }
+            if let Some(rows) = v["invoices"].as_array_mut() {
+                for row in rows {
+                    row["id"] = json!(URL_SAFE_NO_PAD.encode(bytes::<18>()));
+                }
+            }
+            v["revision"] = json!(1);
+            v["updated"] = json!(now() * 1000);
+            let sealed = seal(
+                &s.key,
+                &format!("case/{uid}/personal/{cid}"),
+                &serde_json::to_vec(&v).map_err(err)?,
+            )?;
+            tx.execute(
+                "INSERT INTO records(uid,space,cid,sealed) VALUES(?,'personal',?,?)",
+                params![uid, cid, sealed],
+            )
+            .map_err(err)?;
+        }
+        for doc in records(&v["docs"])? {
+            let fid = field(doc, "id")?;
+            let body = archive.read(MAX_FILE)?;
+            if body.len() as u64 != doc["size"].as_u64().ok_or(BAD)? {
+                return Err(INVALID_RECORD.into());
+            }
+            if let Some(tx) = db {
+                let sealed = seal(&s.key, &format!("file/{uid}/personal/{cid}/{fid}"), &body)?;
+                tx.execute(
+                    "INSERT INTO documents(uid,space,cid,fid,sealed) VALUES(?,'personal',?,?,?)",
+                    params![uid, cid, fid, sealed],
+                )
+                .map_err(err)?;
+            }
+            files += 1;
+        }
+    }
+    if archive.file.read(&mut [0]).map_err(bad)? != 0 {
+        return Err(BAD.into());
+    }
+    Ok(json!({"cases":count,"files":files,"at":header["at"]}))
+}
+fn restore(
+    db: &Connection,
+    s: &Session,
+    path: &Path,
+    password: Option<&str>,
+    write: bool,
+) -> Result<Value> {
+    let mut file = File::open(path).map_err(io)?;
+    if !write {
+        return inspect(&mut file, s, password, None);
+    }
+    let tx = db.unchecked_transaction().map_err(err)?;
+    let result = inspect(&mut file, s, password, Some(&tx))?;
+    log_event(&tx, s, "Backup restored as copies")?;
+    tx.commit().map_err(err)?;
+    Ok(result)
+}
+
+fn export(db: &Connection, s: &Session, parent: &Path) -> Result<Value> {
+    let target = parent.join(format!(
+        "Juriva-export-{}-{}",
+        now(),
+        URL_SAFE_NO_PAD.encode(bytes::<6>())
+    ));
+    let tmp = tempfile::Builder::new()
+        .prefix(".juriva-export-")
+        .tempdir_in(parent)
+        .map_err(io)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(tmp.path(), fs::Permissions::from_mode(0o700)).map_err(io)?;
+    }
+    let tx = db.unchecked_transaction().map_err(err)?;
+    let mut files = 0;
+    let count = walk(&tx, s, None, |index, doc, data| {
+        let dir = tmp.path().join(format!("case-{index:04}"));
+        let path = if let Some(doc) = doc {
+            files += 1;
+            let name = field(doc, "name")?;
+            let ext = name
+                .rsplit_once('.')
+                .map(|p| p.1.to_ascii_lowercase())
+                .unwrap_or_default();
+            let ext = match ext.as_str() {
+                "pdf" | "txt" | "jpg" | "jpeg" | "png" | "docx" => ext.as_str(),
+                _ => "bin",
+            };
+            dir.join(format!("{}.{ext}", checked_id(field(doc, "id")?)?))
+        } else {
+            fs::create_dir(&dir).map_err(io)?;
+            dir.join("case.json")
+        };
+        let mut out = File::create_new(path).map_err(io)?;
+        out.write_all(data).map_err(io)?;
+        out.sync_all().map_err(io)
+    })?;
+    tx.commit().map_err(err)?;
+    if count == 0 {
+        return Err("No personal cases to export.".into());
+    }
+    fs::rename(tmp.path(), &target).map_err(io)?;
+    Ok(json!({"cases":count,"files":files}))
+}
+
+fn root(db: &Connection, s: &Session) -> Result<PathBuf> {
+    let parent = db
+        .path()
+        .filter(|p| !p.is_empty())
+        .and_then(|p| Path::new(p).parent())
+        .ok_or(IO)?;
+    // Unique per workspace key, including after deletion and re-registration.
+    let label = URL_SAFE_NO_PAD.encode(Sha256::digest(
+        [b"local-snapshots/".as_slice(), s.key.as_slice()].concat(),
+    ));
+    Ok(parent.join(format!("snapshots-{label}")))
+}
+fn snapshots(db: &Connection, s: &Session) -> Result<Vec<(u64, String)>> {
+    let dir = root(db, s)?;
+    if !dir.try_exists().map_err(io)? {
+        return Ok(vec![]);
+    }
+    if !dir.symlink_metadata().map_err(io)?.is_dir() {
+        return Err(IO.into());
+    }
+    let mut items = Vec::new();
+    for entry in fs::read_dir(dir).map_err(io)? {
+        let entry = entry.map_err(io)?;
+        if !entry.file_type().map_err(io)?.is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if let Some((stamp, tag)) = name.strip_suffix(".juriva").and_then(|n| n.split_once('-')) {
+            if let (Ok(t), Ok(_)) = (stamp.parse::<u64>(), checked_id(tag)) {
+                items.push((t, name))
+            }
+        }
+    }
+    items.sort_unstable_by(|a, b| b.cmp(a));
+    Ok(items)
+}
+pub(super) fn automatic(db: &Connection, s: &Session, t: u64) -> Result<Value> {
+    let list = snapshots(db, s)?;
+    let dirty: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM pending_backup WHERE uid=?)",
+            [&s.uid],
+            |r| r.get(0),
+        )
+        .map_err(err)?;
+    if let Some((last, _)) = list.first() {
+        if !dirty || t.saturating_sub(*last) < 3600 {
+            return Ok(Value::Null);
+        }
+    }
+    let any: bool = db
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM records WHERE uid=? AND space='personal')",
+            [&s.uid],
+            |r| r.get(0),
+        )
+        .map_err(err)?;
+    if !any {
+        return Ok(Value::Null);
+    }
+    let folder = root(db, s)?;
+    fs::create_dir_all(&folder).map_err(io)?;
+    let path = folder.join(format!(
+        "{}-{}.juriva",
+        t,
+        URL_SAFE_NO_PAD.encode(bytes::<12>())
+    ));
+    let result = create(db, s, &path, None)?;
+    for (_, old) in list.into_iter().skip(KEEP - 1) {
+        fs::remove_file(folder.join(old)).map_err(io)?;
+    }
+    db.execute("DELETE FROM pending_backup WHERE uid=?", [&s.uid])
+        .map_err(err)?;
+    log_event(db, s, "Automatic backup verified")?;
+    Ok(result)
+}
+pub(super) fn purge(db: &Connection, s: &Session) -> Result<()> {
+    let dir = root(db, s)?;
+    for (_, name) in snapshots(db, s)? {
+        fs::remove_file(dir.join(name)).map_err(io)?;
+    }
+    Ok(())
+}
+pub(super) fn summary(db: &Connection, s: &Session) -> Result<Value> {
+    let items = snapshots(db, s)?
+        .into_iter()
+        .map(|(at, id)| json!({"at":at,"id":id}))
+        .collect::<Vec<_>>();
+    let mut q = db
+        .prepare("SELECT sealed FROM activity WHERE uid=? ORDER BY seq DESC LIMIT 30")
+        .map_err(err)?;
+    let mut rows = q.query([&s.uid]).map_err(err)?;
+    let mut events = vec![];
+    while let Some(row) = rows.next().map_err(err)? {
+        let raw: Vec<u8> = row.get(0).map_err(err)?;
+        let msg = open(&s.key, "activity/1", &raw)?;
+        events.push(serde_json::from_slice::<Value>(&msg).map_err(err)?);
+    }
+    Ok(json!({"items":items,"events":events}))
+}
+pub(super) fn local(db: &Connection, s: &Session, data: &Value, write: bool) -> Result<Value> {
+    let name = field(data, "id")?;
+    if !snapshots(db, s)?.iter().any(|(_, id)| id == name) {
+        return Err("This snapshot is no longer available.".into());
+    }
+    restore(db, s, &root(db, s)?.join(name), None, write)
+}
+fn log_event(db: &Connection, s: &Session, text: &str) -> Result<()> {
+    let event = serde_json::to_vec(&json!({"event":text,"at":now()})).map_err(err)?;
+    let sealed = seal(&s.key, "activity/1", &event)?;
+    db.execute(
+        "INSERT INTO activity(uid,sealed) VALUES(?,?)",
+        params![s.uid, sealed],
+    )
+    .map_err(err)?;
+    db.execute("DELETE FROM activity WHERE uid=?1 AND seq NOT IN (SELECT seq FROM activity WHERE uid=?1 ORDER BY seq DESC LIMIT 200)",[&s.uid]).map_err(err)?;
+    Ok(())
+}
+pub(super) fn record(db: &Connection, s: &Session, text: &str) {
+    // A failed audit write must never turn a successful login or save into a reported failure.
+    let _ = log_event(db, s, text);
+}
+
+#[tauri::command]
+pub async fn transfer(
+    window: tauri::WebviewWindow,
+    vault: tauri::State<'_, Managed>,
+    action: String,
+    token: String,
+    password: String,
+    cid: Option<String>,
+) -> Result<Value> {
+    let password = Zeroizing::new(password);
+    vault.require()?;
+    let vault = vault.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let dialog = window.dialog().file().set_parent(&window);
+        let selected = match action.as_str() {
+            "backup" | "share" => dialog
+                .add_filter("Encrypted Juriva backup", &["juriva"])
+                .set_file_name(format!("Juriva-{}.juriva", now()))
+                .blocking_save_file(),
+            "verify" | "restore" => dialog
+                .add_filter("Encrypted Juriva backup", &["juriva"])
+                .blocking_pick_file(),
+            "export" => dialog.blocking_pick_folder(),
+            _ => return Err("Unknown operation.".into()),
+        };
+        let Some(selected) = selected else {
+            return Ok(Value::Null);
+        };
+        let path = selected.into_path().map_err(io)?;
+        let mut state = vault.0.lock().map_err(err)?;
+        state.expire(now())?;
+        let s = state
+            .session
+            .as_ref()
+            .filter(|s| s.token == token)
+            .ok_or(LOCKED)?;
+        let db = &state.db;
+        let (result, event) = match action.as_str() {
+            "share" => {
+                let id = checked_id(cid.as_deref().ok_or(INVALID_RECORD)?)?;
+                (
+                    create_selected(db, s, &path, Some(&password), Some(id))?,
+                    "Encrypted case copy created",
+                )
+            }
+            "backup" => (
+                create(db, s, &path, Some(&password))?,
+                "Encrypted backup verified",
+            ),
+            "export" => (export(db, s, &path)?, "Readable case files exported"),
+            "verify" => (
+                restore(db, s, &path, Some(&password), false)?,
+                "Backup verified",
+            ),
+            "restore" => return restore(db, s, &path, Some(&password), true),
+            _ => unreachable!(),
+        };
+        record(db, s, event);
+        Ok(result)
+    })
+    .await
+    .map_err(err)?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const T: u64 = 1800000000;
+    const P: &str = "a fictional password";
+    fn login(st: &mut State, name: &str) -> (String, String) {
+        st.dispatch(
+            "signup",
+            &json!({"email":format!("{name}@example.test"),"password":P}),
+            T,
+        )
+        .unwrap();
+        let auth = &st.challenge.as_ref().unwrap().otp;
+        let code = auth.generate(T);
+        let next = auth.generate(T + 60);
+        st.dispatch("verify", &json!({"code":code}), T).unwrap();
+        (st.session.as_ref().unwrap().token.clone(), next)
+    }
+    fn case(token: &str) -> Value {
+        json!({"token":token,"space":"personal","record":{"id":"one","title":"Confidential case","archived":false,"chat":[],"notes":[],"drafts":[],"docs":[{"id":"doc","name":"evidence.txt","size":14}],"invoices":[{"id":"original","title":"fee","due":"2026-12-15","paise":100}]},"additions":[{"id":"doc","body":STANDARD.encode("private record")}],"removals":[],"cid":"one","fid":"doc"})
+    }
+    #[test]
+    fn archived_offline_copy_survives_removal_and_trash_stays_out_of_new_backups() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(dir.path()).unwrap();
+        let mut st = vault.0.lock().unwrap();
+        let mut item = case(&login(&mut st, "archived").0);
+        item["record"]["archived"] = json!(true);
+        st.dispatch("save", &item, T).unwrap();
+        let path = dir.path().join("archived.juriva");
+        let s = st.session.as_ref().unwrap();
+        let result = create_selected(&st.db, s, &path, Some(P), Some("one")).unwrap();
+        assert_eq!(result["files"], 1);
+        item["confirmed"] = json!(true);
+        item["revision"] = json!(1);
+        st.dispatch("trash_case", &item, T).unwrap();
+        let s = st.session.as_ref().unwrap();
+        assert!(create_selected(
+            &st.db,
+            s,
+            &dir.path().join("deleted.juriva"),
+            Some(P),
+            Some("one")
+        )
+        .is_err());
+        restore(&st.db, s, &path, Some(P), true).unwrap();
+        let rows = st.dispatch("list", &item, T).unwrap();
+        assert_eq!(rows.as_array().unwrap().len(), 1);
+        assert_eq!(rows[0]["archived"], true);
+        assert_ne!(rows[0]["id"], "one");
+        let s = st.session.as_ref().unwrap();
+        assert_eq!(
+            create(&st.db, s, &dir.path().join("clean.juriva"), Some(P)).unwrap()["cases"],
+            1
+        );
+    }
+    #[test]
+    fn matter_register_round_trip_and_reference_checks() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(dir.path()).unwrap();
+        let mut st = vault.0.lock().unwrap();
+        let mut item = case(&login(&mut st, "counsel").0);
+        let reg = json!({
+            "people":[{"id":"a","title":"Test Counsel","role":"Counsel","phone":"55512345"}],
+            "events":[{"id":"b","date":"2026-02-09","title":"Receipt","position":"Disputed","source":"doc"}],
+            "exhibits":[{"id":"c","title":"Delivery record","number":"P-1","source":"doc","bundle":true,"responses":[{"id":"x","party":"One","pleading":"doc"},{"id":"y","party":"Two"}]}],
+            "tasks":[{"id":"d","title":"Take file","done":false}],
+            "hearings":[{"id":"e","date":"2026-02-11","title":"Directions"}],
+            "closures":[{"id":"f","date":"2026-02-15","title":"Settled","informed":true}]
+        });
+        item["record"]["register"] = reg.clone();
+        item["record"]["register"]["exhibits"][0]["source"] = json!("missing");
+        assert!(st.dispatch("save", &item, T).is_err());
+        item["record"]["register"] = reg.clone();
+        st.dispatch("save", &item, T).unwrap();
+        let s = st.session.as_ref().unwrap();
+        let path = dir.path().join("case.juriva");
+        create(&st.db, s, &path, Some(P)).unwrap();
+        restore(&st.db, s, &path, Some(P), true).unwrap();
+        let list = st.dispatch("list", &item, T).unwrap();
+        assert_eq!(list.as_array().unwrap().len(), 2);
+        for row in list.as_array().unwrap() {
+            assert_eq!(row["register"], reg);
+        }
+    }
+
+    #[test]
+    fn portable_verification_rollback_and_export() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(dir.path()).unwrap();
+        let mut st = vault.0.lock().unwrap();
+        let item = case(&login(&mut st, "one").0);
+        st.dispatch("save", &item, T).unwrap();
+        let path = dir.path().join("copy.juriva");
+        let s = st.session.as_ref().unwrap();
+        assert_eq!(create(&st.db, s, &path, Some(P)).unwrap()["files"], 1);
+        let bytes = fs::read(&path).unwrap();
+        for plain in ["Confidential case", "private record", "evidence.txt", P] {
+            assert!(!bytes.windows(plain.len()).any(|v| v == plain.as_bytes()));
+        }
+        assert!(create(&st.db, s, &path, Some(P)).is_err());
+        assert_eq!(fs::read(&path).unwrap(), bytes);
+        assert!(restore(&st.db, s, &path, Some("not correct password"), true).is_err());
+        assert_eq!(
+            restore(&st.db, s, &path, Some(P), false).unwrap()["cases"],
+            1
+        );
+        let mut damaged = bytes.clone();
+        *damaged.last_mut().unwrap() ^= 1;
+        fs::write(&path, damaged).unwrap();
+        assert!(restore(&st.db, s, &path, Some(P), true).is_err());
+        fs::write(&path, &bytes[..bytes.len() - 1]).unwrap();
+        assert!(restore(&st.db, s, &path, Some(P), true).is_err());
+        assert_eq!(
+            st.dispatch("list", &item, T)
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .len(),
+            1
+        );
+        let s = st.session.as_ref().unwrap();
+        fs::write(&path, bytes).unwrap();
+        let single = dir.path().join("single.juriva");
+        assert!(create_selected(&st.db, s, &single, Some(P), Some("other")).is_err());
+        restore(&st.db, s, &path, Some(P), true).unwrap();
+        assert_eq!(
+            create_selected(&st.db, s, &single, Some(P), Some("one")).unwrap()["cases"],
+            1
+        );
+        assert_eq!(
+            restore(&st.db, s, &single, Some(P), false).unwrap()["files"],
+            1
+        );
+        st.dispatch("logout", &Value::Null, T).unwrap();
+        let mut target = case(&login(&mut st, "other").0);
+        let s = st.session.as_ref().unwrap();
+        restore(&st.db, s, &path, Some(P), true).unwrap();
+        let output = dir.path().join("output");
+        fs::create_dir(&output).unwrap();
+        export(&st.db, s, &output).unwrap();
+        let entry = fs::read_dir(output)
+            .unwrap()
+            .next()
+            .unwrap()
+            .unwrap()
+            .path()
+            .join("case-0001");
+        assert_eq!(fs::read(entry.join("doc.txt")).unwrap(), b"private record");
+        let list = st.dispatch("list", &target, T).unwrap();
+        assert_ne!(list[0]["id"], "one");
+        assert_ne!(list[0]["invoices"][0]["id"], "original");
+        target["cid"] = list[0]["id"].clone();
+        assert_eq!(
+            st.dispatch("file", &target, T).unwrap(),
+            target["additions"][0]["body"]
+        );
+    }
+    #[test]
+    fn automatic_rotation_and_account_boundaries() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(dir.path()).unwrap();
+        let mut st = vault.0.lock().unwrap();
+        let (token, _) = login(&mut st, "one");
+        let mut item = case(&token);
+        for n in 0..5 {
+            st.dispatch("save", &item, T + n).unwrap();
+            automatic(&st.db, st.session.as_ref().unwrap(), T + n * 3600).unwrap();
+            item["record"]["revision"] = json!(n + 1);
+            item["additions"] = json!([]);
+        }
+        let items = st.dispatch("backup_status", &item, T + 10).unwrap();
+        assert_eq!(items["items"].as_array().unwrap().len(), KEEP);
+        item["id"] = items["items"][0]["id"].clone();
+        st.dispatch("restore_local", &item, T + 11).unwrap();
+        assert_eq!(
+            st.dispatch("list", &item, T + 12)
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .len(),
+            2
+        );
+        st.dispatch("logout", &Value::Null, T + 13).unwrap();
+        item["token"] = json!(login(&mut st, "two").0);
+        assert!(st.dispatch("restore_local", &item, T + 14).is_err());
+        assert_eq!(
+            st.dispatch("backup_status", &item, T + 15).unwrap()["items"],
+            json!([])
+        );
+    }
+    #[test]
+    fn recovery_and_deletion_are_scoped() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(dir.path()).unwrap();
+        let mut st = vault.0.lock().unwrap();
+        let (token, code) = login(&mut st, "alice");
+        let mut item = case(&token);
+        assert!(st.dispatch("legacy", &item, T).is_err());
+        st.session.as_mut().unwrap().legacy_until = T + 10;
+        assert_eq!(st.dispatch("legacy", &item, T).unwrap(), true);
+        assert_eq!(st.dispatch("legacy", &item, T).unwrap(), false);
+        st.dispatch("auto_backup", &item, T).unwrap();
+        let folder = root(&st.db, st.session.as_ref().unwrap()).unwrap();
+        let draft = json!({"token":token,"space":"personal","cid":"one","slot":"s","title":"draft","text":"unsaved text"});
+        st.dispatch("working_save", &draft, T).unwrap();
+        assert_eq!(
+            st.dispatch("working_list", &draft, T).unwrap()[0]["text"],
+            "unsaved text"
+        );
+        item["completed"] = json!("s");
+        assert!(st.dispatch("save", &item, T).is_err());
+        assert_eq!(
+            st.dispatch("working_list", &draft, T).unwrap()[0]["text"],
+            "unsaved text"
+        );
+        item["record"]["revision"] = json!(1);
+        item["additions"] = json!([]);
+        st.dispatch("save", &item, T).unwrap();
+        assert_eq!(st.dispatch("working_list", &draft, T).unwrap(), json!([]));
+        let mut del = json!({"token":token,"confirm":"bob@example.test","password":P,"code":code});
+        assert!(st.dispatch("delete_account", &del, T + 60).is_err());
+        del["confirm"] = json!("alice@example.test");
+        st.dispatch("delete_account", &del, T + 60).unwrap();
+        assert!(st.session.is_none());
+        assert_eq!(fs::read_dir(folder).unwrap().count(), 0);
+        assert_eq!(
+            st.db
+                .query_row("SELECT count(*) FROM documents", [], |r| r
+                    .get::<_, usize>(0))
+                .unwrap(),
+            0
+        );
+    }
+    #[test]
+    fn reopened_vault_keeps_old_cases_and_draft_recovery() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let vault = Vault::init(dir.path()).unwrap();
+            let mut st = vault.0.lock().unwrap();
+            let item = case(&login(&mut st, "returning").0);
+            st.dispatch("save", &item, T).unwrap();
+            // Simulate the unversioned 0.4 database inside this temporary fixture.
+            st.db.execute_batch("DROP TRIGGER new_personal; DROP TRIGGER updated_personal;
+                DROP TABLE activity; DROP TABLE pending_backup; DROP TABLE working; PRAGMA user_version=0;").unwrap();
+        }
+        for t in [T + 60, T + 120] {
+            let vault = Vault::init(dir.path()).unwrap();
+            let mut st = vault.0.lock().unwrap();
+            st.dispatch(
+                "signin",
+                &json!({"email":"returning@example.test","password":P}),
+                t,
+            )
+            .unwrap();
+            let code = st.challenge.as_ref().unwrap().otp.generate(t);
+            st.dispatch("verify", &json!({"code":code}), t).unwrap();
+            let mut item = case(&st.session.as_ref().unwrap().token);
+            assert_eq!(
+                st.dispatch("file", &item, t).unwrap(),
+                item["additions"][0]["body"]
+            );
+            if t == T + 60 {
+                item["slot"] = json!("new-draft");
+                item["title"] = json!("title");
+                item["text"] = json!("work in progress");
+                st.dispatch("working_save", &item, t).unwrap();
+                st.dispatch("auto_backup", &item, t).unwrap();
+                assert!(st.dispatch("touch", &item, t + IDLE).is_err());
+            } else {
+                assert_eq!(
+                    st.dispatch("working_list", &item, t).unwrap()[0]["text"],
+                    "work in progress"
+                );
+                assert_eq!(
+                    st.dispatch("backup_status", &item, t).unwrap()["items"]
+                        .as_array()
+                        .unwrap()
+                        .len(),
+                    1
+                );
+            }
+        }
+    }
+    #[test]
+    fn additive_schema_migration() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE accounts(uid TEXT PRIMARY KEY,salt BLOB,wrapped BLOB,recovery BLOB,last_step INTEGER,failed INTEGER,until INTEGER);
+        INSERT INTO accounts(uid) VALUES('kept');").unwrap();
+        let vault = Vault::new(db).unwrap();
+        let st = vault.0.lock().unwrap();
+        assert_eq!(
+            st.db
+                .query_row("SELECT uid FROM accounts", [], |r| r.get::<_, String>(0))
+                .unwrap(),
+            "kept"
+        );
+        assert_eq!(
+            st.db
+                .query_row("PRAGMA user_version", [], |r| r.get::<_, u32>(0))
+                .unwrap(),
+            1
+        );
+        let newer = Connection::open_in_memory().unwrap();
+        newer.execute_batch("PRAGMA user_version=2").unwrap();
+        assert!(Vault::new(newer).is_err());
+    }
+}

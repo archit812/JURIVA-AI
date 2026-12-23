@@ -10,7 +10,6 @@
   --ease-std:cubic-bezier(.4,0,.2,1);    /* things changing in place */
   --ease-in:cubic-bezier(.4,0,1,1);      /* things leaving */
   --tint:color-mix(in srgb, var(--accent) 9%, transparent);
-  --ring:0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
   --lift:0 10px 28px rgba(0,0,0,.30);
 }
 
@@ -79,7 +78,7 @@ html.theme-fade body, html.theme-fade .side, html.theme-fade .main, html.theme-f
 .btn.pri:active, .btn.pri.is-active { background:var(--accent-p); border-color:var(--accent-p); box-shadow:none; transform:translateY(1px); }
 .btn.ghost:hover, .btn.ghost.is-hover { background:var(--hover); border-color:transparent; }
 .btn.danger:hover, .btn.danger.is-hover { background:color-mix(in srgb, var(--err) 22%, var(--err-bg)); border-color:transparent; }
-.btn:focus-visible, .btn.is-focus, .iconbtn.is-focus, .chip.is-focus, .nav.is-focus { outline:2px solid var(--accent); outline-offset:2px; }
+.btn:focus-visible, .btn.is-focus, .iconbtn.is-focus, .chip.is-focus, .nav.is-focus { outline:2px solid #c8c8c8; outline-offset:2px; }
 .btn[disabled], .btn.disabled, .btn.disabled:hover { background:transparent; border-color:var(--divider); color:var(--disabled); cursor:not-allowed; box-shadow:none; transform:none; }
 .send:hover, .send.is-hover { background:var(--accent-h); transform:scale(1.05); }
 .send:active, .send.is-active { background:var(--accent-p); transform:scale(.96); }
@@ -108,10 +107,10 @@ a:not(.btn):not(.nav):not(.chip):not(.li):not(.card):not(.searchbox):hover { tex
 
 /* Form controls */
 .input:hover, .input.is-hover { border-color:var(--text2); }
-.input:focus, .input.is-focus { outline:none; border-color:var(--accent); box-shadow:var(--ring); }
+.input:focus, .input.is-focus { background-color:color-mix(in srgb, var(--canvas) 85%, black); }
 .input.is-error { border-color:var(--err); box-shadow:0 0 0 3px color-mix(in srgb, var(--err) 25%, transparent); }
 .switch:not(.lock):hover, .switch.is-hover { border-color:var(--text2); }
-.composer:focus-within, .composer.is-focus { border-color:var(--accent); box-shadow:var(--ring); }
+.composer:focus-within, .composer.is-focus { background:var(--canvas); }
 
 /* Tooltips: icon-only controls get a label after a 400 ms hover-intent delay. */
 [data-tip] { position:relative; }

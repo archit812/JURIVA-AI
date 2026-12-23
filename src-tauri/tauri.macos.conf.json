@@ -1,0 +1,15 @@
+{
+  "bundle": {
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "resources": {
+      "../owner_keychain.py": "service/owner_keychain.py",
+      "../owner_server.py": "service/owner_server.py",
+      "../agent_api.py": "service/agent_api.py",
+      "../chat_api.py": "service/chat_api.py",
+      "../chat-instructions.txt": "service/chat-instructions.txt"
+    }
+  }
+}

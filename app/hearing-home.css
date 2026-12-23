@@ -1,0 +1,187 @@
+/* Graphite desktop shell and the hearing-date case library. */
+:root.graphite{
+  --bg:#222;--surface:#1e1e1e;--panel:#333;--line:#414141;--muted:#acacac;--text:#f1f1f1;
+  --pad:clamp(20px,2.22vw,36px);--side:clamp(212px,17.36vw,270px);
+  --tile:linear-gradient(120deg,#363636,#333);--lift:0 2px 4px #0001,inset 0 1px #ffffff07;
+  line-height:1.4;letter-spacing:-.015em;-webkit-font-smoothing:antialiased
+}
+.graphite main:not(.brief){background:linear-gradient(180deg,#1c1c1c,#202020);border:none;margin:0;border-radius:16px 0 0 16px}
+.graphite .desk-side{padding:18px 17px 17px;background:linear-gradient(#222,#242424)}
+.graphite .desk-brand{display:grid;grid-template-columns:1fr auto;min-height:0;padding:0;gap:15px;margin-bottom:12px;flex:none}
+.graphite .desk-brand .more-tools{width:70px;height:30px;overflow:hidden;color:#555;padding-left:7px}
+.graphite .desk-side .desk-brand .more-tools svg{width:63px;height:63px;color:inherit}
+.graphite .desk-brand .more-tools circle{r:2.4px}
+.graphite #week-reset[hidden]{display:none}
+.graphite main.cases .desk-bar .view-tabs button[aria-pressed=false]:not(:hover){background:#292929}
+.graphite .more-tools:hover{color:#999}
+.graphite .desk-brand .wordmark{grid-column:1/-1;padding-left:10px;font-size:19px}
+.graphite #collapse{border:0;border-radius:18px;background:#303030;color:#aaa;min-height:30px;padding:7px}
+.graphite #collapse svg{width:16px;height:16px}
+.graphite .desk-side small,.graphite .desk-side summary{color:#929292;font-size:12px;font-weight:550;letter-spacing:.01em;margin:16px 0 5px;padding:0 11px}
+.graphite .desk-side summary{cursor:pointer}
+.graphite .desk-side a:not(.desk-brand a),.graphite .desk-side nav button,.graphite .desk-side .desk-bottom .access-launch{
+  display:flex;align-items:center;min-height:34px;gap:11px;justify-content:flex-start;color:#c8c8c8;font-size:14px;
+  font-weight:400;border:0;background:none;line-height:1.4;margin:0;padding:6px 11px;min-width:0;width:100%;border-radius:9px
+}
+.graphite .desk-side a svg:not(.monogram),.graphite .desk-side button svg{color:#929292}
+.graphite .desk-side em{font-size:12px;color:#969696;font-variant-numeric:tabular-nums;margin-left:auto}
+.graphite .desk-side a:not(.desk-brand a):hover,.graphite .desk-side nav button:hover,.graphite .desk-side .desk-bottom button:hover{background:#ffffff0a;color:#eee}
+.graphite .desk-side nav a.active:not(.desk-brand a),.graphite .desk-side .pinned a.active{background:#383838;color:#fff}
+.graphite .desk-side a.active :is(svg,em){color:#ddd}
+.graphite .desk-side .pinned{margin:0 0 14px}
+.graphite .desk-side .pinned small:not(:first-child){margin-top:14px}
+.graphite .pinned a::before{display:none}
+.graphite .desk-bottom{border-top-color:#383838;padding-top:10px}
+.graphite .desk-bottom .profile span{overflow:hidden}
+.graphite .profile :is(strong,em){display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.graphite .profile strong{font-weight:590;color:#eee}
+.graphite .desk-bottom a.profile svg:first-child{width:34px;height:34px;padding:8px;border-radius:50%;background:#393939;color:#d4d4d4}
+.graphite .desk-side .desk-bottom .access-launch,.graphite .desk-side #security-link{font-size:12px;color:#aaa;min-height:29px}
+@media(min-width:991px){
+  :root.graphite.retracted{--side:70px}
+  .graphite.retracted .desk-side{padding-inline:10px}
+  .graphite.retracted .desk-brand{display:flex;justify-content:center}
+  .graphite.retracted .desk-side :is(.desk-brand a,span,em,.pinned,small){display:none}
+  .graphite.retracted .desk-side :is(nav,.desk-bottom) :is(a:not(.desk-brand a),button){justify-content:center}
+}
+.graphite main.cases{padding:clamp(34px,7.44vh,72px) var(--pad) 35px}
+.graphite main.cases :is(button,select,.month-link){background:#303030;border:0;border-radius:9px;color:#dedede;font-weight:400;font-size:13px;min-height:30px;gap:7px;padding:5px 11px}
+.graphite main.cases :is(button,select,.month-link):hover{background:#404040;color:white}
+.graphite main.cases :is(button,.month-link) svg{width:15px;height:15px}
+.hearing-toolbar,.week-arrows,.diary-heading,.month-link,.hearing-strip,.hearing-date,.desk-choices a{display:flex;align-items:center}
+.hearing-toolbar{gap:12px}
+.graphite .hearing-toolbar .search{width:52%;flex:0 1 52%;margin-right:auto;background:#323232;border:none;height:39px;border-radius:18px;padding:0 16px;color:#bcbcbc}
+.graphite .hearing-toolbar .search input{letter-spacing:inherit;color:#eee;background:none}
+.graphite .hearing-toolbar .search input::placeholder{color:#bcbcbc}
+.graphite .hearing-toolbar .search:focus-within{background:#393939}
+.graphite .cases .week-arrows{border-radius:10px;background:#292929;overflow:hidden}
+.graphite .cases .week-arrows button{background:none;padding:7px 6px;color:#999;border-radius:0}
+.graphite .cases .week-arrows button svg{width:17px;height:17px}
+.week-arrows button:first-child svg{transform:rotate(180deg)}
+.graphite .cases .new-case{background:#3b3b3b;color:#f7f7f7}
+.salutation{margin-top:24px}
+.graphite .salutation h1{font-size:27px;font-weight:700;letter-spacing:-.038em;line-height:1.25}
+.graphite .salutation p{font-size:15px;margin-top:4px;white-space:pre-wrap}
+.graphite .cases :is(.diary-heading,.desk-bar){gap:6px;margin:27px 0 13px;min-height:31px;padding:0;border:0}
+.graphite .cases :is(.diary-heading,.desk-bar) h2{font-size:18px;letter-spacing:-.025em;line-height:1.4;margin:0 auto 0 0}
+.graphite .diary-heading h2 a:hover{text-decoration:underline}
+.graphite .cases :is(.diary-heading,.desk-bar) :is(.month-link,button,select){background:#292929;color:#bcbcbc;min-height:27px;font-size:12px;padding:5px 9px;border-radius:8px}
+.graphite .cases :is(.desk-selectors,.view-tabs){gap:6px;margin:0}
+.graphite .cases .desk-bar button[aria-pressed=true]{background:#333;color:#eee}
+.graphite .cases .near-select #sort{padding:5px 10px 5px 32px;width:122px}
+.graphite .cases .near-select svg:last-child{display:none}
+.graphite .cases .near-select svg{width:15px;height:15px;color:#bcbcbc}
+.hearing-strip,.graphite .hearing-card,.graphite .cases .first-case{
+  background:var(--tile);box-shadow:var(--lift);border:0;border-radius:18px
+}
+.hearing-strip{padding:10px}
+.graphite .cases .hearing-strip button{
+  background:none;display:grid;flex:1 1 0;gap:3px;padding:3px 0;border-radius:11px;text-align:center;
+  line-height:1.4;color:#eee;transition:color .18s,background .18s
+}
+.graphite .cases .hearing-strip button:not(.chosen):hover{background:#ffffff0e}
+.hearing-strip span{font-size:12px;color:#bbb}
+.hearing-strip b{font-size:20px;line-height:1.4}
+.hearing-strip u{width:5px;height:5px;border-radius:50%;margin:auto}
+.hearing-strip .listed{background:#d588e3}
+.hearing-strip :nth-child(4n) .listed{background:#65bce8}
+.hearing-strip :nth-child(5) .listed{background:#f2c875}
+.hearing-strip :nth-child(6) .listed{background:#65c79c}
+.hearing-strip :nth-child(7) .listed{background:#69d2d6}
+.graphite .cases .hearing-strip button.chosen{background:#e7e7e7;color:#222}
+.hearing-strip .chosen span{color:#444}
+.hearing-strip .chosen .listed{background:#555}
+.hearing-strip [aria-current]:not(.chosen) b{text-decoration:underline;text-underline-offset:3px}
+.graphite main.cases .library{padding:0}
+.graphite main.cases #more-filters:not([hidden]){padding:0 0 17px;border:0}
+.graphite .cases #more-filters select{min-height:34px}
+.hearing-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.graphite .cases .hearing-card{display:block;position:relative;min-height:0;padding:0;color:inherit;transition:transform .2s,background-color .2s}
+.graphite .cases .hearing-card:hover{background:#3b3b3b;transform:translateY(-1px)}
+.graphite .cases .hearing-card .line-title{display:flex;gap:21px;min-height:136px;padding:24px 52px 24px 24px;align-items:center;border-radius:inherit}
+.graphite .cases .hearing-card button{position:absolute;display:flex;top:18px;right:16px;min-height:30px;padding:4px 7px;z-index:1;color:#aaa;background:none}
+.graphite .cases .hearing-card button svg{width:20px;height:20px}
+.graphite .cases .hearing-card button:hover{background:#ffffff10}
+.hearing-date{background:#424242;width:70px;min-height:70px;border-radius:13px;justify-content:center;flex-direction:column;padding:6px 0;flex:none}
+.hearing-date span,.hearing-date small{font-size:12px;color:#ccc;letter-spacing:inherit;text-transform:none;font-weight:400}
+.hearing-date b{font-size:27px;line-height:1.4}
+.hearing-copy{min-width:0}
+.hearing-copy>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.graphite .cases .hearing-copy strong{font-size:17px;font-weight:590;color:#f1f1f1}
+.graphite .hearing-copy em{font-size:13px;margin-top:2px}
+.hearing-copy>span{margin-top:11px;font-size:13px;color:#ccc;white-space:pre}
+.graphite .cases .first-case{min-height:230px;padding:28px}
+.graphite .first-case .folio-art{display:none}
+.graphite .cases .first-case .primary{color:#222;background:#eee}
+.graphite .case-table{background:#2b2b2b;border:0}
+.graphite .case-table .case-line{border-color:#ffffff12}
+.graphite .case-table .table-label{background:#353535;color:#bcbcbc}
+.graphite .case-table .case-line:not(.table-label):hover{background:#363636}
+.graphite dialog{background:#2c2c2c;border:1px solid #ffffff13;border-radius:18px}
+.graphite dialog :is(input,select,textarea){background:#393939;border-color:#494949}
+.graphite dialog :is(input,select,textarea):focus{background:#424242}
+.graphite .desk-choices{width:min(94vw,420px);max-height:80dvh;padding:18px}
+.desk-choices p{margin:6px 0 16px}
+.graphite .desk-choices a,.graphite .desk-choices button[data-action]{gap:10px;justify-content:start;border:0;border-radius:9px;background:none;padding:11px;width:100%;font-size:14px;font-weight:400}
+.graphite .desk-choices a:hover,.graphite .desk-choices button[data-action]:hover{background:#ffffff0b}
+.desk-choices em{margin-left:auto}
+
+@media(max-width:1130px){
+  .graphite .desk-side{padding-inline:10px}
+  .graphite .cases .hearing-card .line-title{gap:14px;padding:16px 40px 16px 15px}
+  .graphite .cases .hearing-card button{right:5px}
+  .graphite .cases .hearing-copy strong{font-size:16px}
+  .hearing-date{width:60px;min-height:64px}
+}
+@media(max-height:840px),(max-width:990px){
+  .graphite main.cases{padding-top:28px}
+  .salutation{margin-top:15px}
+  .graphite .cases :is(.diary-heading,.desk-bar){margin:16px 0 10px}
+  .graphite .cases .hearing-card .line-title{min-height:118px}
+}
+@media(max-width:990px){
+  .graphite .desk-side{padding:0 14px}
+  .graphite .desk-brand{display:flex;min-height:52px;margin:0}
+  .graphite .desk-brand .wordmark{order:-1;padding:0}
+  .graphite .desk-brand .more-tools{display:none}
+  .graphite main:not(.brief){border-radius:14px;min-height:calc(100dvh - 52px)}
+  .graphite main.cases{padding-top:12px}
+  .graphite .cases .salutation h1{font-size:23px}
+  .graphite .cases .salutation p{font-size:13px}
+  .graphite .cases :is(.diary-heading,.desk-bar){margin:12px 0 8px}
+  .graphite .cases .hearing-strip{padding:7px}
+}
+@media(max-width:780px){
+  :root.graphite{--pad:14px}
+  .graphite .cases .desk-selectors{width:auto}
+  .graphite .cases .hearing-card button{display:flex}
+  .graphite .cases .hearing-card .line-title svg{display:block}
+  .hearing-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .graphite .cases .hearing-card .line-title{min-height:98px}
+  .graphite .cases .hearing-card button{top:12px;right:9px}
+  .graphite .cases .hearing-toolbar{gap:6px}
+  .graphite .cases .hearing-toolbar .search{flex:1;height:34px;padding-inline:10px}
+  .graphite .cases .hearing-strip b{font-size:16px}
+  .graphite .cases .hearing-strip span{font-size:11px}
+  .graphite .cases .hearing-toolbar .refresh-cases{font-size:0;gap:0;padding:7px}
+  .graphite .cases .hearing-toolbar .new-case{padding-inline:8px}
+  .graphite .cases .hearing-toolbar kbd{display:none}
+  .graphite .desk-side.open nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:565px){
+  .graphite .cases .desk-bar h2{width:100%;font-size:16px}
+  .graphite .cases .desk-bar .view-tabs{margin-left:auto}
+  .graphite .cases .new-case{font-size:0;gap:0}
+  .graphite .cases .hearing-toolbar input{font-size:13px}
+  .graphite .cases .salutation{margin-top:10px}
+  .graphite .cases .salutation p{font-size:12px;white-space:normal}
+  .graphite .cases :is(.diary-heading,.desk-bar){margin:8px 0 6px}
+  .graphite .diary-heading{flex-wrap:wrap}
+  .graphite .cases .diary-heading h2{font-size:16px}
+  .graphite .cases .diary-heading .month-link{font-size:11px}
+  .graphite .desk-side nav a:not(.desk-brand a),.graphite .desk-side nav button{font-size:13px;padding:6px;gap:7px}
+}
+@media(prefers-reduced-motion:reduce){
+  .graphite .cases .hearing-card:hover{transform:none}
+  .graphite .cases .library{animation:none}
+}

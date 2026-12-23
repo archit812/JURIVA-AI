@@ -1,0 +1,163 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod vault;
+mod zoom;
+use tauri::Manager;
+mod agent;
+mod documents;
+
+use base64::{engine::general_purpose::STANDARD, Engine};
+use tauri::ipc::{InvokeBody, Request};
+use tauri_plugin_dialog::DialogExt;
+
+// The webview can suggest a filename. Only a native save panel supplies a destination.
+#[tauri::command]
+async fn save_copy(
+    vault: tauri::State<'_, crate::vault::Managed>,
+    window: tauri::WebviewWindow,
+    request: Request<'_>,
+) -> Result<bool, String> {
+    vault.require()?;
+    let bytes = match request.body() {
+        InvokeBody::Raw(bytes) if !bytes.is_empty() && bytes.len() <= 25 * 1024 * 1024 => {
+            bytes.clone()
+        }
+        _ => return Err("Invalid document.".into()),
+    };
+    let name = request
+        .headers()
+        .get("x-juriva-name")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| STANDARD.decode(v).ok())
+        .and_then(|v| String::from_utf8(v).ok())
+        .unwrap_or_else(|| "Juriva.txt".into())
+        .replace(['/', '\\', ':', '\0'], "_");
+    save_document(window, name, bytes)
+}
+
+fn save_document(
+    window: tauri::WebviewWindow,
+    name: String,
+    bytes: Vec<u8>,
+) -> Result<bool, String> {
+    let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    if !matches!(
+        ext.as_str(),
+        "pdf" | "txt" | "docx" | "png" | "jpg" | "jpeg"
+    ) {
+        return Err("Unsupported document type.".into());
+    }
+    let Some(dest) = window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_file_name(name)
+        .add_filter("Document", &[&ext])
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+    let path = dest.into_path().map_err(|_| "No file selected.")?;
+    std::fs::write(path, bytes).map_err(|_| "Could not save the file.")?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn print_brief(
+    vault: tauri::State<'_, crate::vault::Managed>,
+    window: tauri::WebviewWindow,
+) -> Result<(), String> {
+    vault.require()?;
+    window
+        .print()
+        .map_err(|_| "Could not open the print dialog.".into())
+}
+
+#[cfg(feature = "smoke-test")]
+#[tauri::command]
+fn sample_pdf() -> Result<Vec<u8>, String> {
+    #[cfg(target_os = "macos")]
+    return documents::pdf("Test hearing brief", "Fictional delivery date is 14 March.");
+    #[cfg(not(target_os = "macos"))]
+    Err("macOS test only".into())
+}
+
+#[cfg(feature = "smoke-test")]
+#[tauri::command]
+fn check_result(app: tauri::AppHandle, result: String) {
+    println!("Juriva desktop check: {}", result);
+    app.exit(if result == "pass" { 0 } else { 1 });
+}
+
+fn main() {
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            #[cfg(feature = "smoke-test")]
+            let dir = std::env::temp_dir().join("juriva-test-local");
+            #[cfg(not(feature = "smoke-test"))]
+            let dir = app.path().app_local_data_dir()?.join("vault-v1");
+            let vault = vault::Vault::init(&dir).map_err(std::io::Error::other)?;
+            app.manage(std::sync::Arc::new(vault));
+            #[cfg(all(target_os = "macos", not(feature = "smoke-test")))]
+            agent::launch(app);
+            #[cfg(any(not(target_os = "macos"), feature = "smoke-test"))]
+            let _ = app;
+            Ok(())
+        })
+        .menu(zoom::menu)
+        .on_menu_event(zoom::menu_action);
+    #[cfg(feature = "smoke-test")]
+    let builder = builder
+        .on_page_load(|window, payload| {
+            if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                window
+                    .eval(include_str!("../../tests/native-smoke.js"))
+                    .expect("Smoke test failed");
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            vault::account,
+            vault::backup::transfer,
+            vault::mail::hearing_mail,
+            check_result,
+            sample_pdf,
+            agent::chat_status,
+            agent::reviewed_chat,
+            save_copy,
+            print_brief,
+            agent::agent_step,
+            documents::read_pdf,
+            documents::case_pages,
+            documents::page_image,
+            documents::scan_document,
+            documents::court_bundle,
+            documents::court_portal,
+            documents::client_email,
+            documents::export_pdf,
+            zoom::set_page_zoom
+        ]);
+    #[cfg(not(feature = "smoke-test"))]
+    let builder = builder.invoke_handler(tauri::generate_handler![
+        vault::account,
+        vault::backup::transfer,
+        vault::mail::hearing_mail,
+        agent::chat_status,
+        agent::reviewed_chat,
+        save_copy,
+        print_brief,
+        agent::agent_step,
+        documents::read_pdf,
+        documents::case_pages,
+        documents::page_image,
+        documents::scan_document,
+        documents::court_bundle,
+        documents::court_portal,
+        documents::client_email,
+        documents::export_pdf,
+        zoom::set_page_zoom
+    ]);
+    builder
+        .run(tauri::generate_context!())
+        .expect("Juriva could not start");
+}

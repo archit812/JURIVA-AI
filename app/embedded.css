@@ -1,0 +1,45 @@
+/* Navigation and the persistent sample-data notice belong to the parent workspace. */
+.app > .side, .app > .bnav, .main > .mtop, .main > .tabs-m { display:none }
+.app { grid-template-columns:minmax(0,1fr); padding-bottom:0 }
+.app > .main { min-width:0; height:100dvh; overflow:auto }
+.app .page { margin-inline:auto }
+
+/* Sandboxed tools share the desktop palette without receiving workspace content. */
+:root[data-desk]{
+ color-scheme:dark;
+ --canvas:#0d0d10;--surface:#141417;--raised:#1b1c20;--hover:#23252b;--selected:#21252f;
+ --divider:#28292f;--control:#60616c;--text:#f1f1f4;--text2:#a4a5af;--accent:#a4caff;
+ --accent-h:#d5e7ff;--accent-p:#86b1ef;--on-accent:#101214;--link:#9ac8ff;
+ --ok:#8fd5b9;--ok-bg:#142a24;--warn:#efc478;--warn-bg:#2d251b;--err:#f49898;--err-bg:#321f24;
+ --info:#bbd4ff;--info-bg:#171e2b;--paper:#1b1c20;--paper-ink:#e1e2e8;
+ --display:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+ --serif:var(--display);--r:14px;--r-sm:9px;--fs:14px;--hair:#25262b;--hair-strong:#303137;
+ --card-bg:#151519;--hi:none;--elev-1:none;--elev-2:none;--glow:transparent;--glow-soft:transparent;
+ font-family:var(--display)
+}
+[data-desk] body,[data-desk] .app,[data-desk] .app .main{background:var(--canvas);letter-spacing:-.012em}
+[data-desk] .app .page{max-width:1480px;padding:28px clamp(20px,2.2vw,40px)}
+[data-desk] .main h1{font:600 23px/1.3 var(--display);letter-spacing:-.035em}
+[data-desk] :is(h2,h3){font-family:var(--display);font-weight:570;letter-spacing:-.02em}
+[data-desk] .topbar{margin-bottom:23px}
+[data-desk] .main :is(.card,.composer,.input,.btn,.chip,.searchbox,.paper,.pill,.note,.scanban,.avatar,.ico){
+ box-shadow:none;border-color:var(--hair);background-image:none
+}
+[data-desk] .main :is(.input,.searchbox,.composer){border-color:#2c2d33;background:#191a1e}
+[data-desk] .main :is(.chip,.btn){background:#1e1f24;border:1px solid #2b2c33;font-size:13px;border-radius:9px;font-weight:500}
+[data-desk] .main .btn.ghost{background:none;border-color:transparent;color:#adb0bc}
+[data-desk] .main .chip.on{background:#272b36;border-color:#363c48;color:#f6f7fa}
+[data-desk] .main :is(.btn,.chip):hover{background:#2b2d33;color:white;transform:none}
+[data-desk] .main .btn.pri{background:#eef0f6;color:#101217;font-weight:600;border-color:#fff}
+[data-desk] .main .btn.pri:hover{background:#dbe3f3}
+[data-desk] .main .paper{color:#dedfe6;background:#191a1e;font:14px/1.7 var(--display);border:1px solid #292a30;border-radius:10px}
+[data-desk] .main .paper mark{background:#45391f;color:#ffe7ab}
+[data-desk] .main .tag{border-color:transparent;font-weight:500}
+[data-desk] .main .note{border-radius:11px}
+[data-desk] .main :is(.card,.note) a{ text-decoration:none }
+[data-desk] .main .card a:hover{text-decoration:underline}
+[data-desk] .main .card.click:hover{border-color:#383a44;background:#1b1c21}
+[data-desk] .main .table th{text-transform:none;font-size:13px;font-weight:500;letter-spacing:0}
+[data-desk] .main .card .card{background:#1a1b1f}
+@media(max-width:700px){[data-desk] .app .page{padding:17px 13px}[data-desk] .main h1{font-size:20px}}
+

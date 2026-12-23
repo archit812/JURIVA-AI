@@ -1,0 +1,27 @@
+.horizon #stage {min-height:100vh;min-height:100dvh}
+.horizon section {flex-direction:column;padding:36px 24px clamp(68px,12vh,150px)}
+.horizon .brand {margin-bottom:30px}
+.horizon .flow {padding:0}
+#step {width:min(100%,370px);text-align:center}
+.horizon h1 {font-size:32px}
+.intro {margin:12px 0 24px}
+.field + .field, .password + .field, .field + .password {margin-top:12px}
+.password .field input {padding-right:68px}
+form .password button {right:16px;font-size:13px}
+.identity {margin-top:18px}
+#qr {display:block;width:184px;max-width:100%;margin:0 auto 12px;border:7px solid white;border-radius:14px;image-rendering:pixelated}
+details {font-size:13px;margin:0 0 18px;color:var(--accent)}
+summary {cursor:pointer}
+.key {width:100%;font:13px ui-monospace,monospace;border-radius:12px;background:#191b2c;color:var(--ink);text-align:center;padding:16px 6px;border:1px solid var(--line)}
+.key:focus {border-color:#aaa}
+details .key {margin-top:12px}
+.confirm {display:flex;gap:8px;align-items:center;font-size:14px;margin-top:20px;text-align:left}
+.confirm input {width:16px;height:16px;accent-color:#d4d8ff}
+.switch {margin-top:22px}
+.digits input {z-index:1}
+@media(max-height:720px) {
+  .horizon section {padding:18px 20px 52px}
+  .horizon .brand {margin-bottom:16px}
+  .intro {margin:10px 0 16px}
+  #qr {width:160px}
+}

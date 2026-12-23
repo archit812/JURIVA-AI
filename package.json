@@ -1,0 +1,11 @@
+{
+  "name": "juriva-desktop",
+  "private": true,
+  "version": "0.7.2",
+  "scripts": {
+    "desktop": "tauri dev",
+    "desktop:build": "tauri build",
+    "desktop:icons": "tauri icon src-tauri/juriva.svg"
+  },
+  "devDependencies": { "@tauri-apps/cli": "2.13.1" }
+}

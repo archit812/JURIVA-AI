@@ -112,7 +112,18 @@ const GLOBAL = [
 ];
 
 /* ---------------- State / routing ---------------- */
-const store = { get(k,d){ try{ return localStorage.getItem('juriva.'+k) ?? d; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem('juriva.'+k,v); }catch(e){} } };
+// The embedded demo uses temporary preferences when browser storage is unavailable.
+const session = new Map()
+const store = {
+  get(k, fallback) {
+    if (session.has(k)) return session.get(k)
+    try { return localStorage.getItem('juriva.'+k) ?? fallback } catch { return fallback }
+  },
+  set(k, value) {
+    session.set(k, value)
+    try { localStorage.setItem('juriva.'+k, value) } catch {}
+  }
+}
 let S = {};
 function parse() {
   const h = location.hash.replace(/^#\/?/, '') || 'home';
@@ -307,7 +318,7 @@ function documentsView(id) {
 }
 function scanView() {
   if (innerWidth < 1000) return `<div class="page col" style="gap:14px">
-    <div class="row"><span class="chip on">${I('folder')}Sharma Textiles v. Kapoor…</span>${I('chev-down')}<div class="grow"></div><span class="tag t-info">Auto OCR · EN + HI</span></div>
+    <div class="row wrap"><span class="chip on">${I('folder')}Sharma Textiles v. Kapoor…</span>${I('chev-down')}<div class="grow"></div><span class="tag t-info">Auto OCR · EN + HI</span></div>
     <div class="camera"><div class="sheet"><i class="t"></i><i></i><i></i><i class="s"></i><i></i><i></i><i></i><i class="s"></i><i></i><i></i></div><div class="edge"></div><div class="lbl">Edges found · hold steady</div></div>
     <div class="row" style="justify-content:space-between"><div class="thumbs"><i></i><i></i></div><button class="shutter" aria-label="Capture page" data-toast="Page 3 captured"></button><button class="btn" data-toast="Saved 3 pages to Sharma Textiles · OCR started">${I('check')}Done (2)</button></div>
     <div class="seg" style="align-self:center"><button>Auto</button><button class="on">Document</button><button>Book (2 pages)</button><button>ID / card</button></div>

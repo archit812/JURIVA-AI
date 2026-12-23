@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 240" fill="none" stroke="#91bbec" stroke-width="1.1" stroke-linejoin="round">
+<defs>
+  <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse"><path d="M0 4 4 0" opacity=".6" stroke-width=".7"/></pattern>
+  <g id="column">
+    <path d="M-4 0H9V4H-4ZM-2 4H7V66H-2ZM-4 66H9V70H-4ZM1 5V65M4 5V65"/>
+  </g>
+  <g id="arcade">
+    <path d="M0 0H182V73H0Z" fill="url(#hatch)"/>
+    <path d="M0 -12H182V0H0ZM0 -6H182M0 74H182M0 82H182M0 89H182"/>
+    <g fill="#24354b"><use href="#column"/><use x="22" href="#column"/><use x="44" href="#column"/><use x="66" href="#column"/><use x="88" href="#column"/><use x="110" href="#column"/><use x="132" href="#column"/><use x="154" href="#column"/><use x="176" href="#column"/></g>
+  </g>
+  <g id="half">
+    <use href="#arcade" x="-15" y="151"/>
+    <path d="M142 131H210V231H142Z" fill="#1e3047"/>
+    <path d="M140 130H206V125H140ZM147 125V113H200V125M143 113H200M147 110Q150 89 174 85Q196 89 199 110ZM174 85V75M159 110Q160 93 174 85M180 110Q180 92 174 85"/>
+    <path d="M150 144H196V211H150ZM154 151H173V160H154ZM154 165H173V174H154ZM154 179H173V188H154ZM154 193H173V202H154Z" fill="url(#hatch)"/>
+    <path d="M132 233H212M132 226H212M146 219H212M144 135H197"/>
+  </g>
+</defs>
+<circle cx="270" cy="174" r="163" opacity=".12"/><circle cx="270" cy="174" r="148" opacity=".15"/>
+<path d="M62 77h91m-132 6h101m319 7h70m-85 7h97M101 50h87m180 6h93" opacity=".24"/>
+<use href="#half"/><use href="#half" transform="translate(540) scale(-1 1)"/>
+<path d="M211 99Q212 54 270 40Q328 54 329 99Z" fill="url(#hatch)"/>
+<path d="M221 98Q223 54 270 40Q317 54 319 98M237 98Q237 57 270 40Q303 57 303 98M254 98Q254 55 270 40Q286 55 286 98M270 40V98M264 41V36H276V41M270 36V12M270 13L290 17L270 22"/>
+<path d="M206 99H334V104H206ZM211 104H329V117H211ZM201 117H339V124H201ZM205 124H335V132H205Z" fill="#21344d"/>
+<path d="M216 108H324M216 112H324M208 128H332"/>
+<use href="#arcade" transform="translate(179 145) scale(1 1.02)"/>
+<path d="M170 228H370M159 233H381M149 238H391M177 139H363M184 145H356"/>
+</svg>

@@ -1,0 +1,883 @@
+import * as court from './court-file.js'
+import * as practiceTools from './practice-tools.js'
+import * as fileRegister from './case-file.js'
+import {kinds,duplicate,references,pending,scheduleText,items} from './matter-data.js'
+import {select,pair} from './matter-forms.js'
+import {mountSecurity} from './security.js'
+import {autoBackup,workingCopy,workingCopies,personal,flushDrafts} from './recovery.js'
+import {identity, signOut, vault} from './session.js'
+import {mountAgent} from './agent.js'
+import {exportDraft} from './agent-core.js'
+import {chatStatus, reviewedChat, native, invoke, exportCopy} from './native.js'
+import { research } from './research.js'
+import { startPreviews, demoHeader, compareColors } from './looks.js'
+import { caseAnswer } from './case-chat.js'
+import { tools, shortcuts, directory, preview } from './tools.js'
+import { icon as i } from './icons.js'
+import * as threads from './threads.js'
+import {listDeleted,confirmDelete} from './trash.js'
+import { demoMode, generalChat, saveGeneral, recycle, save as persist, allCases, getFile } from './store.js'
+import { sample, newCase, describe, sections, dateLabel, today, briefSections, sourceLabel, sortByDate, matches } from './model.js'
+
+import { bindContext } from './ai-review.js'
+import * as desk from './desk.js'
+import * as hearingHome from './hearing-home.js'
+import * as practice from './practice.js'
+if (demoMode && !desk.desktop) startPreviews()
+const $ = selector => document.querySelector(selector)
+const dialog = $('dialog')
+const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]))
+const action = (key, icon, text, cls = '', id = '') =>
+  `<button type="button" class="${cls}" data-action="${key}" data-id="${id}" aria-label="${text}" title="${text}">${i(icon)}${cls.includes('icon') ? '' : text}</button>`
+const details = c => [c.number,c.court,c.stage].filter(Boolean).map(esc).join(' · ')
+const hearing = c => [dateLabel(c.date),esc(c.time)].filter(Boolean).join(' · ')
+const search = placeholder => `<label class="search">${i('search')}<input type="search" placeholder="${placeholder}" aria-label="${placeholder}" id="search"><kbd>⌘ K</kbd></label>`
+const route = () => location.hash.slice(1).split('/')
+let cases = [], current, view, timeout, busy = false
+async function moveCase(c,deleting){
+  await flushDrafts()
+  await recycle(deleting?'trash_case':'recover_case',c)
+  for(const t of threads.options(c))pendingMessages.delete(threads.key(c,t.id))
+  cases=await allCases()
+  dialog.close()
+  location.hash=deleting?'#trash':'#case/'+c.id
+  notify(deleting?'Moved to Recently deleted':'Case recovered')
+}
+function save(c,additions,removals,completed,linked=[]){
+  const previous=cases.find(x=>x.id===c.id)
+  const areas={docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing'}
+  let label='Case details updated'
+  if(!previous)label='Case created'
+  else if(previous.archived!==c.archived)label=c.closed?'Case closed':c.archived?'Case archived':'Case restored'
+  else if(previous.threads!==c.threads||previous.mainTitle!==c.mainTitle)label='Conversations updated'
+  else if(previous.register!==c.register){
+    const section=Object.keys(c.register||{}).find(k=>c.register[k]!==previous.register?.[k])
+    label=({events:'Chronology',people:'Parties',tasks:'Tasks',hearings:'Hearings',exhibits:'Exhibits'})[section]+' updated'
+  }else{
+    const section=Object.keys(areas).find(k=>previous[k]!==c[k])
+    if(section)label=areas[section]+' updated'
+  }
+  if(previous&&!c.archived&&!c.confidential&&previous.register?.people!==c.register?.people){
+    linked=linked.concat(practiceTools.linkedEdits(c,previous,cases))
+  }
+  return persist({...c,activity:[{label,at:Date.now()},...(c.activity||[])].slice(0,50)},additions,removals,completed,linked)
+}
+function notify(message) {
+  if (dialog.open) { $('#error').textContent = message; return }
+  clearTimeout(timeout)
+  $('#status').textContent = message
+  timeout = setTimeout(() => { $('#status').textContent = '' }, 4300)
+}
+function sidebar(activeTool, origin) {
+  if(desk.desktop) return desk.sidebar(cases,view,origin,panel)
+  const pinned = cases.filter(c=>c.pinned && !c.archived)
+  const recent = cases.filter(c=>!c.pinned && !c.archived && !c.confidential)
+    .sort((a,b)=>b.updated-a.updated).slice(0,5)
+  const links = items => items.map(c=>`<a href="#case/${c.id}" data-pinned="${!!c.pinned}" class="${origin==='/'+c.id?'active':''}">${i(c.pinned?'bookmark':'folder')}<span>${esc(c.title)}</span></a>`).join('')
+  return `<aside><a class="brand juriva-brand" href="#cases">${desk.logo}JURIVA</a>
+    <nav>${[['cases','folder','Case folders'],['diary','cal','Court diary'],['archive','history','Archived'],['tools','layout','All tools']].map(([key,icon,name]) =>
+      `<a href="#${key}${key==='tools'?origin:''}" class="${view===key ? 'active' : ''}">${i(icon)}${name}</a>`).join('')}</nav>
+    ${view==='case' ? shortcuts(activeTool,origin) : origin ? `<section class="quick"><small>Current case</small>
+      ${tabs.map(([key,icon,name])=>`<a href="#case${origin}/${key}" class="${view==='case' && panel===key?'active':''}">${i(icon)}${name}</a>`).join('')}
+      </section>` : ''}
+    <section class="pinned">${pinned.length?`<small>Pinned cases</small>${links(pinned)}`:''}
+      ${recent.length?`<small>Recently updated</small>${links(recent)}`:''}
+      ${!pinned.length&&!recent.length?'<small>Pinned cases</small><p>Pin a case to keep it here.</p>':''}</section>
+    <div class="utilities">
+      <a href="#tool/security${origin}" title="Security &amp; privacy">${i('shield')}Security</a>
+      <a href="#tool/themes${origin}" title="Themes preview">${i('palette')}Themes</a>
+    </div>
+    <footer>${i('device')}<div>${demoMode?'Demo workspace':'Local workspace'}<p>${identity?action('sign-out','user','Sign out'):'Saved locally'}</p></div></footer></aside>`
+}
+
+function home() {
+  if(desk.desktop) return desk.library(view,cases,search,action)
+  const archive = view === 'archive'
+  const diary = view === 'diary'
+  const title = archive ? 'Archived cases' : diary ? 'Court diary' : 'My cases'
+  const date = new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'})
+  return `<header><div><p>${date}</p><h1>${title}</h1></div>
+    ${archive?'<a href="#trash">Recently deleted</a>':action('create','plus','New case','primary')}</header>
+    <div class="toolbar">${search('Search by case, number, client or court')}
+    <select id="sort" aria-label="Sort cases"><option value="date">Next hearing</option><option value="title">Case name</option><option value="latest">Last updated</option></select></div>
+    <div id="list"></div>
+    <p class="notice">${i('info')}${identity?'Saved on this Mac · No cloud backup':'Local preview · Use fictional data. Clearing local storage removes saved cases and files.'}
+      ${!demoMode && view==='cases'?'<a href="?demo=1#cases">Explore demo cases →</a>':''}</p>`
+}
+function calendarDate(c) {
+  if (!c.date) return '<span class="calendar-date">Pending</span>'
+  const date = new Date(c.date+'T12:00:00')
+  return `<span class="calendar-date"><b>${date.getDate()}</b><span>${date.toLocaleDateString('en-IN',{month:'short',year:'numeric'})}<br>${esc(c.time||'')}</span></span>`
+}
+function list() {
+  const q = $('#search').value.trim()
+  $('.pinned').hidden = !!q
+  const diary = view === 'diary'
+  const entries = cases.filter(c => c.archived === (view==='archive') && (!diary || c.date) &&
+    (!q || (!c.confidential && matches(q,c.title,c.client,c.number,c.court,c.stage))))
+  const order = $('#sort').value
+  entries.sort(order==='title' ? (a,b)=>a.title.localeCompare(b.title) : order==='latest' ? (a,b)=>b.updated-a.updated : sortByDate)
+  const message = q ? 'No matching cases' : diary ? 'No hearings scheduled' : view==='archive' ? 'No archived cases' : 'Create your first case folder'
+  const sampleLink = cases.some(c=>c.sample) ? '' : action('sample','folder','Try a sample case','flat')
+  $('#list').innerHTML = entries.length ? `<div class="list-label">${entries.length} ${entries.length===1?'case':'cases'}</div>
+    <div class="grid ${diary?'calendar':''}">${entries.map(c=>`
+    <a class="card folder" href="#case/${c.id}">
+      <div class="row folder-top" data-pinned="${!!c.pinned}"><span class="tile">${i(diary?'cal':'folder')}</span>
+        ${demoMode && !diary?`<span class="initials" aria-hidden="true">${esc((c.client||c.title).trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase())}</span>`:''}
+        ${demoMode && !diary && c.number ? `<span class="folder-number">${esc(c.number)}</span>` : ''}
+        ${c.sample ? '<small>Sample</small>' : ''}${c.confidential ? i('lock') : ''}${c.pinned?i('bookmark'):''}
+        <span class="stage" data-stage="${esc(c.stage)}">${esc(c.stage || (c.archived?'Archived':'Open'))}</span></div>
+      <div class="folder-copy"><h3>${esc(c.title)}</h3><p>${c.number?`<span class="inline-number">${esc(c.number)}${c.court?' · ':''}</span>`:''}${esc(c.court||(!c.number?'No court details yet':''))}</p>
+        ${c.client?`<p class="client">Client · ${esc(c.client)}</p>`:''}</div>
+      <div class="meta">${i('cal')}<time>${hearing(c)}</time>${demoMode && !diary ? calendarDate(c) : ''} <span title="Documents and chat messages">${i('files')}${c.docs.length} ${i('chat')}${c.chat?.length||0}</span></div>
+    </a>`).join('')}</div>` : `<div class="empty">${i(diary?'cal':'folder-plus')}<h3>${message}</h3>
+    ${q ? '<p>Cases excluded from search only appear when you clear the search.</p>' : view==='cases' ? '<p>Start with a case name. Keep its documents, chats, research and drafts together.</p><div class="row">'+action('create','plus','Create folder','primary')+sampleLink+'</div>' : ''}</div>`
+}
+
+const tabs = [
+  ['overview','layout','Overview'],['file','book','Case file'],['chat','chat','Chat'],...(desk.desktop?[['agent','spark','Case Agent']]:[]),['documents','files','Documents'],
+  ['research','book','Research'],['drafts','pen','Drafting']
+]
+let panel = 'overview'
+const pendingMessages = new Map()
+let useAI = desk.desktop
+
+function chatControls(){
+  return `<div class="chat-modes" role="group" aria-label="Chat mode">
+    <button type="button" data-mode="ai" aria-pressed="${useAI}">${i('spark')}<span>Astra 6.3</span></button>
+    <button type="button" data-mode="local" aria-pressed="${!useAI}">Local</button>
+    <button type="button" class="context-toggle" aria-controls="chat-context" aria-expanded="false">${i('plus')}<span>Context</span></button>
+    <span class="chat-connection" role="status"></span>
+  </div>
+  <div id="chat-context" hidden>
+    <div class="source-checks"></div>
+    <div class="context-preview" hidden></div>
+  </div>`
+}
+
+function showMode(input,status){
+  const bar = input.closest('.chat-panel').querySelector('.chat-modes')
+  if(!bar) return
+  const ai = bar.querySelector('[data-mode=ai]')
+  const local = bar.querySelector('[data-mode=local]')
+  const connection = bar.querySelector('.chat-connection')
+  ai.setAttribute('aria-pressed',String(useAI))
+  local.setAttribute('aria-pressed',String(!useAI))
+  ai.querySelector('span').textContent = !status?.model || status.model==='openai/gpt-6.3-astra' ? 'Astra 6.3' : status.model.split('/').pop()
+  input.placeholder = useAI ? 'Ask Juriva…' : 'Search saved case records…'
+  input.form.querySelector('[type=submit]').title = useAI ? 'Send to Juriva AI' : 'Search saved records'
+  connection.textContent = !useAI ? 'Offline lookup' : status?.enabled ? 'Juriva AI' : status===undefined ? 'Checking…' : 'AI unavailable'
+  ai.onclick = local.onclick = event=>{
+    useAI = event.currentTarget===ai
+    showMode(input,status)
+    input.focus({preventScroll:true})
+  }
+}
+
+async function submitChat(c,text,shortcut=false){
+  const input=$('#question')
+  const question=text.trim()
+  if(!input || !question || c.archived || input.readOnly || busy) return
+  const area=$('.chat-panel')
+  const log=$('#messages')
+  const error=$('#chat-error')
+  error.textContent=''
+  const general=view==='assistant'
+  const thread=threads.selected(c,route())
+  const context=general ? (area.querySelector('#include-history:checked')?threads.history(c,thread):'') : useAI ? area.querySelector('.context-preview')?.textContent||'' : ''
+  if(/sk-or-[a-zA-Z0-9_-]{8,}/.test(question+'\n'+context)){
+    error.textContent='Remove the secret before sending.'
+    return
+  }
+  if(!general&&!useAI) return run(()=>sendMessage(c,text,null,shortcut,thread,general))
+  if(context.length>30000){
+    error.textContent='Select fewer records. Context is limited to 30,000 characters.'
+    return
+  }
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort('timeout'),95000)
+  area.cancelChat=()=>controller.abort('cancel')
+  const locked=area.querySelectorAll('button:enabled, input:enabled')
+  locked.forEach(el=>el.disabled=true)
+  input.readOnly=true
+  if(!shortcut) input.value=''
+  const contextArea=area.querySelector('#chat-context')
+  const wasOpen=contextArea&&!contextArea.hidden
+  if(wasOpen)area.querySelector('.context-toggle').setAttribute('aria-expanded','false')
+  if(contextArea)contextArea.hidden=true
+  const pending=document.createElement('div')
+  pending.className='chat-pending'
+  pending.innerHTML=`<div class="question">${esc(question)}</div>
+    <div class="chat-progress" role="status">${i('spark')} Thinking… <button type="button" class="flat">Stop</button></div>`
+  const stop=pending.querySelector('button')
+  stop.onclick=area.cancelChat
+  log.append(pending)
+  log.scrollTop=log.scrollHeight
+  try {
+    const result=await reviewedChat(question,context,controller.signal)
+    if(controller.signal.aborted || !area.isConnected) return
+    stop.disabled=true
+    await sendMessage(c,text,result,shortcut,thread,general)
+  } catch(e) {
+    if(!area.isConnected)return
+    if(!controller.signal.aborted) error.textContent=e.message||'Could not send. Please retry.'
+    else if(controller.signal.reason==='timeout') error.textContent='Request timed out. Please retry.'
+  } finally {
+    clearTimeout(timer)
+    area.cancelChat=null
+    if(area.isConnected){
+      pending.remove()
+      locked.forEach(el=>el.disabled=false)
+      input.readOnly=false
+      if(!shortcut)input.value=text
+      if(wasOpen){
+        contextArea.hidden=false
+        area.querySelector('.context-toggle').setAttribute('aria-expanded','true')
+      }
+      input.focus({preventScroll:true})
+    }
+  }
+}
+
+function chatPanel(c) {
+  const general=view==='assistant'
+  const thread=threads.selected(c,route())
+  const history=threads.entries(c,thread)
+  const prompts = ['Case summary','Next hearing','List documents','Arguments']
+  return `<section class="card chat-panel no-print">
+    ${desk.desktop&&panel==='chat'?threads.controls(c,thread):''}
+    ${general?'':`<div class="row"><h2>${i('chat')} Case chat</h2>
+      ${desk.desktop&&!c.archived?`<a class="agent-launch" href="#case/${c.id}/agent">${i('spark')} Case Agent</a>`:''}
+      <a class="chat-toggle" href="#case/${c.id}/${panel==='chat'?'overview':'chat'}" aria-label="${panel==='chat'?'Back to overview':'Expand chat'}">${i(panel==='chat'?'arrow-left':'expand')}</a>
+    </div>`}
+    ${desk.desktop?'':'<p class="local-label">Local lookup · No AI or web access</p>'}
+    <div id="messages" role="log" aria-label="${general?'General':'Case'} conversation">
+    ${history.length ? history.map(({turn:m,index})=>`<div class="turn" data-turn="${index}"><div class="question">${esc(m.question)}</div>
+      <div class="answer"><small>${desk.logo} ${m.model?'Juriva · '+esc(m.model==='openai/gpt-6.3-astra'?'Astra 6.3':m.model):'Juriva · Local'} · ${esc(new Date(m.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small>
+      <div class="copy">${esc(m.answer)}</div>
+      ${!general&&!c.archived&&desk.desktop?action('reply-draft','pen','Save as draft','flat reply-draft',String(index)):''}
+      ${!general && !c.archived && desk.desktop && !m.model && m.answer.startsWith('No matching record')?action('retry-ai','spark','Ask AI','flat reply-draft',String(index)):''}</div></div>`).join('') :
+      desk.desktop && panel==='chat'?`<div class="chat-empty">${desk.logo}<h3>How can I help?</h3><p>${general?'Ask a legal question without attaching a case.':'Ask about '+esc(c.title)+' or choose a starting point.'}</p></div>`:
+      `<div class="chat-empty">${desk.logo}<h3>Ask about this case</h3><p>Look up details, notes, filenames, research and drafts. Private notes and file contents stay out.</p></div>`}
+    </div>
+    ${c.archived ? '<p>Archived · Chat is read-only.</p>':
+    `${general?threads.generalNotice(history.length):`<div class="prompts">${prompts.map(t=>`<button data-action="ask" data-id="${t}">${t}</button>`).join('')}</div>
+      ${desk.desktop?chatControls():''}`}
+      <div id="chat-error" role="alert"></div>
+      <form id="chat-form">
+        <textarea id="question" aria-label="${general?'Ask Juriva':'Ask about this case'}" maxlength="2000" rows="2" placeholder="${general?'Ask Juriva…':'Ask about this case…'}" required>${esc(pendingMessages.get(threads.key(c,thread)))}</textarea>
+        <button type="submit" class="primary" aria-label="Send message" title="${general||useAI?'Send to Juriva AI':'Search saved records'}">${i('send')}</button>
+      </form>`}
+    </section>`
+}
+
+function workItems(c,key) {
+  const research = key==='research'
+  const note = research ? 'Save a citation, source and your findings for this case.' : 'Write and save a document for this case.'
+  return `<section class="card"><div class="row"><h2>${research?'Research':'Drafts'}</h2>
+    ${c.archived?'':action(key,'plus',research?'Add research':'New draft')}</div>
+    <p class="hint">${note}</p><div id="${key}"></div></section>`
+}
+function matter(c) {
+  const edit = !c.archived
+  if(panel==='agent'&&edit)return '<div id="case-agent"></div>'
+  const overview = panel==='overview'
+  const showDocs = overview || panel==='documents'
+  return `<div class="row crumbs"><a href="#${edit?'cases':'archive'}" class="back">${i('arrow-left')} ${edit?'All case folders':'Archived cases'}</a>
+    <div class="tools">${practiceTools.shareButton()}${edit?action('edit','pen','Edit case','flat')+action('pin','bookmark',c.pinned?'Unpin case':'Pin case','flat'):''}
+      ${action('archive','history',edit?'Archive case':'Restore case','flat')}</div></div>
+    <header><div>${c.sample?'<small>Fictional sample</small>':''}<h1>${esc(c.title)}</h1><p>${[c.kind,c.number,c.cnr,c.stage,c.owner&&'Lead · '+c.owner].filter(Boolean).map(esc).join(' · ')}</p></div>
+      <a href="#brief/${c.id}" class="btn primary">${i('doc-check')}Prepare for court</a></header>
+    ${edit?'':`<div class="banner archived-notice"><span>Archived · Read-only. Court reminders and active diary listings are paused.</span>
+       ${personal()?practiceTools.tool('offline-copy','Save offline copy'):''}
+       ${action('delete-case','trash','Delete case','flat danger')}</div>`}
+    <div class="case-info">
+      <div><span>Client</span>${esc(c.client||'Not recorded')}</div>
+      <div>${c.closed?'<span>Closed</span>'+esc(items(c,'closures')[0]?.title):'<span>Next hearing</span>'+esc(scheduleText(c))}</div>
+      <div><span>Court</span>${esc(c.court||'Not recorded')}</div>
+      <div><span>Case file</span>${desk.amount(c.docs.length,'file')} · ${desk.amount(c.chat.length,'exchange')} · ${desk.amount(pending(c).length,'open task')}</div>
+      ${c.confidential?'<p>Excluded from global search</p>':''}
+    </div>
+    ${practiceTools.prompt(c)}
+    <div class="case-tabs">${tabs.filter(([key])=>edit||key!=='agent').map(([key,icon,name])=>`<a href="#case/${c.id}/${key}" ${panel===key?'aria-current="page"':''}>${i(icon)}${name}</a>`).join('')}
+      ${desk.desktop?`<a href="#billing/${c.id}">${i('bill')}Billing</a>`:''}
+      <a href="#tools/${c.id}">${i('chev-down')}Case tools</a></div>
+    <div class="case-grid ${panel==='chat'?'expanded':panel}">
+      ${panel==='chat'?'':`<div class="stack">${search(overview?'Search this case':panel==='file'?'Search case file':'Search '+panel)}
+      ${panel==='file'?fileRegister.navigation(c):''}
+      ${overview||panel==='file'?'<div id="register"></div>':''}
+      ${showDocs?`<section class="card"><div class="row"><h2>Documents</h2>${edit?action('upload','upload','Add files'):''}</div>
+        <input type="file" multiple hidden id="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.txt">
+        <div id="docs"></div><div id="file-results"></div></section>`:''}
+      ${overview?practiceTools.recent(c):''}
+      ${overview?`<section class="card"><div class="row"><h2>Case notes</h2>${edit?action('note','plus','Add note'):''}</div><div id="notes"></div></section>`:''}
+      ${['research','drafts'].map(key=>panel===key||overview&&c[key]?.length?workItems(c,key):'').join('')}
+      </div>`}
+      ${chatPanel(c)}</div>`
+}
+function contents() {
+  const q = $('#search').value
+  const c = current
+  fileRegister.fill(c,q,panel==='overview')
+  court.findPages(c,q,$('#file-results'))
+  for (const key of ['research','drafts']) {
+    const area = $('#'+key)
+    if (!area) continue
+    area.innerHTML = (c[key]||[]).filter(r=>matches(q,r.title,r.source,r.text)).map(r=>`<article class="entry">
+      <div class="row"><h3>${esc(r.title)}</h3>
+        ${c.archived?'':action(key,'pen',key==='research'?'Edit research':'Edit draft','icon',r.id)}</div>
+      ${r.source?`<p>${esc(r.source)}</p>`:''}
+      <div class="copy">${esc(r.text)}</div>
+      ${key==='drafts'?`<div class="draft-actions">${action('export-draft','download','Download .txt','flat',r.id)}${action('export-pdf','doc-text','Export PDF','flat',r.id)}</div>`:''}</article>`).join('') ||
+      (q?'<p class="hint">No matching entries.</p>':'')
+  }
+
+  if ($('#docs')) $('#docs').innerHTML = c.docs.filter(d=>matches(q,d.name)).map(d=>`<div class="entry row">${i('doc')}
+    <div class="grow">${court.jump(d.id,1,d.name)}<p>${Math.ceil(d.size/1024)} KB</p></div>
+    ${action('download','download','Download file','icon',d.id)}
+    ${c.archived?'':action('remove','trash','Remove file','icon',d.id)}</div>`).join('') ||
+    `<p class="hint">${q?'No matching files.':'Add a PDF, Word document, image or text file.'}</p>`
+  if ($('#notes')) $('#notes').innerHTML = c.notes.filter(n=>matches(q,n.text,n.section,sourceLabel(c,n))).map(n=>`<article class="entry ${n.section==='Private notes'?'no-print':''}">
+    <div class="row"><small>${esc(n.section)}</small>${c.archived?'':action('note','pen','Edit note','icon',n.id)}</div>
+    <div class="copy">${esc(n.text)}</div>
+    ${n.source?`<p class="source">${i('doc')}${court.jump(n.source,n.page,sourceLabel(c,n))}</p>`:''}</article>`).join('') ||
+    `<p class="hint">${q?'No matching notes.':'Add facts, arguments or a private reminder.'}</p>`
+}
+function brief(c) {
+  const blocks = briefSections(c)
+  const index = fileRegister.brief(c)
+  return `<div class="row no-print"><a class="back" href="#case/${c.id}">${i('arrow-left')}Back to case</a>
+    ${blocks.length||index?action('print','doc-check','Print / Save PDF','primary'):''}</div>
+    <p class="notice no-print">Review before printing. Private notes and original files are excluded. Source references are entered manually.</p>
+    ${court.courtTools(c)}
+    <div class="paper"><div class="row"><small>Juriva · Hearing brief ${c.sample?'· Fictional sample':''}</small>${dateLabel(today())}</div>
+    <h1>${esc(c.title)}</h1><p>${details(c)}</p>
+    <div class="line">Hearing · ${esc(scheduleText(c))}</div>
+    ${blocks.map(([section,notes])=>`<section><h3>${section}</h3>${notes.map(n=>`<div class="copy">${esc(n.text)}</div>${n.source?`<p>Source · ${court.jump(n.source,n.page,sourceLabel(c,n))}</p>`:''}`).join('')}</section>`).join('') || (index?'':'<p>Add a non-private case note to prepare a brief.</p>')}${index}
+    </div>`
+}
+
+function render() {
+  court.resetIndex(route()[1])
+  $('.chat-panel')?.cancelChat?.()
+  $('#case-agent')?.cancelAgent?.()
+  dialog.close()
+  document.querySelector('.desk-choices[open]')?.close()
+  const [page,id,source] = route()
+  current = ['case','brief'].includes(page) && cases.find(c=>c.id===id)
+  panel = page==='case' && tabs.some(([key])=>key===source) ? source : 'overview'
+  if(panel==='agent' && current?.archived)panel='overview'
+  const selected = (page==='tool'||(page==='example'&&id==='research')) && tools.find(t=>t.key===id)
+  const parentId = selected ? source : page==='tools' ? id : current?.id
+  const origin = cases.some(c=>c.id===parentId) ? '/'+parentId : ''
+  if(desk.desktop&&page==='assistant'){
+    view='assistant'
+    panel='chat'
+    document.title='Juriva · General chat'
+    $('#app').innerHTML=sidebar(null,'')+`<main class="practice general-chat">${desk.top('General chat')}<div class="case-grid expanded"></div></main>`
+    const host=$('.general-chat .case-grid')
+    generalChat().then(c=>{
+      if(!host.isConnected)return
+      host.innerHTML=chatPanel(c)
+      bindChat(c)
+    }).catch(e=>{host.textContent=e.message})
+    return
+  }
+  if(page==='trash'){
+    view='archive'
+    document.title='Juriva · Recently deleted'
+    $('#app').innerHTML=sidebar(null,'')+'<main class="practice"></main>'
+    listDeleted($('main'),item=>run(()=>moveCase(item,false)))
+    return
+  }
+  if(desk.desktop&&page==='contacts'){
+    view=page
+    $('#app').innerHTML=sidebar(null,'')+`<main class="practice">${practiceTools.directory(cases)}</main>`
+    document.title='Juriva · Contacts'
+    $('#find-contact').oninput=e=>practiceTools.filterContacts(e.target.value)
+    return
+  }
+  if(desk.desktop && page==='tasks'){
+    view=page
+    $('#app').innerHTML=sidebar(null,'')+`<main class="practice">${fileRegister.queue(cases,id,action)}</main>`
+    const owner=$('#task-owner')
+    if(owner)owner.onchange=()=>{
+      for(const row of document.querySelectorAll('.queue-item'))row.hidden=owner.value!==''&&owner.value!==row.dataset.owner
+    }
+    document.title='Juriva · My tasks'
+    return
+  }
+  if(desk.desktop && ['dashboard','diary','billing'].includes(page)) {
+    view=page
+    $('#app').innerHTML=sidebar(null,'')+`<main class="practice">${practice.page(page,cases,action,id)}</main>`
+    document.title='Juriva · '+$('.path strong').textContent
+    return
+  }
+  if(desk.desktop && current) desk.visit(current)
+  if (desk.desktop && page==='tool' && id==='research') {
+    view='tools'
+    $('#app').innerHTML=sidebar(null,origin)+'<main class="research-workspace"></main>'
+    document.title='Juriva · Legal research'
+    research($('main'),cases,origin,modal,async item=>{
+      await save(item)
+      cases=await allCases()
+      render()
+      notify('Saved to case research')
+    })
+    return
+  }
+  if (identity && selected?.key==='security') {
+    view='tools'
+    document.title='Juriva · Security & backups'
+    $('#app').innerHTML=sidebar('security',origin)+`<main class="catalogue">
+      <a class="back" href="#tools${origin}">${i('arrow-left')}All tools</a>
+      <section class="account-settings">
+        <h1>Security &amp; backups</h1>
+        <div class="account-summary">
+          <h3>${esc(identity.email)}</h3><p>Local account · Authenticator enabled</p>
+          <button data-action="change-password">Change password</button>
+          <button data-action="sign-out">Sign out</button>
+        </div>
+        <div><details><summary>Sign-in, auto-lock &amp; privacy</summary>
+          <p>Use your saved recovery key at sign-in if you lose your password or phone. Juriva locks after 30 minutes of inactivity or 12 hours signed in.</p>
+          <p>Saved cases and attachments are encrypted on this Mac. There is no cloud backup. Readable exports are unencrypted. Online AI sends your prompts and selected context to the AI service.</p>
+        </details></div>
+      </section></main>`
+    mountSecurity($('.account-settings'),{
+      cases:()=>cases,modal,notify,run,
+      refresh:async()=>{cases=await allCases()},
+      recover:copy=>{
+        const c=cases.find(c=>c.id===copy.cid)
+        if(!c||c.archived)throw Error('Restore this case from Archived before recovering its draft.')
+        itemForm(c,'drafts',null,copy)
+      }
+    })
+    return
+  }
+  if (selected || page==='tools') {
+    view = selected ? 'tool' : 'tools'
+    const back = origin ? `<a class="back" href="#case${origin}">${i('arrow-left')}Back to case</a>` : ''
+    const screen = selected ? preview(selected,origin) : (demoMode && compareColors ? demoHeader() : '') + back + directory(origin)
+    $('#app').innerHTML = sidebar(selected?.key, origin) + `<main class="${selected?'preview':'catalogue'}">${screen}</main>`
+    document.title = 'Juriva · ' + (selected ? selected.name : 'All tools')
+    return
+  }
+  view = current ? page : ['archive','diary'].includes(page) ? page : 'cases'
+  const content = current ? (view==='brief'?brief(current):matter(current)) : home()
+  const label = demoMode && !desk.desktop ? demoHeader() : ''
+  $('#app').innerHTML = sidebar(null,origin) + `<main class="${view==='case'?'matter':view}">` + label + content + '</main>'
+  if($('#case-agent')){
+    const c=current
+    document.title='Juriva · Case Agent'
+    mountAgent($('#case-agent'),c,pendingMessages.get(threads.key(c,threads.main)),async (entry,completed)=>{
+      if(current?.id!==c.id || c.archived || busy)return false
+      busy=true
+      try{
+        await save({...c,drafts:[entry,...(c.drafts||[])]},[],[],completed)
+        cases=await allCases()
+        if(current?.id===c.id&&panel==='agent')location.hash='#case/'+c.id+'/drafts'
+        notify('New draft saved locally')
+        return true
+      }finally{busy=false}
+    },notify)
+    return
+  }
+  document.title = 'Juriva · ' + (view==='cases'?'My cases':$('h1').textContent)
+  if (!current) {
+    if(desk.desktop) return desk.bindLibrary(cases,view,practice)
+    list()
+    $('#sort').onchange = list
+    $('#search').oninput = list
+  } else if (view === 'case') {
+    bindChat(current)
+    if ($('#search')) {
+      contents()
+      $('#search').oninput = contents
+    }
+    if ($('#file')) $('#file').onchange = e => upload(Array.from(e.target.files))
+  }
+}
+
+
+function modal(title, fields, submit, callback) {
+  dialog.classList.remove('writing')
+  dialog.innerHTML = `<form>
+    <div class="row"><h2 id="dialog-title">${title}</h2>${action('close','x','Close','icon')}</div>
+    <div class="fields">${fields}</div>
+    <p role="alert" id="error"></p>
+    <div class="end">${action('close','x','Cancel','flat')}<button class="primary" type="submit">${submit}</button></div>
+  </form>`
+  dialog.querySelector('form').onsubmit = e => {
+    e.preventDefault()
+    const data = Object.fromEntries([...new FormData(e.target)].map(([k,v])=>[k,e.target.elements.namedItem(k)?.type==='password'?v:v.trim()]))
+    run(()=>callback(data))
+  }
+  dialog.onclose = () => {
+    if (!dialog.open) dialog.querySelectorAll('input[type=password],input[autocomplete=one-time-code]').forEach(field => {field.value=''})
+  }
+  dialog.showModal()
+}
+function caseForm(c) {
+  const field = (name,label,type='text',options='') =>
+    `<label>${label}<input name="${name}" type="${type}" maxlength="180" value="${esc(c?.[name])}" ${options}></label>`
+  modal(c?'Edit case':'New case folder',`
+    ${practiceTools.lookup()}
+    ${field('title','Case name','text','required autofocus')}
+    <div class="pair">${field('client','Client')}${field('number','Case number')}</div>
+    <div class="pair">${field('court','Court')}${field('stage','Stage')}</div>
+    ${pair(select('kind','Matter type',c?.kind||'',['',...kinds]),field('cnr','CNR'))}
+    <div class="pair">${field('date','Next hearing','date')}${field('time','Hearing time','time')}</div>
+    <details class="record-more" ${c?.team||c?.bench||c?.owner||c?.room||c?.purpose?'open':''}><summary>Courtroom, bench, lead &amp; team</summary>
+      ${practiceTools.team(c,cases)}
+      ${pair(field('room','Courtroom'),field('bench','Bench'))}${pair(field('purpose','Purpose of hearing'),field('owner','Case lead'))}
+    </details>
+    ${c?'':'<label>Initial documents (optional)<input id="initial-files" type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" multiple></label>'}
+    <label class="row"><input type="checkbox" name="confidential" ${c?.confidential?'checked':''}>Exclude from global search</label>
+    <p>${identity?'Cases and attachments are encrypted on this Mac. No cloud backup.':'Use fictional cases only. Files are stored locally without app-level encryption or backup.'}</p>
+    ${c?action('delete-case','trash','Delete case','flat danger'):''}`,c?'Save changes':'Create folder', data=>{
+      if (!data.title) throw Error('Enter a case name.')
+      if (data.time && !data.date) throw Error('Select a hearing date or clear the time.')
+      const existing=duplicate(cases,data,c?.id)
+      if (existing){
+        $('#error').textContent='This number and court or CNR matches a saved case. '
+        const jump=document.createElement('a')
+        jump.href='#case/'+existing.id
+        jump.textContent='Open '+existing.title+(existing.archived?' (archived)':'')+' →'
+        $('#error').append(jump)
+        return
+      }
+      data.confidential = !!data.confidential
+      if(c)return commit({...c,...data})
+      return saveFiles(newCase(data),Array.from($('#initial-files').files))
+    })
+}
+function noteForm(c,id) {
+  const note = c.notes.find(n=>n.id===id)
+  modal(note?'Edit note':'Add note',`
+    <label>Section<select name="section">${sections.map(section=>`<option ${note?.section===section?'selected':''}>${section}</option>`).join('')}</select></label>
+    <label>Note<textarea name="text" required autofocus rows="6" maxlength="20000">${esc(note?.text)}</textarea></label>
+    <div class="pair"><label>Source document<select name="source"><option value="">None</option>
+      ${c.docs.map(d=>`<option value="${d.id}" ${note?.source===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
+      <label>Page<input type="number" name="page" min="1" max="99999" value="${esc(note?.page)}"></label></div>
+    <p>Only notes in “Private notes” stay out of the hearing brief.</p>
+    ${note?action('delete-note','trash','Delete note','flat danger',note.id):''}`, 'Save note',data=>{
+      if (!data.text) throw Error('Write a note before saving.')
+      if (data.page && !data.source) throw Error('Choose the document this page belongs to.')
+      if (data.source && !c.docs.some(d=>d.id===data.source)) throw Error('Select a file from this case.')
+      const entry = {...note,...data,id:id||crypto.randomUUID()}
+      return commit({...c,notes:note?c.notes.map(n=>n.id===id?entry:n):[entry,...c.notes]})
+    })
+}
+function itemForm(c,key,id,copy) {
+  const research = key==='research'
+  const item = (c[key]||[]).find(r=>r.id===id)
+  const name = research?'research':'draft'
+  const recovery=!research&&personal()?workingCopy(c.id,notify,copy?.slot):null
+  modal(copy?'Recover draft':(item?'Edit ':research?'Add ':'New ')+name,`
+    <label>Title<input name="title" maxlength="180" required autofocus value="${esc(copy?.title??item?.title)}"></label>
+    ${research?`<label>Source or citation<input name="source" maxlength="1000" value="${esc(item?.source)}"></label>`:''}
+    <label>${research?'Findings':'Draft text'}<textarea name="text" rows="12" maxlength="100000" required>${esc(copy?.text??item?.text)}</textarea></label>
+    <p>${copy?'Save as a new draft in ':recovery?'Unsaved changes are recoverable in Security &amp; backups. Case · ':'Saved only to '}${esc(c.title)}.</p>`,copy?'Save as new draft':'Save '+name,async data=>{
+    if(!data.title || !data.text) throw Error('Enter a title and text.')
+    const entry = {...item,...data,id:item?.id||crypto.randomUUID()}
+    const items = c[key]||[]
+    await recovery?.flush()
+    return commit({...c,[key]:item?items.map(r=>r.id===item.id?entry:r):[entry,...items]},[],[],recovery?.slot)
+  })
+  if(recovery){
+    const form=dialog.querySelector('form')
+    form.oninput=()=>recovery.update(form.elements.namedItem('title').value,form.elements.namedItem('text').value)
+  }
+  dialog.classList.add('writing')
+}
+
+async function sendMessage(c,text,result,shortcut,thread,general) {
+  const question = text.trim()
+  if (!question || c.archived) return
+  const message = result ? {question,answer:result.answer,model:result.model,at:Date.now()}
+    : {question,answer:caseAnswer(c,question),at:Date.now()}
+  const input = $('#question')
+  input.readOnly = true
+  try {
+    const key=threads.key(c,thread)
+    if(thread!==threads.main)message.thread=thread
+    const next={...c,chat:[...c.chat,message]}
+    let saved
+    if(general)saved=await saveGeneral(next)
+    else{
+      await save(next)
+      cases=await allCases()
+      saved=cases.find(item=>item.id===c.id)
+    }
+    if(!shortcut&&pendingMessages.get(key)===text)pendingMessages.delete(key)
+    if(!input.isConnected||!saved)return
+    if(!general)current=saved
+    $('.chat-panel').outerHTML=chatPanel(saved)
+    bindChat(saved)
+    $('#question')?.focus({preventScroll:true})
+  } finally { input.readOnly = false }
+}
+function bindChat(c) {
+  const log = $('#messages')
+  const general=view==='assistant'
+  const thread=threads.selected(c,route())
+  const key=threads.key(c,thread)
+  threads.bind(c,thread,general,modal,async(next,path)=>{
+    if(general)await saveGeneral(next)
+    else{await save(next);cases=await allCases()}
+    if(location.hash===path)render()
+    else location.hash=path
+  })
+  log.scrollTop = log.scrollHeight
+  if(panel==='chat'&&route()[3]!==undefined){
+    const turn=log.querySelector(`[data-turn="${Number(route()[3])}"]`)
+    if(turn){turn.classList.add('linked-turn');turn.scrollIntoView({block:'nearest'})}
+  }
+  const input = $('#question')
+  if (!input) return
+  if(desk.desktop&&!general){
+    bindContext({...c,chat:threads.entries(c,thread).map(r=>r.turn)},$('.chat-modes'))
+    showMode(input,undefined)
+    chatStatus().catch(()=>null).then(status=>{
+      if(input.isConnected) showMode(input,status)
+    })
+  }
+  input.oninput = ()=>pendingMessages.set(key,input.value)
+  input.onkeydown = e=>{
+    if(e.key==='Enter' && !e.shiftKey && !e.isComposing) {
+      e.preventDefault()
+      input.form.requestSubmit()
+    }
+  }
+  input.form.onsubmit = e=>{
+    e.preventDefault()
+    submitChat(c,input.value)
+  }
+}
+
+async function commit(c,additions,removals,completed,linked) {
+  await save(c,additions,removals,completed,linked)
+  cases = await allCases()
+  const target = view==='case' && current?.id===c.id && c.archived===current.archived ? location.hash : '#case/'+c.id
+  if (location.hash !== target) location.hash = target
+  else render()
+  notify('Saved locally')
+}
+async function run(fn) {
+  if (busy) return
+  busy = true
+  try { await fn() }
+  catch(e) { notify(e.name==='QuotaExceededError'?'Local storage is full. Nothing was saved.':e.message) }
+  finally { busy=false }
+}
+function upload(files) {
+  const c = current
+  $('#file').value = ''
+  if (!files.length || !c || c.archived) return
+  run(()=>saveFiles(c,files))
+}
+function saveFiles(c,files,scan=false){
+    if (files.some(f=>!(/\.(pdf|docx|txt|png|jpe?g)$/i.test(f.name)) || !f.size || f.size>25*1024*1024))
+      throw Error('Choose nonempty PDF, DOCX, TXT, PNG or JPEG files up to 25 MB each.')
+    const docs = files.map(f=>scan?{...describe(f),scan:Date.now()}:describe(f))
+    const names = [...c.docs,...docs].map(d=>d.name.toLowerCase())
+    if (new Set(names).size<names.length) throw Error('A file has the same name. Rename it before adding.')
+    return commit({...c,docs:[...docs,...c.docs]},docs.map((d,index)=>[d.id,files[index]]))
+}
+async function download(c,id) {
+  const doc = c.docs.find(d=>d.id===id)
+  const file = await getFile(c.id,id)
+  if (!doc || !file) throw Error('File unavailable in this case.')
+  return downloadBlob(file,doc.name)
+}
+function downloadBlob(file,name) {
+  if(native) return exportCopy(file,name)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(file)
+  a.download = name
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+
+// Keep case editors mounted while trying the account screens. The isolated
+// preview neither reads the current matter nor grants access to a workspace.
+function openAccess(){
+  const overlay=document.createElement('dialog')
+  overlay.className='account-screen'
+  overlay.setAttribute('aria-label','Sign in preview')
+  overlay.innerHTML=`<button type="button" class="return-workspace">${i('arrow-left')} Workspace</button>
+    <iframe title="Juriva sign in" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms"
+      src="./access/horizon.html${native?'?desktopApp=1':''}"></iframe>`
+  overlay.querySelector('button').onclick=()=>overlay.close()
+  const frame=overlay.querySelector('iframe')
+  const closeFromFrame=event=>{
+    if(event.source===frame.contentWindow && event.data==='juriva:close-access')overlay.close()
+  }
+  window.addEventListener('message',closeFromFrame)
+  overlay.onclose=()=>{
+    window.removeEventListener('message',closeFromFrame)
+    overlay.remove()
+  }
+  document.body.append(overlay)
+  overlay.showModal()
+}
+
+document.addEventListener('click', event=>{
+  const library=event.target.closest('[data-library]')
+  if(library)return hearingHome.library(library.dataset.library,cases)
+  const options=event.target.closest('[data-case-options]')
+  if(options){
+    const item=cases.find(c=>c.id===options.dataset.caseOptions)
+    if(item)hearingHome.actions(item)
+    return
+  }
+  const pageLink=event.target.closest('[data-open-page]')
+  if(current&&pageLink)return run(()=>court.readSource(current,{source:pageLink.dataset.openPage,page:pageLink.dataset.page}))
+  const mark=event.target.closest('[data-bookmark]')
+  if(current&&mark)return court.bookmark(current,mark.dataset.bookmark,modal,commit)
+  const extra=event.target.closest('[data-practice]')
+  if(extra)return run(()=>practiceTools.handle(extra,cases,current,{modal,commit,saveFiles,notify,run}))
+  const control=event.target.closest('[data-entry],[data-action="queue-add"]')
+  if(control){
+    if(view==='tasks')return run(()=>fileRegister.queueAction(control,cases,modal,async item=>{
+      await save(item)
+      cases=await allCases()
+      render()
+      notify('Task updated')
+    }))
+    if(current)return run(()=>fileRegister.handle(control,current,modal,commit))
+    return
+  }
+  const button = event.target.closest('[data-action]')
+  if (!button) return
+  const {action:key,id} = button.dataset
+  const c = current
+  if(key==='sign-out' && identity) return flushDrafts().then(signOut)
+  if(key==='sign-in' && !identity) return openAccess()
+  if(key==='close') return dialog.close()
+  if(key==='ask') return submitChat(c,id,true)
+  if(key==='retry-ai'){
+    $('.chat-modes [data-mode=ai]').click()
+    return submitChat(c,c.chat[Number(id)].question,true)
+  }
+  run(()=>{
+    switch (key) {
+      case 'refresh-cases':
+        return allCases().then(rows=>{
+          if(button.isConnected){cases=rows;render();notify('Cases refreshed')}
+        })
+      case 'desk-pin':
+        if(!cases.find(x=>x.id===id)?.pinned&&cases.filter(x=>x.pinned&&!x.archived).length>=8)throw Error('Unpin a case first. You can pin up to eight.')
+        return practice.handle(key,id,cases,route()[1],modal,async item=>{
+          await save(item);cases=await allCases();render()
+        })
+      case 'invoice':
+      case 'settle':
+      case 'week':
+        if (desk.desktop) return practice.handle(key,id,cases,route()[1],modal,async item=>{
+          if(item){await save(item); cases=await allCases()}
+          render()
+        })
+        return
+      case 'change-password':
+        if (!identity) return
+        return modal('Change password',`
+          <label>Current password<input type="password" autocomplete="current-password" name="password" required></label>
+          <label>New password · 12–128 characters<input type="password" autocomplete="new-password" name="next" required></label>
+          <label>Confirm new password<input type="password" autocomplete="new-password" name="confirm" required></label>
+          <label>Fresh authenticator code<input type="text" inputmode="numeric" autocomplete="one-time-code" name="code" pattern="[0-9]{6}" maxlength="6" required></label>`,
+          'Change password',async ({password,next,confirm,code})=>{
+            if (next!==confirm) throw Error('Passwords don’t match.')
+            await vault('change_password',{password,next,code})
+            dialog.close()
+            notify('Password changed. Your recovery key still works.')
+          })
+      case 'create': return caseForm()
+      case 'sample': return commit(...sample())
+      case 'edit': return caseForm(c)
+      case 'note': return noteForm(c,id)
+      case 'reply-draft': {
+        const turn=c.chat[Number(id)]
+        itemForm(c,'drafts')
+        dialog.querySelector('[name=title]').value=turn.question.slice(0,180)
+        dialog.querySelector('[name=text]').value=turn.answer
+        return
+      }
+      case 'drafts':
+      case 'research': return itemForm(c,key,id)
+      case 'export-pdf': {
+        const d=c.drafts.find(item=>item.id===id)
+        return (async()=>{
+          const mac=native && (await chatStatus()).mac
+          if(await exportDraft(d.title,d.text,mac))notify('PDF saved')
+        })()
+      }
+      case 'export-draft': {
+        const draft = c.drafts.find(item=>item.id===id)
+        return downloadBlob(new Blob([draft.text],{type:'text/plain;charset=utf-8'}),draft.title+'.txt')
+      }
+      case 'upload': return $('#file').click()
+      case 'download': return download(c,id)
+      case 'bundle':return court.bundle(c,notify)
+      case 'print': return native?invoke('print_brief'):window.print()
+      case 'pin':
+        if(!c.pinned&&cases.filter(x=>x.pinned&&!x.archived).length>=8)throw Error('Unpin a case first. You can pin up to eight.')
+        return commit({...c,pinned:!c.pinned})
+      case 'delete-case': return confirmDelete(c,modal,()=>moveCase(c,true))
+      case 'archive': return commit({...c,archived:!c.archived,closed:false,pinned:false})
+      case 'delete-note':
+        if (confirm('Permanently delete this note from the case?'))
+          return commit({...c,notes:c.notes.filter(n=>n.id!==id)})
+        return
+      case 'remove': {
+        if(references(c,id))throw Error('This document is linked in the case file. Edit the linked record first.')
+        if (c.notes.some(n=>n.source===id)) throw Error('This file is linked to a note. Edit the note first.')
+        const doc = c.docs.find(d=>d.id===id)
+        if (doc && confirm('Remove “'+doc.name+'” from this case?'))
+          return commit({...c,docs:c.docs.filter(d=>d.id!==id)},[],[id])
+      }
+    }
+  })
+})
+document.addEventListener('keydown',e=>{
+  if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k' && !document.querySelector('dialog[open]') && $('#search')) {
+    e.preventDefault()
+    $('#search').focus()
+  }
+})
+window.addEventListener('hashchange',()=>{
+  render()
+  // In a narrow desktop preview, the case header can fill most of the window.
+  if (!desk.desktop && view==='case' && route()[2] && panel!=='overview' && matchMedia('(max-width:730px)').matches) {
+    $('.case-tabs').scrollIntoView({block:'start'})
+  } else window.scrollTo(0,0)
+})
+try {
+  cases = await allCases()
+  const deleted=await recycle('trash_list').catch(()=>{
+    notify('Could not check Recently deleted. Open it again from Archived.')
+    return null
+  })
+  if (demoMode && !cases.length && deleted?.length===0) {
+    const { seedDemo } = await import('./demo.js')
+    await seedDemo()
+    cases = await allCases()
+  }
+  render()
+  practiceTools.remind(()=>cases,notify)
+  if(personal()){
+    window.addEventListener('juriva:saved',autoBackup)
+    window.addEventListener('blur',flushDrafts)
+    document.addEventListener('focusout',flushDrafts)
+    window.addEventListener('hashchange',flushDrafts)
+    autoBackup()
+    setInterval(autoBackup, 5*60*1000)
+    workingCopies().then(copies=>{
+      if(copies.length)notify('Unsaved drafts are available in Security & backups.')
+    }).catch(()=>notify('Could not check for unsaved drafts.'))
+  }
+} catch (error) {
+  $('#app').textContent = 'Could not open your local workspace. Check available storage and reopen Juriva.'
+  if (identity) $('#app').insertAdjacentHTML('beforeend',action('sign-out','user','Sign out'))
+  console.error(error)
+}

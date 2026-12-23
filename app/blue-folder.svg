@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="42" viewBox="0 0 48 42" fill="none">
+  <defs>
+    <linearGradient id="back" x1="15" y1="3" x2="22" y2="26" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#87BEFF"/><stop offset=".43" stop-color="#528BD9"/><stop offset="1" stop-color="#345B96"/>
+    </linearGradient>
+    <linearGradient id="front" x1="13" y1="12" x2="19" y2="40" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#BBDFFF"/><stop offset=".17" stop-color="#A7D4FF"/><stop offset="1" stop-color="#6098E7"/>
+    </linearGradient>
+  </defs>
+  <path d="M3 8Q3 4 7 4H17Q19 4 21 6L23 8H41Q45 8 45 12V32Q45 37 40 37H8Q3 37 3 32Z" fill="url(#back)" stroke="#86BAFE" stroke-width=".7"/>
+  <rect x="6" y="11" width="34" height="17" rx="2" fill="#BFD7F7" transform="rotate(-4 6 11)"/>
+  <rect x="7" y="12" width="35" height="20" rx="2" fill="#F2F7FF"/>
+  <path d="M5 15H43Q47 15 46.5 19L45 34Q44.5 38 40 38H8Q3.5 38 3 34L1.5 19Q1 15 5 15Z" fill="url(#front)" stroke="#A0CCFF" stroke-width=".6"/>
+  <path d="M2 17Q2.5 15.6 5 15.6H43Q45.5 15.6 46 17" stroke="#E3F4FF" stroke-opacity=".88"/>
+</svg>

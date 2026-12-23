@@ -1,0 +1,10 @@
+{
+  "build": {
+    "beforeBuildCommand": "python serve.py --prepare",
+    "beforeDevCommand": "python serve.py --prepare"
+  },
+  "bundle": {
+    "targets": ["nsis"],
+    "windows": { "nsis": { "installMode": "currentUser" } }
+  }
+}

@@ -1,0 +1,225 @@
+(async()=>{
+  // Compiled only with --features smoke-test. Use the separate fictional demo.
+  if(window.top!==window||window.__jurivaTest)return
+  window.__jurivaTest=true
+  const invoke=window.__TAURI__.core.invoke
+  const pause=()=>new Promise(resolve=>setTimeout(resolve,80))
+  const see=async selector=>{
+    for(let k=0;k<90;k++){const node=document.querySelector(selector); if(node)return node;await pause()}
+    throw Error('Missing '+selector)
+  }
+  try{
+    // Exercise enrollment and a new sign-in in the isolated smoke-test app.
+    // Use WebCrypto independently of the Rust authenticator implementation.
+    if (location.pathname.endsWith('/access/login.html')) {
+      const nextCode = sessionStorage.getItem('fixture-next')
+      const submit = async () => (await see('form .primary')).click()
+      ;(await see('#email')).value='fixture@example.test'
+      await submit()
+      ;(await see('#password')).value='fictional only 123!'
+      if (!nextCode) (await see('#confirm')).value='fictional only 123!'
+      await submit()
+      let code=nextCode
+      if (!nextCode) {
+        const saved=await see('#backupKey')
+        if(saved.value.length!==43)throw Error('Missing backup key')
+        document.querySelector('.confirm input').click()
+        await submit()
+        const secret=(await see('#manual')).value
+        const img=await see('#qr')
+        await img.decode()
+        if(!img.naturalWidth) throw Error('QR image missing')
+        const binary=Array.from(secret,c=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5,'0')).join('')
+        const bytes=Uint8Array.from(binary.match(/.{8}/g),b=>parseInt(b,2))
+        const key=await crypto.subtle.importKey('raw',bytes,{name:'HMAC',hash:'SHA-1'},false,['sign'])
+        const generate=async step=>{
+          const counter=new DataView(new ArrayBuffer(8))
+          counter.setUint32(4,step)
+          const mac=new DataView(await crypto.subtle.sign('HMAC',key,counter.buffer))
+          return String((mac.getUint32(mac.getUint8(19)&15)&0x7fffffff)%1000000).padStart(6,'0')
+        }
+        const step=Math.floor(Date.now()/30000)
+        code=await generate(step)
+        sessionStorage.setItem('fixture-next',await generate(step+1))
+      } else {
+        sessionStorage.removeItem('fixture-next')
+      }
+      const field=await see('#code')
+      field.value=code
+      field.dispatchEvent(new Event('input'))
+      await submit()
+      await new Promise(resolve=>setTimeout(resolve,4000))
+      throw Error('Verification did not open workspace: '+document.querySelector('#validation')?.textContent)
+    }
+    if(sessionStorage.getItem('fixture-next')){
+      ;(await see('[data-action="sign-out"]')).click()
+      return
+    }
+    if(!location.search.includes('demo=1')){
+      await see('.desk-side')
+      const storage=await import('./store.js')
+      const {sample}=await import('./model.js')
+      const {vault}=await import('./session.js')
+      const [record,files]=sample()
+      record.register={people:[{id:'fictional',title:'Fictional client',role:'Client',email:'client@example.test'}]}
+      await storage.save(record,files)
+      await vault('auto_backup')
+      location.hash='tool/security'
+      ;(await see('[data-manage="check_local"]')).click()
+      for(let k=0;k<50&&!document.querySelector('#transfer-status')?.textContent.startsWith('Verified');k++)await pause()
+      if(!document.querySelector('#transfer-status').textContent.startsWith('Verified'))throw Error('Snapshot check failed')
+      ;(await see('[data-manage="restore_local"]')).click()
+      ;(await see('dialog[open] button[type=submit]')).click()
+      for(let k=0;k<50&&document.querySelector('dialog[open]');k++)await pause()
+      if((await storage.allCases()).length!==2)throw Error('Snapshot restore failed')
+      location.hash='case/'+record.id+'/drafts'
+      ;(await see('[data-action="drafts"]')).click()
+      const draft=await see('dialog[open] textarea[name="text"]')
+      draft.value='A fictional unsaved draft'
+      draft.dispatchEvent(new Event('input',{bubbles:true}))
+      for(let k=0;k<50&&!(await vault('working_list',{space:'personal'})).length;k++)await pause()
+      document.querySelector('dialog').close()
+      location.hash='tool/security'
+      ;(await see('[data-manage="recover"]')).click()
+      const recovered=await see('dialog[open] textarea[name="text"]')
+      if(recovered.value!==draft.value)throw Error('Lost draft contents')
+      document.querySelector('dialog [name="title"]').value='Draft test'
+      document.querySelector('dialog button[type=submit]').click()
+      for(let k=0;k<50&&document.querySelector('dialog[open]');k++)await pause()
+      if((await vault('working_list',{space:'personal'})).length)throw Error('Stale draft')
+      if(!(await storage.allCases()).some(c=>c.drafts?.[0]?.text==='A fictional unsaved draft'))throw Error('Draft was not saved')
+      location.hash='case/'+record.id+'/file/exhibits'
+      ;(await see('[data-entry="add"]')).click()
+      ;(await see('dialog[open] [name="number"]')).value='P-1'
+      document.querySelector('dialog [name="title"]').value='Delivery evidence'
+      document.querySelector('dialog [name="source"]').value=record.docs[0].id
+      document.querySelector('dialog [name="page"]').value='1'
+      document.querySelector('dialog button[type=submit]').click()
+      ;(await see('.source-link')).click()
+      if(!(await see('#source-copy')).textContent.includes('Delivery register'))throw Error('Linked evidence not found')
+      document.querySelector('dialog').close()
+      const stored=await storage.allCases()
+      if(stored.find(c=>c.id===record.id)?.register?.exhibits?.[0]?.number!=='P-1'||stored.some(c=>c.id!==record.id&&c.register?.exhibits?.length))throw Error('Case exhibit isolation failed')
+      location.hash='contacts'
+      ;(await see('[data-practice=sender]')).click()
+      ;(await see('dialog[open] [name=sender]')).value='lawyer@example.test'
+      document.querySelector('dialog [name=apiKey]').value='re_local_fixture'
+      document.querySelector('dialog button[type=submit]').click()
+      for(let k=0;k<50&&document.querySelector('dialog[open]');k++)await pause()
+      ;(await see('[data-practice=client][data-cid="'+record.id+'"]')).click()
+      ;(await see('dialog[open] [name=message]')).value='Fictional hearing update for local verification.'
+      ;(await see('button[data-mail=review]')).click()
+      const confirmSend=await see('button[data-mail=send]')
+      const query={cid:record.id,pid:'fictional'}
+      if((await vault('mail_history',query)).length)throw Error('Sent without confirmation')
+      confirmSend.click()
+      for(let k=0;k<110&&!document.querySelector('#delivery')?.textContent.includes('Delivered to mail server');k++)await pause()
+      const log=await vault('mail_history',query)
+      if(log.length!==1||log[0].status!=='delivered')throw Error('Local delivery test failed: '+document.querySelector('.delivery-feedback')?.textContent)
+      if(document.querySelector('dialog [name=ack]').value)throw Error('Provider delivery set a client acknowledgement')
+      document.querySelector('dialog').close()
+      await vault('mail_remove')
+      location.hash='case/'+record.id
+      ;(await see('[data-action=archive]')).click()
+      ;(await see('[data-practice=offline-copy]')).click()
+      await see('dialog[open] [name=password]')
+      document.querySelector('dialog').close()
+      ;(await see('.archived-notice [data-action=delete-case]')).click()
+      ;(await see('dialog[open] button[type=submit]')).click()
+      ;(await see('[data-recover]'))
+      if((await storage.allCases()).some(c=>c.id===record.id)||await storage.getFile(record.id,record.docs[0].id))throw Error('Deleted case was still accessible')
+      if((await vault('mail_history',query)).length)throw Error('Deleted case mail visible')
+      document.querySelector('[data-recover]').click()
+      await see('.archived-notice')
+      if(!(await storage.getFile(record.id,record.docs[0].id))||(await vault('mail_history',query)).length!==1)throw Error('Case recovery incomplete')
+      ;(await see('[data-action=archive]')).click()
+      await see('[data-action=edit]')
+      location.hash='assistant'
+      ;(await see('.general-chat [data-thread=new]')).click()
+      ;(await see('dialog[open] [name=title]')).value='Separate test thread'
+      document.querySelector('dialog button[type=submit]').click()
+      await see('#conversation option:nth-child(2)')
+      const generalInput=await see('#question')
+      generalInput.value='Hi'
+      generalInput.form.requestSubmit()
+      await see('.general-chat .turn')
+      const general=await storage.generalChat()
+      if(general.chat[0].answer!=='Mock answer'||general.threads[0].id!==general.chat[0].thread)throw Error('General chat persistence failed')
+      if((await storage.allCases()).some(c=>c.id===general.id))throw Error('General chat leaked into cases')
+      location.replace('?demo=1&ui=desk#cases')
+      return
+    }
+    await see('.folio-card')
+    const zoom=async (key,modifier,percent)=>{
+      const event=new KeyboardEvent('keydown',{key,[modifier]:true,cancelable:true,bubbles:true})
+      document.querySelector('#search').dispatchEvent(event)
+      if(!event.defaultPrevented)throw Error('Shortcut was not handled')
+      for(let i=0;i<30;i++){
+        if(document.querySelector('#zoom-status')?.textContent==='Zoom '+percent+'%')return
+        await pause()
+      }
+      throw Error('Zoom did not reach '+percent)
+    }
+    await zoom('0','metaKey',100)
+    const baseline=innerWidth
+    await zoom('-','metaKey',90)
+    await zoom('-','ctrlKey',80)
+    await zoom('-','metaKey',70)
+    await pause()
+    if(innerWidth<=baseline)throw Error('Webview did not zoom out')
+    await zoom('+','metaKey',80)
+    await zoom('=','ctrlKey',90)
+    await zoom('0','ctrlKey',100)
+    await pause()
+    if(Math.abs(innerWidth-baseline)>1)throw Error('Webview did not reset')
+    const status=await invoke('chat_status')
+    if(typeof status.enabled!=='boolean')throw Error('Chat status failed')
+    const {getFile,allCases}=await import('./store.js')
+    const demo=(await allCases()).find(c=>c.id==='demo-0')
+    const file=await getFile(demo.id,demo.docs[0].id)
+    if(!(await file.text()).includes('Delivery register'))throw Error('Document check failed')
+    if(status.model!=='openai/gpt-6.3-astra'||!status.enabled)throw Error('Missing test backend')
+    if(status.mac){
+      const pdf=new Uint8Array(await invoke('sample_pdf'))
+      const pages=await invoke('read_pdf',pdf)
+      const extract=await invoke('case_pages',pdf,{headers:{'x-format':'pdf'}})
+      if(extract[0]!==pages[0])throw Error('Case reader mismatch')
+      const pageImage=await invoke('page_image',pdf,{headers:{'x-page':'1'}})
+      if(!pageImage.startsWith('iVBOR'))throw Error('Missing page preview')
+      if(!pages[0]?.includes('14 March')) throw Error('Native PDF IPC failed')
+    }
+    location.hash='case/demo-0/agent'
+    await see('#provider')
+    await see('[data-row]')
+    if(document.querySelector('#generate').disabled||document.querySelector('#connect'))throw Error('Expected managed AI')
+    const records=[{id:1,label:'Fictional note',kind:'Key facts'}]
+    const plan=await invoke('agent_step',{stage:'plan',task:'Summarise',records:JSON.stringify(records)})
+    if(plan.ids[0]!==1)throw Error('Agent did not receive the plan')
+    const draft=await invoke('agent_step',{stage:'write',task:'Summarise',records:JSON.stringify({skill:plan.skill,sources:[{...records[0],text:'Test'}]})})
+    if(draft.title!=='Mock draft')throw Error('No draft')
+    document.querySelector('#pick').click()
+    document.querySelector('[data-skill="0"]').click()
+    document.querySelector('#local').click()
+    const proposed=(await see('#doc-body')).value
+    if(!proposed.includes('supplier seeks payment')||proposed.includes('Call the client'))throw Error('Invalid proposal')
+    document.querySelector('#save').click()
+    await see('#drafts [data-action="export-pdf"]')
+    location.hash='tool/research'
+    await see('.reading')
+    location.hash='case/demo-1/chat'
+    await see('#question')
+    const count=document.querySelectorAll('.turn').length
+    const input=document.querySelector('#question')
+    input.value='Hi'
+    input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))
+    if(document.querySelector('dialog[open]')||!document.querySelector('.chat-pending'))throw Error('Chat not sent inline')
+    await see('.turn:nth-child('+(count+1)+')')
+    if(document.querySelector('.turn:last-child .copy').textContent!=='Mock answer')throw Error('Chat response missing')
+    document.querySelector('[data-mode=local]').click()
+    document.querySelector('[data-action=ask]').click()
+    await see('.turn:nth-child('+(count+2)+')')
+    location.hash='billing'
+    await see('.invoice')
+    await invoke('check_result',{result:'pass'})
+  }catch(err){await invoke('check_result',{result:String(err)})}
+})()

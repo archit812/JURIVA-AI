@@ -1,0 +1,26 @@
+/* The public site's wordmark, scaled to each surface. Inherit the local text
+   colour so the lettering stays legible on the dark desktop and login UI. */
+@font-face {
+  font-family: "Juriva Inter";
+  src: url("./inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+.brand.juriva-brand, .desk-brand a.juriva-brand {
+  font-family: "Juriva Inter", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: .015em;
+  line-height: 1;
+  gap: .4em;
+  white-space: nowrap;
+}
+.juriva-brand > img.juriva-mark {
+  display: block;
+  flex: none;
+  width: 1.26em;
+  height: 1.55em;
+  object-fit: contain;
+}
+img.monogram {object-fit: contain; flex: none}
+.chat-empty > img.monogram {width: 34px; height: 42px; margin-bottom: 6px}
+.answer small > img.monogram {width: 13px; height: 16px}

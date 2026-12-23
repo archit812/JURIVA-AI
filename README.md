@@ -1,4 +1,150 @@
-# JURIVA AI – Premium UI (Phase 01)
+# JURIVA AI
+
+## Juriva desktop · 0.7.2
+
+Quit any older Juriva app before opening this Apple Silicon build. It uses the same local macOS account vault as 0.4, 0.5 and 0.6. The new case sections are optional, so existing folders can be opened without reimporting them. Pre-account cases require an explicit import.
+
+### Cases by hearing date
+
+The desktop workspace opens with active cases sorted by hearing date, time and case name. Undated cases remain visible at the end. The seven-day strip highlights today and marks days with scheduled hearings. Choose a date to narrow the list and select it again to clear that date. The arrows move by one week. Open **Court diary** for hearings and deadlines together.
+
+Use **Filters** for stage, client, matter type, case lead, team and scope. Use the card menu to open case chat, hearings, documents or drafting and to pin or unpin the case. The Library shortcuts omit archived and private cases. **Refresh** reloads local records. It does not contact eCourts.
+
+### Recovery and conversations
+
+- Archiving removes a case from the active diary, tasks and reminders. Open the archived case in your personal Mac workspace and choose **Save offline copy** for a password-protected case file. Juriva does not issue hosted client upload links yet.
+- Choose **Delete case** and confirm. From **Archived → Recently deleted**, recover a case before the displayed expiry. Recovery preserves the active or archived state. Access expires after 30 days and Juriva clears expired records on the next check. Backups and exports you already made are separate.
+- **General chat** sends your question to the configured AI service without attaching a case. Optionally include the last three exchanges in that conversation. Open **Chat** inside a case for case-specific context. Create, rename and switch conversations in either view. Unsent prompts are kept in memory while you switch. Saved case conversations travel with their case. General chat and recently deleted cases are excluded from new case backups.
+
+### Case management
+
+1. Choose **New case**. Add the client, court, case type, number or CNR, next hearing and initial documents. If Juriva finds a matching CNR or a matching number and court, it offers the saved case. Enter details manually or use **Look up on eCourts**. Complete the search and CAPTCHA on the official site in a separate Mac window. Click **Review result**, check the extracted fields against the order, then apply the selected fields. You can also paste case status text. There is no background court sync.
+2. Open the folder and choose **Case file**. Use **Parties** for counsel, representation, filings and service. Phone and email fields are hidden until revealed and omitted from the case chat context and printed brief. This exclusion does not cover information you type into notes, names or prompts.
+3. Add events to **Chronology** and connect them to documents by page. In **Exhibits**, record the exhibit number, source, witness, document history and current admission or denial. Link a pleading and choose which exhibits to include in the hearing index. Choose **Add response** for additional parties. The Mac reader previews extracted text from TXT, DOCX, images and PDFs. Use **View page** for a PDF or image. Check the original before relying on OCR.
+4. Add dated **Tasks** and mark items to print. **My tasks** groups active work across cases and filters by assignee and status. **Court diary** lists dated work and hearings. Names are local labels. Assigning a task does not notify anyone.
+5. Use **Record hearing** to save the outcome and order and enter the next listing, or leave it blank until a date is set. **Prepare for court** prints the selected open checklist and exhibit index with the brief. On the Mac, **Export indexed PDF** merges the brief and selected exhibits with a numbered index and PDF outline. Each selected exhibit includes its full source, including any confidential pages. Word files are converted to text. Digital signatures are not transferred. Keep originals. Limit the export to 99 exhibits, 70 MB combined and 700 source pages including the brief.
+6. Use **Closure** to record the outcome, final order, certified copy, return of originals and client communication. Closing archives the case, removes its tasks from the active queue and preserves the previous listing in the closure record. **Restore case** reopens it without reinstating the cancelled date. For simple storage, use **Archive case** without recording a closure.
+
+### Using the new case tools
+
+- **Case folders → Filters → Team** uses the assigned team entered under **Edit case**. Team names and members live in the signed-in workspace. **Recent activity** lists the most recent changes recorded since this update.
+- **Share case** creates a password-protected copy of one saved case including attachments, contacts, private notes, chats, drafts, case activity and invoices. Only give it to someone authorized for the complete file. Use a separate channel for its password. **Security & backups → Restore file** opens it as a new copy. Changes between copies do not sync.
+- **Dashboard** and **Court diary** show hearing dates, tasks, manually entered limitation dates and recent phone scans. Use **Scan document** for a file or the Mac scan panel. Phone capture depends on compatible Apple devices and Continuity Camera. File import also works independently. Missing times appear as all-day entries. Juriva checks due items and hearing outcomes while the workspace is open and visible. There are no alerts after quitting.
+- **Contacts** lists parties from active non-private folders. **Link to case** copies a contact. **Updates & receipts** prepares a hearing message for review. Use the Mac mail composer or the configured Resend integration. Provider delivery is separate from client acknowledgement. Record acknowledgement dates manually. Payment receipts come from paid invoices for that case.
+- **Overview** and **Documents** search the current folder. Attachment text is extracted on demand and cached in memory for up to 24 files in the current case. Apple Vision reads images and PDF pages without embedded text. Text extraction may miss content on mixed pages, handwriting or low-quality scans. **Bookmark page** creates a private note with an optional link to a saved exchange. Review bookmarks from **Prepare for court**. They stay out of the printed brief and merged PDF.
+
+### Local account setup
+
+1. Choose **Create an account** if the sign-in screen appears. Enter an email address and a password of 12–128 characters. Juriva treats the email as a local identifier and does not verify mailbox ownership.
+2. Save the recovery key privately, separate from your Mac. Anyone with the key and access to your database can recover your workspace. It is shown once.
+3. Scan the QR code with a TOTP authenticator or enter the setup key manually. Enter the six-digit code to finish. Cancelling setup before verification discards that enrollment.
+4. Choose **New case** for your own folders or **Try demo cases** for isolated samples. Use fictional records while evaluating this local build.
+5. Sign out from the sidebar. Next time, enter your password and a fresh authenticator code. Codes rotate every 30 seconds. If a code was just used, wait for the next one. Check your device clocks if verification fails.
+
+**Security & backups** displays account settings. Change your password using your current password and a fresh authenticator code. To replace a lost authenticator or forgotten password, enter your account email on the sign-in screen and choose **Forgot password or lost authenticator?**. Enter the recovery key and a new password. Save the replacement key and enroll your authenticator again. Verification completes the reset and revokes the previous credentials. Without the required credentials or recovery key, there is no administrator or email reset.
+
+### Storage and limits
+
+- The desktop reads and writes an SQLite database in `~/Library/Application Support/com.juriva.desktop/vault-v1/accounts.sqlite3`. Saved case contents, chats, billing records and file bodies use AES-256-GCM with per-account keys. Account identifiers are hashed. Record IDs, sizes, workspace type, account counts and lockout metadata remain observable.
+- Argon2id derives a wrapping key from the password using a random salt, 64 MiB of memory and three passes. The password protects the workspace key and TOTP seed. A separate random recovery key wraps the workspace key. OTP is enforced by the app at sign-in. It does not independently encrypt the database against someone who has both the database and the password.
+- Five failed credential attempts for an existing account trigger a 15-minute cooldown. Sessions end at quit, after 30 minutes idle or after 12 hours. Save work before leaving. Sign out before sharing your Mac.
+- There is no cloud sync. A recovery key cannot reconstruct a deleted database. Exported files, previously saved preview data and content sent to online AI fall outside local encryption. All local accounts can use the same owner-configured AI service. The Mac build is ad hoc signed, without notarization or an independent security audit.
+
+### Security & backups
+
+Open **Security & backups** in the sidebar while signed in to the personal workspace. The demo has separate data.
+
+- **Create backup** saves a portable encrypted `.juriva` file. Use a unique 12–128 character backup password and keep it separate from the file. Choose a new filename on a separate drive. Juriva reads and verifies the temporary archive before publishing it. An existing file is never replaced. The password and the file are sufficient to import the cases into a different signed-in Juriva account. Losing this password makes the portable backup unusable.
+- **Verify file** checks the password, format, encrypted case records and attachments without importing. **Restore file** adds copies of the cases and invoices to the signed-in account in a single transaction. Restore into an empty workspace to avoid duplicate cases and billing totals. A failed verification rolls back the import. Archived cases retain their archived status. Portable backups exclude credentials, activity history, unsaved drafts and demo data. A case record can contain up to 64 MiB of JSON and each attachment up to 25 MiB.
+- **Local snapshots** are automatic, encrypted with the workspace key and stored beside the account database. Juriva checks on opening the personal workspace, after saves and every five minutes while the workspace is open. It keeps the latest three successful snapshots and makes at most one per hour when data changes. The first snapshot needs a saved case. Losing the database or Mac can also cost access to these snapshots. Use separate portable backups as well.
+- **Unsaved drafts** shows recovery copies from the draft editor and Case Agent. Review a copy and save it as a new draft or discard it. The title and text are stored locally after a 400 ms pause in edits. Recent keystrokes and pending writes can be lost in a crash. The draft editor's Cancel button can leave a recovery copy. Other unsaved forms and chat inputs are outside this feature.
+- **Import earlier cases** requests macOS owner authentication and copies the pre-account WebKit workspace for this Mac user. Only import cases you are authorized to use. The import commits each case with its attachments. If it stops, retrying skips IDs already present. Earlier copies remain in their original storage. Browser profiles use separate storage.
+- **Export readable files** writes unencrypted JSON and original attachment bytes to a new folder. Each case JSON maps document IDs to original filenames. Protect the destination and remove readable copies when no longer needed.
+- **Recent account activity** shows the latest 30 events from up to 200 encrypted local records. This is a convenience history of successful actions. It does not provide a tamper-proof audit trail.
+- **Delete account** requires the exact local email, current password and a fresh authenticator code. Deletion removes the account, personal and demo records, recovery drafts, activity and local snapshots. Portable backups, readable exports, old app data and operating system backups remain separate.
+
+
+### Case Agent
+
+Open a case and select **Case Agent**. Add files in **Documents**. Choose a skill or write an instruction. Select the relevant notes, research, drafts or file sections. **Build template** copies records into a local outline. It does not interpret instructions. **Review AI task** previews the material before sending it.
+
+Chat and Case Agent share the Juriva AI service. The default is Astra 6.3 (`openai/gpt-6.3-astra`) via OpenRouter. The company credential is managed outside the app. There is no user credential prompt or automatic fallback. A successful status check means the local service has a credential. Only an actual completion checks provider availability.
+
+A task uses up to two billable calls. The first receives the task and approved source labels to choose a skill and source IDs. The second receives the task and the chosen records to propose a document. Stop prevents further steps and discards late results. It cannot recall a request already sent. Check the selected text, including prior drafts, for sensitive details. Juriva checks that returned excerpts occur in the referenced text after whitespace normalization. The lawyer must check meaning, claims and law independently.
+
+Review and edit the working copy, then save a new draft or export a PDF. The desktop app keeps local recovery copies of working draft titles and text. Review questions and excerpts are separate from the saved title and text. **Include current draft** adds a snapshot for revision. Nothing is emailed, signed or filed. Mac uses PDFKit for text PDFs and Core Text for paginated A4 output. Upload limits are 25 MB per file. Text extraction accepts up to 250 pages and 1.5 million characters. Use up to 80 selected records and 60,000 characters per task. The Case Agent uses the text layer of PDFs. OCR is available separately in case search. The browser preview supports templates, TXT sources and printing. The browser preview is independent of the Mac owner service.
+
+Run `node tests/agent.cjs` with the local server running and `cargo test --manifest-path src-tauri/Cargo.toml --release` for native checks. The browser tests simulate OpenRouter. Do not use real client material.
+
+### Zoom
+
+Use **View → Zoom Out**, **Zoom In** or **Actual Size** in the desktop app. Press Command or Control with **−**, **+** (or **=**) and **0**. Zoom ranges from 50% to 200%. The app remembers the last level across launches. The browser preview uses the browser’s own zoom shortcuts.
+
+### Browser-only Horizon design preview
+
+Choose **Sign in** at the bottom of the Folder Desk sidebar. Use **Fill sample email**, then **Continue** and **Fill sample password**, or try the one-time code `247815`. Choose **Sign up** to preview registration. **Workspace** or Escape closes the preview and returns to the open case. The preview has no authentication service, sends no email and does not change access to local cases. Use fictional details only.
+
+### Developer builds
+
+From the repository root, install the Tauri 2 platform prerequisites, stable Rust, Node with npm and Python 3. Python prepares the sandboxed assets during the build. Windows uses the Python command `python` and macOS uses `python3`.
+
+```sh
+npm ci
+npm run desktop
+npm run desktop:build
+```
+
+The platform configuration produces an app bundle and DMG on macOS and targets a per-user NSIS installer on Windows. Only the Apple Silicon build has been tested. Build outputs normally live under `src-tauri/target/release/bundle`. A custom `CARGO_TARGET_DIR` moves them to that directory's `release/bundle` folder. For an app-only macOS build use `npm run desktop:build -- --bundles app`.
+
+On the owner Mac, the packaged service starts in an isolated Python interpreter and retrieves the dedicated credential from the login Keychain under `com.juriva.ai.backend` and account `openrouter-desktop`. The credential is never included in the package. The desktop client uses a private per-launch Unix socket. The service stops on app exit. The Mac needs /usr/bin/python3 with the standard library. Without this owner setup the offline workspace remains available. The installer alone does not enable AI for another user. A hosted authenticated service with per-account access and usage controls is still needed before multi-user distribution. Never ship a shared provider credential to clients.
+
+Run `python3 -m unittest discover -s tests -p "test_*.py"` for service checks. Run the smoke-test binary through `python3 tests/native-backend.py path/to/juriva` so it uses the test service with simulated responses.
+
+The app uses the OS save panel for file and draft exports. The native smoke test is compiled separately with `custom-protocol,smoke-test` and a test identifier. It exercises desktop enrollment, a fresh sign-in, sign-out, the sample file, chat, billing and research with a temporary database. The browser test in `tests/local-account.cjs` simulates IPC for UI checks. Rust tests cover encrypted persistence, account separation, OTP replay, lockout, password changes and recovery. Do not enable that feature in distributed builds.
+
+## Browser preview
+
+Run from the repository root with Python 3.
+
+```sh
+python3 serve.py
+```
+
+Open [the workspace](http://127.0.0.1:5184/). Choose **Try a sample case** and **Prepare for court** to preview the A4 hearing brief. Use **New case** to start empty. Add documents, then link a note to a file and an optional page. The brief includes all non-private notes and their references. Review it before printing. Files remain separate.
+
+- This is a single-browser preview for fictional data. IndexedDB is specific to the browser profile, host and port. Clearing site data or losing the profile can remove every case. No app-level encryption, login, backup or sync is provided.
+- Case search looks at metadata. Within a case, overview search covers note text, filenames, research records and drafts. Excluding a case from global search does not restrict access to it. The diary lists the next hearing per open case and dated tasks.
+- Uploads accept nonempty PDF, DOCX, TXT, JPEG or PNG files up to 25 MB each. Source references are manual. The browser preview supports TXT search. OCR requires the Mac app. Automatic citation checks are unavailable.
+- To run the browser regression suite, start the server above and run `node tests/workspace.cjs`, `node tests/case-chat.cjs` and `node tests/tools.cjs` in an environment with Playwright and Google Chrome. It uses an isolated browser context and fictional fixtures.
+
+## Folder Desk and chat
+
+Folder Desk is the default layout. Open the [desktop demo](http://127.0.0.1:5184/?demo=1&ui=desk#cases) for six fictional matters with sample invoices. The demo and personal workspace use separate local databases. Billing is manual. On windows up to 990 pixels wide, Menu opens navigation above the current screen. The classic view is available at [this link](http://127.0.0.1:5184/?ui=classic#cases).
+
+Folder Desk starts in **Astra 6.3** mode. Enter and the arrow send directly. Stop discards a pending response. A request already sent can still incur usage. Choose **Local** for offline lookup. Quick prompts follow the chosen mode. Shift+Enter adds a line. The separate browser preview can use a development server secret via `OPENROUTER_API_KEY` at server startup. Keep the preview loopback-only. Do not expose this development HTTP server publicly.
+
+In AI mode, chat sends only the submitted question by default. Use **Context** to include specific sections for one message. Checkboxes reset after sending. No file bodies, private notes or invoices are attached automatically. Check the exact text, especially previous replies and drafts, for sensitive content before sending. Use fictional information only. API usage can incur costs. Answers are stored locally in the case chat and can be edited via **Save as draft**. Check every citation and factual claim. There is no live voice or web search.
+
+Run `node tests/zoom.cjs`, `node tests/resize.cjs`, `node tests/desk.cjs` and `node tests/ai.cjs` with the server running. Use `python3 -m unittest discover -s tests` for backend checks. Chat tests simulate the external provider.
+
+## Desktop colour comparison
+
+[Try Sapphire, Jade, Iris and Ember](http://127.0.0.1:5184/?demo=1&compare=colors&look=sapphire#cases) in the fictional demo. The selection stays in the URL, separate from your own workspace. Tool previews receive only a palette name. Run `node tests/palettes.cjs` to check the picker, case chat and the sandboxed Bare Acts preview.
+
+## Inside a case
+
+The home screen lists all open cases. [Explore six fictional cases](http://127.0.0.1:5184/?demo=1&ui=desk#cases) in a separate demo database. Use **My workspace** to return to your own cases. Archived cases are available in **Archived**. Each folder owns its own conversation, research records and drafts alongside its documents and notes. All appear immediately in the workspace. Open **Chat** to expand the conversation. Enter sends a message and Shift+Enter inserts a line break.
+
+The local chat looks up saved case details and non-private records using keywords. It does not read attachments, generate legal advice or call an AI provider. Replies are saved snapshots and may become outdated when records change. Unsent prompts stay in memory until the page is closed or reloaded. Research is a manual citation notebook. Drafts are editable plain text with a download option. Chat, research and drafts are excluded from the hearing brief.
+
+## All tools
+
+**All tools → Legal research** searches saved research, notes, drafts and filenames. It excludes private notes. Searches across cases also exclude archived and search-excluded cases. From **Case tools** the search is limited to that case. Use **Add research** to save a source and findings. Judgment search and the other tool previews run in a sandboxed frame on fictional examples, with no access to the local workspace. Run `node tests/research.cjs` for search and isolation checks. The working diary, files, notes and hearing brief remain in the main workspace. Preview controls do not connect to AI, account settings or other services.
+
+The server copies only the five prototype assets into the ignored `app/premium/` directory at startup. Run `python3 serve.py --prepare` after changing the prototype while the server is running.
+
+## Premium UI design reference
+
 
 Design specs and a clickable prototype for the JURIVA Premium UI.
 
@@ -12,3 +158,9 @@ Design specs and a clickable prototype for the JURIVA Premium UI.
 cd "Premium UI/Prototype"; python -m http.server 5173
 ```
 Open http://localhost:5173. Add-ons: `?t=1`…`?t=5` palettes, `#/m/sharma/<tool>` to open a tool (overview, documents, assistant, research, summary, docqa, drafting, contract, diary, acts, translate, arguments, access), `&modal=new|export|hearing|delete|invite` for dialogs.
+
+## Desktop AI design collection
+
+Open [the desktop concepts](http://127.0.0.1:5184/concepts/) after starting the server. The assistant preview also has a **15 AI designs** link. Star favourites, use **Compare** to place two designs side by side, or open a design and press ← / → to switch, V for the voice demo and Esc to return. Commands and sample responses are scripted. The concepts have no microphone, network or case data access in their demo logic. Only the design shortlist is saved in the browser.
+
+Run `node tests/concepts.cjs` with Chrome and Playwright to test the collection.
