@@ -1,3 +1,4 @@
+import {clientFields,bindClient} from './client-link.js'
 import * as court from './court-file.js'
 import * as practiceTools from './practice-tools.js'
 import * as fileRegister from './case-file.js'
@@ -538,6 +539,7 @@ function caseForm(c) {
     ${practiceTools.lookup()}
     ${field('title','Case name','text','required autofocus')}
     <div class="pair">${field('client','Client')}${field('number','Case number')}</div>
+    ${clientFields}
     <div class="pair">${field('court','Court')}${field('stage','Stage')}</div>
     ${pair(select('kind','Matter type',c?.kind||'',['',...kinds]),field('cnr','CNR'))}
     <div class="pair">${field('date','Next hearing','date')}${field('time','Hearing time','time')}</div>
@@ -561,9 +563,11 @@ function caseForm(c) {
         return
       }
       data.confidential = !!data.confidential
-      if(c)return commit({...c,...data})
-      return saveFiles(newCase(data),Array.from($('#initial-files').files))
+      const {record,linked}=applyClient(c?data:newCase(data))
+      if(c)return commit(record,[],[],undefined,linked)
+      return saveFiles(record,Array.from($('#initial-files').files),false,linked)
     })
+  const applyClient=bindClient(dialog.querySelector('form'),c,cases)
 }
 function noteForm(c,id) {
   const note = c.notes.find(n=>n.id===id)
@@ -690,13 +694,13 @@ function upload(files) {
   if (!files.length || !c || c.archived) return
   run(()=>saveFiles(c,files))
 }
-function saveFiles(c,files,scan=false){
+function saveFiles(c,files,scan=false,linked=[]){
     if (files.some(f=>!(/\.(pdf|docx|txt|png|jpe?g)$/i.test(f.name)) || !f.size || f.size>25*1024*1024))
       throw Error('Choose nonempty PDF, DOCX, TXT, PNG or JPEG files up to 25 MB each.')
     const docs = files.map(f=>scan?{...describe(f),scan:Date.now()}:describe(f))
     const names = [...c.docs,...docs].map(d=>d.name.toLowerCase())
     if (new Set(names).size<names.length) throw Error('A file has the same name. Rename it before adding.')
-    return commit({...c,docs:[...docs,...c.docs]},docs.map((d,index)=>[d.id,files[index]]))
+    return commit({...c,docs:[...docs,...c.docs]},docs.map((d,index)=>[d.id,files[index]]),[],undefined,linked)
 }
 async function download(c,id) {
   const doc = c.docs.find(d=>d.id===id)

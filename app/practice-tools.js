@@ -1,3 +1,4 @@
+import {linkPerson} from './client-link.js'
 import {parseStatus,verifyMatch} from './ecourts.js'
 import {mailSettings,watchMail} from './delivery.js'
 import {esc,top} from './desk.js'
@@ -227,13 +228,8 @@ export async function handle(b,cases,current,{modal,commit,saveFiles,notify}){
     if(!targets.length)throw Error('Create another active case first.')
     return modal('Link contact',`<p>Link ${esc(person.title)}. Name, phone and email edits will sync across linked active cases. Roles and service records stay separate.</p>`+select('caseId','Destination case','',targets),'Link contact',data=>{
       const target=live.find(x=>x.id===data.caseId)
-      if(items(target,'people').some(p=>person.contactId&&person.contactId===p.contactId||p.title===person.title&&p.role===person.role))throw Error('This party already appears in the destination.')
-      const {title,email,phone,role}=person
-      if(!target||c.confidential)throw Error('Choose a non-private case.')
-      const contactId=person.contactId||crypto.randomUUID()
-      const next=change(target,'people',{id:crypto.randomUUID(),contactId,title,email:email||'',phone:phone||'',role:role||'Client',updated:Date.now()})
-      const source=change(c,'people',{...person,contactId})
-      return commit(next,[],[],undefined,person.contactId?[]:[source])
+      const {record,linked}=linkPerson(c,person,target)
+      return commit(record,[],[],undefined,linked)
     })
   }
 }
@@ -251,8 +247,11 @@ export function linkedEdits(current,previous,cases){
   const linked=[]
   for(const c of cases){
     if(c.id===current.id||c.archived||c.confidential||!items(c,'people').some(p=>edits.has(p.contactId)))continue
-    const people=items(c,'people').map(p=>edits.has(p.contactId)?{...p,...edits.get(p.contactId),updated:Date.now()}:p)
-    linked.push({...c,register:{...c.register,people},activity:[{label:'Linked contact updated',at:Date.now()},...(c.activity||[])].slice(0,50)})
+    let next=c
+    for(const p of items(c,'people')){
+      if(edits.has(p.contactId))next=change(next,'people',{...p,...edits.get(p.contactId),updated:Date.now()})
+    }
+    linked.push({...next,activity:[{label:'Linked contact updated',at:Date.now()},...(c.activity||[])].slice(0,50)})
   }
   return linked
 }

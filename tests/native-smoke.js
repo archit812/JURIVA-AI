@@ -279,7 +279,10 @@
     if(document.querySelectorAll('#workspace-results [role=option]').length!==1 ||
       !choice.textContent.includes('Sharma v. Kapoor'))throw Error('Unexpected demo search results')
     finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
-    await see('#docs [data-resource]:focus')
+    const resource=await see('#docs [data-resource]')
+    // A background Mac webview can retain the active element without matching :focus.
+    for(let k=0;k<90 && document.activeElement!==resource;k++)await pause()
+    if(document.activeElement!==resource)throw Error('Expected document focus, got '+document.activeElement?.tagName+'#'+document.activeElement?.id)
     if(!document.querySelector('.selected-case')?.textContent.includes('Sharma v. Kapoor'))throw Error('Case context missing')
     if(innerWidth>990){
       const toggle=await see('#collapse')
@@ -290,6 +293,23 @@
     }
     location.hash='billing'
     await see('.invoice')
+    for(const name of ['Intake A','Intake B']){
+      location.hash='cases'
+      ;(await see('.new-case')).click()
+      const picker=await see('dialog[open] #client-choice')
+      const fields=picker.form.elements
+      fields.title.value=name
+      fields.client.value='Fictional intake client'
+      picker.value=name==='Intake A'?'new':[...picker.options].find(o=>o.textContent.includes('Intake A')).value
+      picker.dispatchEvent(new Event('change'))
+      if(name==='Intake A')fields.clientEmail.value='intake@example.test'
+      picker.form.requestSubmit()
+      await see('main.matter')
+    }
+    const intake=(await allCases()).filter(c=>c.title.startsWith('Intake '))
+    const contacts=intake.map(c=>c.register.people.find(p=>p.id===c.clientPartyId))
+    if(contacts.length!==2||!contacts[0].contactId||contacts[0].contactId!==contacts[1].contactId||
+      contacts.some(p=>p.email!=='intake@example.test'))throw Error('Client intake link failed')
     sessionStorage.setItem('fixture-account','new')
     ;(await see('[data-action="sign-out"]')).click()
   }catch(err){await invoke('check_result',{result:String(err)})}

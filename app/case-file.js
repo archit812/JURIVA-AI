@@ -24,7 +24,7 @@ export function navigation(c){
 
 function row(c,key,r){
   const meta={
-    people:[r.role,r.counsel&&'Counsel · '+r.counsel,r.service],
+    people:[r.role,c.clientPartyId===r.id&&'Primary client',r.counsel&&'Counsel · '+r.counsel,r.service],
     events:[dateLabel(r.date),r.position],
     exhibits:[r.form,r.position,r.bundle?'In hearing index':''],
     tasks:[r.done?'Completed':late(r)?'Overdue':'Open',dated('Due',r.date),r.time,r.category,r.owner,r.bundle?'In checklist':''],

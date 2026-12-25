@@ -31,7 +31,12 @@ export const scheduleText=c=>[dateLabel(c.date),c.time,c.room&&'Courtroom '+c.ro
 export function change(c,key,item,remove=false){
   const all=items(c,key)
   const rows=remove?all.filter(r=>r.id!==item.id):all.some(r=>r.id===item.id)?all.map(r=>r.id===item.id?item:r):[item,...all]
-  return {...c,register:{...c.register,[key]:rows}}
+  const next={...c,register:{...c.register,[key]:rows}}
+  if(key==='people'&&c.clientPartyId===item.id){
+    if(remove||!['Client','Represented party'].includes(item.role))delete next.clientPartyId
+    else next.client=item.title
+  }
+  return next
 }
 export function references(c,id){
   return Object.keys(groups).some(key=>items(c,key).some(r=>[r.source,r.pleading,r.certifiedFile].includes(id)||r.responses?.some(x=>x.pleading===id)))
