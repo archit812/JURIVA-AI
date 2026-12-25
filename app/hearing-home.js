@@ -10,17 +10,20 @@ const month=day=>format(day,{month:'long',year:'numeric'})
 const visibleCases=cases=>cases.filter(c=>!c.archived&&!c.confidential)
 const resources=[['docs','Documents','files','documents'],['drafts','Drafts','pen','drafts'],['research','Research','book','research']]
 
-export function sidebar({logo,cases,active,pinned,recent,nav,links,expanded}){
+export function sidebar({logo,cases,focused,finder,active,pinned,recent,nav,links,expanded}){
   const visible=visibleCases(cases)
+  const otherPins=pinned.filter(c=>c.id!==focused?.id)
   const total=key=>visible.reduce((n,c)=>n+(c[key]?.length||0),0)
   const name=demoMode?'Demo workspace':identity?.email||'Local preview'
   return `<aside class="desk-side">
     <div class="desk-brand">
       <a href="#tools" class="more-tools" title="All tools" aria-label="All tools">${i('dots')}</a>
       <button type="button" class="icon" id="collapse" aria-label="Toggle sidebar" title="Toggle sidebar" aria-expanded="${expanded}">${i('sidebar')}<span>Menu</span></button>
-      <a class="wordmark juriva-brand" href="#cases">${logo}JURIVA</a>
+      <a class="wordmark juriva-brand" aria-label="Juriva case folders" href="#cases">${logo}<span>JURIVA</span></a>
     </div>
-    <nav>
+      ${focused?`<a class="selected-case" href="#case/${focused.id}" title="${esc(focused.title)}">${i(focused.confidential?'lock':'folder')}<span><em>Current case</em>${esc(focused.title)}</span></a>`:''}
+    <div class="desk-scroll"><nav>
+      ${finder}
       ${nav('dashboard','layout','Dashboard')}
       ${nav('cases','folder','Case folders',active.length)}
       ${nav('assistant','chat','General chat')}
@@ -34,9 +37,9 @@ export function sidebar({logo,cases,active,pinned,recent,nav,links,expanded}){
       ${nav('archive','history','Archived',cases.length-active.length)}
       ${nav('tools','layout','All tools')}
     </nav>
-    <section class="pinned">${pinned.length?`<small>Pinned</small>${links(pinned)}`:''}
+    <section class="pinned">${otherPins.length?`<small>Pinned</small>${links(otherPins)}`:''}
     ${recent.length?`<details><summary>Recent chats</summary>${links(recent.slice(0,4),true)}</details>`:''}</section>
-    <div class="desk-bottom">
+    </div><div class="desk-bottom">
       <a class="profile" href="${demoMode?'?ui=desk#cases':'?demo=1&ui=desk#cases'}" title="${demoMode?'My workspace':'Try demo cases'}">
         ${i('user')}<span><strong>${esc(name)}</strong><em>${demoMode?'My workspace':'Try demo cases'}</em></span>${i('chev-right')}</a>
       ${identity?`<a id="security-link" href="#tool/security" title="Security &amp; backups">${i('shield')}<span>Security &amp; backups</span></a>`:''}
@@ -87,13 +90,18 @@ export function header(search,action){
   <div class="hearing-strip" role="group" aria-label="Filter by hearing date"></div>`
 }
 
+// Keep the date while visiting a case, without writing workspace data to disk.
+let week
+export function resetCalendar(){week=undefined}
+
 export function calendar(cases,draw){
   const root=document.querySelector('main.cases')
   const live=cases.filter(c=>!c.archived)
   const counts=new Map()
   for(const c of live)if(c.date)counts.set(c.date,(counts.get(c.date)||0)+1)
   const strip=root.querySelector('.hearing-strip'), reset=root.querySelector('#week-reset')
-  let offset=0, selected=''
+  if(week?.day!==today())week={day:today(),offset:0,selected:''}
+  let {offset,selected}=week
   function paint(){
     const hour=new Date().getHours(), now=today()
     root.querySelector('h1').textContent='Good '+(hour<12?'morning':hour<17?'afternoon':'evening')
@@ -109,7 +117,7 @@ export function calendar(cases,draw){
         <span>${format(day,{weekday:'short'})}</span><b>${Number(day.slice(-2))}</b><u class="${n?'listed':''}"></u></button>`
     }).join('')
   }
-  const change=(shift,date='')=>{offset=shift;selected=date;paint();draw()}
+  const change=(shift,date='')=>{offset=shift;selected=date;week={day:today(),offset,selected};paint();draw()}
   for(const b of root.querySelectorAll('[data-shift]'))b.onclick=()=>change(offset+Number(b.dataset.shift))
   reset.onclick=()=>change(0)
   strip.onclick=e=>{

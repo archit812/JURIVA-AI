@@ -14,7 +14,9 @@ const narrow=matchMedia('(max-width:990px)')
 const $ = s=>document.querySelector(s)
 const visitKey = demoMode?'juriva.desk.demo.recent':'juriva.desk.recent'
 let visits = []
+const collapseKey='juriva.desktop.sidebarCollapsed'
 let collapsed=false
+if(desktop)try{collapsed=localStorage.getItem(collapseKey)==='1'}catch{}
 if (!desktopVault) try { visits = JSON.parse(localStorage.getItem(visitKey)||'[]').filter(id=>typeof id==='string') } catch {}
 export function visit(c) {
   if (!c || c.archived || c.confidential) return
@@ -29,10 +31,13 @@ export function sidebar(cases,view,origin,tab) {
   const nav=(key,glyph,name,count='')=>`<a class="${view===key || (key==='tools' && view==='tool')?'active':''}" href="#${key}" title="${name}">${i(glyph)}<span>${name}</span><em aria-hidden="true">${count}</em></a>`
   const links=(items,chat=false)=>items.map(c=>`<a class="${origin==='/'+c.id && (tab==='chat')===chat?'active':''}" href="#case/${c.id}${chat?'/chat/'+(c.chat.length-1):''}" title="${esc(c.title)}">
     ${i(chat?'chat':graphite?'bookmark':'folder')}<span>${esc(c.title)}${chat?`<em>${esc(c.chat.at(-1).question)}</em>`:''}</span></a>`).join('')
-  if(graphite)return hearing.sidebar({logo,cases,active,pinned,recent,nav,links,expanded:!narrow.matches&&!collapsed})
+  const focused=cases.find(c=>origin==='/'+c.id)
+  const shortcut=/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'
+  const finder=`<button type="button" data-find-workspace title="Search workspace (${shortcut})" aria-label="Search workspace" aria-haspopup="dialog">${i('search')}<span>Search</span><kbd>${shortcut}</kbd></button>`
+  if(graphite)return hearing.sidebar({logo,cases,focused,finder,active,pinned,recent,nav,links,expanded:!narrow.matches&&!collapsed})
   return `<aside class="desk-side"><div class="desk-brand"><a class="juriva-brand" href="#cases">${logo}JURIVA</a>
     <button type="button" class="icon" id="collapse" aria-label="Toggle sidebar" title="Toggle sidebar" aria-expanded="${!narrow.matches&&!collapsed}">${i('sidebar')}<span>Menu</span></button></div>
-    <nav><small>Workspace</small>
+    <nav>${finder}<small>Workspace</small>
       ${nav('dashboard','layout','Dashboard')}
       ${nav('cases','folder','Case folders',active.length)}
       ${nav('assistant','chat','General chat')}
@@ -58,10 +63,10 @@ export function top(name,controls='') {
 const variant=Number(new URLSearchParams(location.search).get('design'))
 const design=desktop && variant>=1 && variant<=15 ? variant : 1
 const graphite=desktop&&(!params.has('design')||variant===6)
-let homeMode='grid'
+let homeMode='grid', savedFilters={}
 let mode=[2,3,6,13].includes(design)?'grid':'list', sort='date', stage='', query='', lastPage
 export function library(view,cases,search,action){
-  if(lastPage!==view) {query='';stage='';lastPage=view}
+  if(lastPage!==view) {query='';stage='';savedFilters={};hearing.resetCalendar();lastPage=view}
   const stages=[...new Set(cases.filter(c=>c.archived===(view==='archive')).map(c=>c.stage).filter(Boolean))].sort()
   const option=(key,title)=>`<label>${title}<select data-criteria="${key}"><option value="">All</option>${[...new Set(cases.filter(c=>!c.confidential&&c.archived===(view==='archive')).map(c=>c[key]).filter(Boolean))].sort().map(v=>`<option>${esc(v)}</option>`).join('')}</select></label>`
   const name=view==='archive'?'Archived cases':'Case folders'
@@ -120,12 +125,17 @@ export function bindLibrary(cases,view,practice){
   toggle.onclick=()=>{more.hidden=!more.hidden;toggle.setAttribute('aria-expanded',String(!more.hidden))}
   const clear=()=>{for(const input of criteria)input.value='';find.value='';filter.value='';if(calendar)calendar.clear();else draw()}
   $('#reset-criteria').onclick=clear
-  criteria.forEach(input=>input.onchange=draw)
+  for(const input of criteria){
+    const value=savedFilters[input.dataset.criteria]
+    if(value && [...input.options].some(option=>option.value===value))input.value=value
+    input.onchange=draw
+  }
   function draw(){
     query=find.value;stage=filter.value;sort=order.value
     const archive=view==='archive'
     const q=query.trim()
     const active=criteria.filter(input=>input.value)
+    savedFilters=Object.fromEntries(active.map(input=>[input.dataset.criteria,input.value]))
     const filterCount=active.length+Number(home&&!!stage)
     toggle.lastChild.textContent='Filters'+(filterCount?' · '+filterCount:'')
     if(home){
@@ -181,6 +191,7 @@ export function bindLibrary(cases,view,practice){
 if(desktop){
   document.documentElement.classList.add('desk')
   if(graphite)document.documentElement.classList.add('graphite')
+  document.documentElement.classList.toggle('retracted',collapsed)
   document.documentElement.dataset.study='d'+design
   const expand=open=>{
     $('.desk-side')?.classList.toggle('open',open)
@@ -188,13 +199,18 @@ if(desktop){
   }
   narrow.addEventListener('change',()=>expand(false))
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && $('.desk-side.open')){expand(false);$('#collapse').focus()}
+    if(e.key==='Escape' && $('.desk-side.open') && !$('dialog[open]')){expand(false);$('#collapse').focus()}
   })
   document.addEventListener('click',event=>{
     const button=event.target.closest('#collapse')
-    if(narrow.matches) return expand(!!button&&!$('.desk-side.open'))
+    if(narrow.matches){
+      if(button)expand(!$('.desk-side.open'))
+      else if(!event.target.closest('.desk-side')||event.target.closest('a,button'))expand(false)
+      return
+    }
     if(!button) return
     collapsed=!collapsed
+    try{localStorage.setItem(collapseKey,collapsed?'1':'0')}catch{}
     document.documentElement.classList.toggle('retracted',collapsed)
     expand(false)
   })

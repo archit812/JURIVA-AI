@@ -8,7 +8,13 @@ Quit any older Juriva app before opening this Apple Silicon build. It uses the s
 
 The desktop workspace opens with active cases sorted by hearing date, time and case name. Undated cases remain visible at the end. The seven-day strip highlights today and marks days with scheduled hearings. Choose a date to narrow the list and select it again to clear that date. The arrows move by one week. Open **Court diary** for hearings and deadlines together.
 
-Use **Filters** for stage, client, matter type, case lead, team and scope. Use the card menu to open case chat, hearings, documents or drafting and to pin or unpin the case. The Library shortcuts omit archived and private cases. **Refresh** reloads local records. It does not contact eCourts.
+Use **Filters** for stage, client, matter type, case lead, team and scope. The selected week, date and filters stay in memory when you open a case and come back. Use the card menu to open case chat, hearings, documents or drafting and to pin or unpin the case. The Library shortcuts omit archived and private cases. **Refresh** reloads local records. It does not contact eCourts.
+
+### Workspace search
+
+Choose **Search** in the desktop sidebar or press **⌘K** on Mac or **Ctrl K** on Windows. Type a client, case number, court, conversation title, filename, draft title or research citation. A case number or CNR also finds that case’s chats, documents, drafts and saved research. Use the arrow keys and Enter to open a result. Escape closes the search. Case results follow hearing order. The search bar within a case still filters that case.
+
+The picker omits archived cases, cases excluded from global search, private notes and file contents. Unnamed conversations use the latest question as a label. General conversations open without attaching a case. Search terms stay in memory. The app remembers the sidebar’s collapsed state on this device. In compact layouts, the active case appears above your work. Select its name to return to the case overview.
 
 ### Recovery and conversations
 
@@ -125,7 +131,7 @@ Folder Desk starts in **Astra 6.3** mode. Enter and the arrow send directly. Sto
 
 In AI mode, chat sends only the submitted question by default. Use **Context** to include specific sections for one message. Checkboxes reset after sending. No file bodies, private notes or invoices are attached automatically. Check the exact text, especially previous replies and drafts, for sensitive content before sending. Use fictional information only. API usage can incur costs. Answers are stored locally in the case chat and can be edited via **Save as draft**. Check every citation and factual claim. There is no live voice or web search.
 
-Run `node tests/zoom.cjs`, `node tests/resize.cjs`, `node tests/desk.cjs` and `node tests/ai.cjs` with the server running. Use `python3 -m unittest discover -s tests` for backend checks. Chat tests simulate the external provider.
+For desktop navigation, see [Phase 2 verification](Phase%202%20verification.md). Run `node tests/zoom.cjs`, `node tests/resize.cjs`, `node tests/desk.cjs` and `node tests/ai.cjs` with the server running. Use `python3 -m unittest discover -s tests` for backend checks. Chat tests simulate the external provider.
 
 ## Desktop colour comparison
 

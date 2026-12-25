@@ -185,3 +185,12 @@
   .graphite .cases .hearing-card:hover{transform:none}
   .graphite .cases .library{animation:none}
 }
+/* A 480px desktop window at 200% zoom has only 240 CSS pixels available. */
+@media(max-width:380px){
+  .graphite .desk-side.open nav{grid-template-columns:minmax(0,1fr)}
+  .graphite .cases .hearing-toolbar{flex-wrap:wrap}
+  .graphite .cases .hearing-toolbar .search{order:1;flex:1 0 100%}
+  .graphite .cases .week-arrows{margin-right:auto}
+  .graphite .cases .desk-selectors{flex-wrap:wrap}
+  .graphite .cases .desk-bar{flex-wrap:wrap}
+}

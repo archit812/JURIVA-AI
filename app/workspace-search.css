@@ -1,0 +1,109 @@
+.desk .desk-side nav [data-find-workspace] {
+  width:100%;justify-content:flex-start;padding:8px 11px;gap:11px;color:#c6c6c6;
+  font-weight:400;background:transparent;border:0
+}
+.desk .desk-side nav [data-find-workspace]:hover {background:#ffffff0b}
+.desk [data-find-workspace] kbd,.desk .finder-head button {
+  margin-left:auto;color:#bcbcbc;background:#ffffff08;border:1px solid #ffffff15;
+  border-radius:5px;padding:2px 5px;font:500 11px/1.3 system-ui;min-height:20px
+}
+.graphite .desk-side a.selected-case:not(.desk-brand a) {
+  background:#ffffff08;margin-block:4px 7px;color:#eee;flex:none
+}
+.graphite .selected-case span {overflow:hidden;text-overflow:ellipsis}
+.graphite .selected-case em {display:block;margin-bottom:1px}
+/* The full sidebar keeps context above the scrollable navigation. In compact
+   layouts the link travels with the document, including tool previews. */
+.graphite .compact-case {
+  display:none;position:sticky;top:0;z-index:5;align-items:center;gap:8px;flex:none;
+  padding:8px 12px;background:#242424;color:#eee;border-bottom:1px solid #ffffff12;
+  font:500 13px/1.4 system-ui;text-decoration:none
+}
+.graphite .compact-case svg {width:16px;height:16px;flex:none;color:#bbb}
+.graphite .compact-case span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.graphite .compact-case em {font-style:normal;color:#aaa;margin-right:12px}
+@media(max-width:990px) {
+  .graphite .compact-case {display:flex}
+}
+@media(min-width:991px) {
+  .graphite.retracted .compact-case {display:flex}
+  .graphite.retracted .desk-brand {flex-direction:column;gap:9px}
+  .graphite.retracted .desk-side .desk-brand a.wordmark {display:flex;padding:0;order:-1}
+  .graphite.retracted .desk-side a.selected-case:not(.desk-brand a) {display:none}
+  .graphite .desk-scroll {min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#414141 transparent}
+  .graphite .desk-bottom {flex:none}
+  .graphite .desk-side .pinned:empty {margin:0}
+  .desk.retracted [data-find-workspace] kbd {display:none}
+  .desk.retracted .desk-side nav [data-find-workspace] {justify-content:center}
+}
+@media(max-width:990px) {
+  .desk .desk-side.open nav [data-find-workspace] {grid-column:1/-1}
+  .graphite .desk-side.open a.selected-case {display:none}
+}
+.desk dialog.workspace-search {
+  width:min(640px,94vw);max-height:90dvh;padding:0;overflow:hidden;
+  background:#252525;border:1px solid #484848;border-radius:16px;
+  box-shadow:0 25px 100px #0009,0 3px 20px #0003;color:#f4f4f4
+}
+.desk dialog.workspace-search[open] {display:flex;flex-direction:column}
+.workspace-search::backdrop {background:#09090988;backdrop-filter:blur(4px)}
+.finder-head,.finder-filters,.finder-footer {display:flex;align-items:center;flex:none}
+.finder-head {gap:13px;padding:15px 19px 11px}
+.desk .finder-head svg {width:21px;height:21px;color:#b9b9b9}
+.desk dialog.workspace-search #workspace-query {
+  font-size:17px;line-height:1.4;font-weight:400;flex:1;background:transparent;
+  color:#fff;padding:4px 0;border:0;outline:none;box-shadow:none
+}
+.desk .finder-head button {padding:4px 7px}
+.finder-filters {gap:3px;padding:0 14px 11px;border-bottom:1px solid #393939;overflow-x:auto}
+.desk .finder-filters button {
+  padding:5px 10px;min-height:28px;background:transparent;color:#bdbdbd;
+  border:0;border-radius:7px;font-weight:450;font-size:13px
+}
+.desk .finder-filters button:hover,.desk .finder-head button:hover {background:#343434;color:white}
+.desk .finder-filters button[aria-pressed=true] {background:#424242;color:white}
+#workspace-results {
+  overflow-y:auto;overscroll-behavior:contain;padding:8px;
+  height:min(358px,50dvh);scroll-padding:8px;scrollbar-width:thin
+}
+#workspace-results [role=option] {
+  display:flex;gap:14px;align-items:center;border-radius:9px;cursor:pointer;
+  padding:10px 13px;color:#f2f2f2;line-height:1.45
+}
+#workspace-results [role=option]:hover {background:#303030}
+#workspace-results [aria-selected=true] {background:#3b3b3b}
+#workspace-results [role=option]>div {min-width:0}
+#workspace-results :is(strong,span) {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#workspace-results strong {font-size:14px;font-weight:540}
+#workspace-results span,#workspace-results small,.finder-footer {font-size:12px;color:#aeaeae}
+#workspace-results small {margin-left:auto;font-weight:400;letter-spacing:0;text-transform:none;white-space:nowrap}
+#workspace-results svg {color:#aaa;width:18px;height:18px}
+#workspace-results p {text-align:center;padding:52px 8px}
+.finder-footer {justify-content:space-between;padding:11px 19px;border-top:1px solid #393939}
+.desk main [data-resource]:focus {outline:none;background:#ffffff0b;box-shadow:inset 2px 0 #bebebe;padding-inline:12px}
+@media(max-width:540px) {
+  .desk .finder-filters button {font-size:12px;padding-inline:7px}
+  .finder-filters {padding-inline:8px;flex-wrap:wrap}
+  .finder-footer span+span {display:none}
+  #workspace-results small {font-size:11px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .desk dialog.workspace-search[open] {animation:show-finder .15s ease-out}
+  @keyframes show-finder {from {opacity:0;transform:translateY(5px) scale(.99)}}
+}
+@media(min-width:991px) and (max-height:460px) {
+  .graphite .desk-scroll {flex:none;overflow:visible}
+  .graphite .desk-side a.selected-case:not(.desk-brand a) {position:sticky;top:0;background:#303030;z-index:1}
+}
+@media(max-height:420px) {
+  .desk .finder-filters {flex-wrap:nowrap;padding-bottom:5px}
+  .desk .finder-filters button {flex:none}
+  .finder-head {padding:6px 10px;gap:6px}
+  .finder-footer {padding:5px 12px}
+  .graphite .compact-case em {display:inline}
+}
+@media(max-width:360px) {
+  #workspace-results [role=option] {padding:7px;gap:6px;display:grid;grid-template-columns:18px minmax(0,1fr)}
+  #workspace-results small {grid-column:2;margin-left:0}
+  .graphite .compact-case em {display:none}
+}

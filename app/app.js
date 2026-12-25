@@ -21,6 +21,7 @@ import { sample, newCase, describe, sections, dateLabel, today, briefSections, s
 
 import { bindContext } from './ai-review.js'
 import * as desk from './desk.js'
+import {openSearch} from './workspace-search.js'
 import * as hearingHome from './hearing-home.js'
 import * as practice from './practice.js'
 if (demoMode && !desk.desktop) startPreviews()
@@ -31,7 +32,7 @@ const action = (key, icon, text, cls = '', id = '') =>
   `<button type="button" class="${cls}" data-action="${key}" data-id="${id}" aria-label="${text}" title="${text}">${i(icon)}${cls.includes('icon') ? '' : text}</button>`
 const details = c => [c.number,c.court,c.stage].filter(Boolean).map(esc).join(' · ')
 const hearing = c => [dateLabel(c.date),esc(c.time)].filter(Boolean).join(' · ')
-const search = placeholder => `<label class="search">${i('search')}<input type="search" placeholder="${placeholder}" aria-label="${placeholder}" id="search"><kbd>⌘ K</kbd></label>`
+const search = placeholder => `<label class="search">${i('search')}<input type="search" placeholder="${placeholder}" aria-label="${placeholder}" id="search">${desk.desktop?'':'<kbd>⌘ K</kbd>'}</label>`
 const route = () => location.hash.slice(1).split('/')
 let cases = [], current, view, timeout, busy = false
 async function moveCase(c,deleting){
@@ -323,7 +324,7 @@ function contents() {
   for (const key of ['research','drafts']) {
     const area = $('#'+key)
     if (!area) continue
-    area.innerHTML = (c[key]||[]).filter(r=>matches(q,r.title,r.source,r.text)).map(r=>`<article class="entry">
+    area.innerHTML = (c[key]||[]).filter(r=>matches(q,r.title,r.source,r.text)).map(r=>`<article class="entry" data-resource="${esc(r.id)}">
       <div class="row"><h3>${esc(r.title)}</h3>
         ${c.archived?'':action(key,'pen',key==='research'?'Edit research':'Edit draft','icon',r.id)}</div>
       ${r.source?`<p>${esc(r.source)}</p>`:''}
@@ -332,7 +333,7 @@ function contents() {
       (q?'<p class="hint">No matching entries.</p>':'')
   }
 
-  if ($('#docs')) $('#docs').innerHTML = c.docs.filter(d=>matches(q,d.name)).map(d=>`<div class="entry row">${i('doc')}
+  if ($('#docs')) $('#docs').innerHTML = c.docs.filter(d=>matches(q,d.name)).map(d=>`<div class="entry row" data-resource="${esc(d.id)}">${i('doc')}
     <div class="grow">${court.jump(d.id,1,d.name)}<p>${Math.ceil(d.size/1024)} KB</p></div>
     ${action('download','download','Download file','icon',d.id)}
     ${c.archived?'':action('remove','trash','Remove file','icon',d.id)}</div>`).join('') ||
@@ -358,17 +359,29 @@ function brief(c) {
 }
 
 function render() {
+  renderView()
+  // Keep the same case link available when the sidebar switches to icons or a menu.
+  const selected=$('.desk-side .selected-case')
+  if(selected){
+    const link=selected.cloneNode(true)
+    link.className='compact-case no-print'
+    $('main').prepend(link)
+  }
+}
+
+function renderView() {
   court.resetIndex(route()[1])
   $('.chat-panel')?.cancelChat?.()
   $('#case-agent')?.cancelAgent?.()
   dialog.close()
   document.querySelector('.desk-choices[open]')?.close()
+  document.querySelector('.workspace-search[open]')?.close()
   const [page,id,source] = route()
   current = ['case','brief'].includes(page) && cases.find(c=>c.id===id)
   panel = page==='case' && tabs.some(([key])=>key===source) ? source : 'overview'
   if(panel==='agent' && current?.archived)panel='overview'
   const selected = (page==='tool'||(page==='example'&&id==='research')) && tools.find(t=>t.key===id)
-  const parentId = selected ? source : page==='tools' ? id : current?.id
+  const parentId = selected ? source : ['tools','billing'].includes(page) ? id : current?.id
   const origin = cases.some(c=>c.id===parentId) ? '/'+parentId : ''
   if(desk.desktop&&page==='assistant'){
     view='assistant'
@@ -409,7 +422,7 @@ function render() {
   }
   if(desk.desktop && ['dashboard','diary','billing'].includes(page)) {
     view=page
-    $('#app').innerHTML=sidebar(null,'')+`<main class="practice">${practice.page(page,cases,action,id)}</main>`
+    $('#app').innerHTML=sidebar(null,origin)+`<main class="practice">${practice.page(page,cases,action,id)}</main>`
     document.title='Juriva · '+$('.path strong').textContent
     return
   }
@@ -493,6 +506,7 @@ function render() {
     if ($('#search')) {
       contents()
       $('#search').oninput = contents
+      revealResource()
     }
     if ($('#file')) $('#file').onchange = e => upload(Array.from(e.target.files))
   }
@@ -839,11 +853,42 @@ document.addEventListener('click', event=>{
     }
   })
 })
+function revealResource(){
+  const id=route()[3]
+  if(!id || !['documents','drafts','research'].includes(panel))return
+  const target=Array.from(document.querySelectorAll('[data-resource]')).find(el=>el.dataset.resource===id)
+  if(!target)return
+  target.tabIndex=-1
+  requestAnimationFrame(()=>{
+    if(!target.isConnected)return
+    target.focus({preventScroll:true})
+    target.scrollIntoView({block:'center'})
+  })
+}
+function findWorkspace(){
+  openSearch(cases,path=>{
+    if(location.hash!==path){location.hash=path;return}
+    if($('#search') && route()[3]){
+      $('#search').value=''
+      contents()
+      revealResource()
+    }else window.scrollTo(0,0)
+  })
+}
+window.addEventListener('message',e=>{
+  const frame=$('main.preview iframe')
+  if(desk.desktop && frame && e.source===frame.contentWindow && e.data?.type==='juriva:search')findWorkspace()
+})
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-find-workspace]'))findWorkspace()
+})
 document.addEventListener('keydown',e=>{
-  if ((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='k' && !document.querySelector('dialog[open]') && $('#search')) {
-    e.preventDefault()
-    $('#search').focus()
-  }
+  if (!(e.ctrlKey||e.metaKey)||e.altKey||e.isComposing||e.defaultPrevented||e.key.toLowerCase()!=='k')return
+  if(document.querySelector('dialog[open]'))return
+  if(!desk.desktop && !$('#search'))return
+  e.preventDefault()
+  if(desk.desktop)findWorkspace()
+  else $('#search').focus()
 })
 window.addEventListener('hashchange',()=>{
   render()

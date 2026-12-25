@@ -8,11 +8,17 @@
     for(let k=0;k<90;k++){const node=document.querySelector(selector); if(node)return node;await pause()}
     throw Error('Missing '+selector)
   }
+  const checkBrand=async selector=>{
+    const mark=await see(selector+' img.juriva-mark')
+    await mark.decode()
+    if(!mark.naturalWidth || !mark.src.endsWith('/brand/juriva-mark.svg'))throw Error('Missing Juriva logo')
+  }
   try{
     // Exercise enrollment and a new sign-in in the isolated smoke-test app.
     // Use WebCrypto independently of the Rust authenticator implementation.
     const extra = sessionStorage.getItem('fixture-account')
     if (location.pathname.endsWith('/access/login.html')) {
+      await checkBrand('.juriva-brand')
       if(extra==='deleted'){
         await see('#email')
         const state=await invoke('account',{action:'status',data:{}})
@@ -200,6 +206,7 @@
       }
       throw Error('Zoom did not reach '+percent)
     }
+    await checkBrand('.desk-brand')
     await zoom('0','metaKey',100)
     const baseline=innerWidth
     await zoom('-','metaKey',90)
@@ -209,6 +216,10 @@
     if(innerWidth<=baseline)throw Error('Webview did not zoom out')
     await zoom('+','metaKey',80)
     await zoom('=','ctrlKey',90)
+    await zoom('0','ctrlKey',100)
+    for(const percent of [110,125,150,175,200])await zoom('+','metaKey',percent)
+    await zoom('0','metaKey',100)
+    for(const percent of [90,80,70,60,50])await zoom('-','ctrlKey',percent)
     await zoom('0','ctrlKey',100)
     await pause()
     if(Math.abs(innerWidth-baseline)>1)throw Error('Webview did not reset')
@@ -258,6 +269,25 @@
     document.querySelector('[data-mode=local]').click()
     document.querySelector('[data-action=ask]').click()
     await see('.turn:nth-child('+(count+2)+')')
+    // Use the native webview and its account-scoped store, including demo separation.
+    document.dispatchEvent(new KeyboardEvent('keydown',{metaKey:true,key:'k',bubbles:true}))
+    const finder=await see('#workspace-query')
+    finder.value='Delivery register'
+    finder.dispatchEvent(new Event('input',{bubbles:true}))
+    ;(await see('[data-group=Documents]')).click()
+    const choice=await see('#workspace-results [role=option]')
+    if(document.querySelectorAll('#workspace-results [role=option]').length!==1 ||
+      !choice.textContent.includes('Sharma v. Kapoor'))throw Error('Unexpected demo search results')
+    finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
+    await see('#docs [data-resource]:focus')
+    if(!document.querySelector('.selected-case')?.textContent.includes('Sharma v. Kapoor'))throw Error('Case context missing')
+    if(innerWidth>990){
+      const toggle=await see('#collapse')
+      if(toggle.getAttribute('aria-expanded')==='true')toggle.click()
+      const link=await see('.compact-case')
+      if(!link.offsetWidth || !link.textContent.includes('Sharma v. Kapoor'))throw Error('Collapsed case context missing')
+      toggle.click()
+    }
     location.hash='billing'
     await see('.invoice')
     sessionStorage.setItem('fixture-account','new')
