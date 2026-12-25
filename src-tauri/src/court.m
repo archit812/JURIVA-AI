@@ -24,7 +24,11 @@ static NSImage *photo(NSData *data) {
     CGImageRelease(ref);
     return image;
 }
-static NSString *recognize(NSImage *image) {
+// Normalised line rectangles use a top-left origin in the reader.
+static NSArray *region(NSRange range, CGRect rect) {
+    return @[@(range.location),@(range.length),@(rect.origin.x),@(1-CGRectGetMaxY(rect)),@(rect.size.width),@(rect.size.height)];
+}
+static NSDictionary *recognize(NSImage *image) {
     CGImageRef cg=[image CGImageForProposedRect:NULL context:nil hints:nil];
     if (!cg) return nil;
     VNRecognizeTextRequest *request=[VNRecognizeTextRequest new];
@@ -32,12 +36,44 @@ static NSString *recognize(NSImage *image) {
     request.automaticallyDetectsLanguage=YES;
     VNImageRequestHandler *handler=[[VNImageRequestHandler alloc] initWithCGImage:cg options:@{}];
     if (![handler performRequests:@[request] error:NULL]) return nil;
-    NSMutableArray *rows=[NSMutableArray new];
+    NSMutableString *text=[NSMutableString new];
+    NSMutableArray *regions=[NSMutableArray new];
+    double sum=0;
+    NSUInteger count=0, uncertain=0;
     for(VNRecognizedTextObservation *result in request.results){
-        NSString *line=[result topCandidates:1].firstObject.string;
-        if(line) [rows addObject:line];
+        VNRecognizedText *candidate=[result topCandidates:1].firstObject;
+        if(!candidate.string.length) continue;
+        if(text.length) [text appendString:@"\n"];
+        if(regions.count<2000)
+            [regions addObject:[region(NSMakeRange(text.length,candidate.string.length),result.boundingBox)
+                                arrayByAddingObject:@(lround(candidate.confidence*100))]];
+        [text appendString:candidate.string];
+        sum+=candidate.confidence;
+        if(lround(candidate.confidence*100)<80) uncertain++;
+        count++;
     }
-    return [rows componentsJoinedByString:@"\n"];
+    return @{@"text":text,@"regions":regions,@"engine":@"Apple Vision",
+             @"confidence":@(count?lround(sum*100/count):0),@"uncertain":@(uncertain)};
+}
+static NSDictionary *digital(PDFPage *page,NSString *text) {
+    NSMutableArray *regions=[NSMutableArray new];
+    NSRect crop=[page boundsForBox:kPDFDisplayBoxCropBox];
+    if(page.rotation==0 && crop.size.width>0 && crop.size.height>0){
+        [text enumerateSubstringsInRange:NSMakeRange(0,text.length) options:NSStringEnumerationByLines
+            usingBlock:^(NSString *line,NSRange range,NSRange full,BOOL *stop){
+                (void)line; (void)full;
+                if(regions.count>=500){*stop=YES;return;}
+                if(!range.length || NSMaxRange(range)>page.numberOfCharacters)return;
+                NSRect rect=[[page selectionForRange:range] boundsForPage:page];
+                if(NSIsEmptyRect(rect))return;
+                rect.origin.x=(rect.origin.x-crop.origin.x)/crop.size.width;
+                rect.origin.y=(rect.origin.y-crop.origin.y)/crop.size.height;
+                rect.size.width/=crop.size.width;
+                rect.size.height/=crop.size.height;
+                [regions addObject:region(range,rect)];
+            }];
+    }
+    return @{@"text":text,@"regions":regions};
 }
 static NSString *plain(NSData *data,NSString *ext) {
     if ([ext isEqual:@"txt"]) return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding];
@@ -45,7 +81,21 @@ static NSString *plain(NSData *data,NSString *ext) {
         NSAttributedString *copy=[[NSAttributedString alloc] initWithData:data
             options:@{NSDocumentTypeDocumentOption:NSOfficeOpenXMLTextDocumentType}
             documentAttributes:NULL error:NULL];
-        return copy.string;
+        if(!copy.length)return copy.string;
+        // Retain cell boundaries when converting a Word table to searchable text.
+        NSMutableString *result=[NSMutableString new];
+        __block NSTextTableBlock *last=nil;
+        [copy.string enumerateSubstringsInRange:NSMakeRange(0,copy.length) options:NSStringEnumerationByParagraphs
+            usingBlock:^(NSString *line,NSRange range,NSRange full,BOOL *stop){
+                (void)full; (void)stop;
+                NSParagraphStyle *style=[copy attribute:NSParagraphStyleAttributeName atIndex:range.location effectiveRange:NULL];
+                id block=style.textBlocks.lastObject;
+                NSTextTableBlock *cell=[block isKindOfClass:NSTextTableBlock.class]?block:nil;
+                if(result.length) [result appendString:cell && cell.table==last.table && cell.startingRow==last.startingRow ? @"\t":@"\n"];
+                [result appendString:line];
+                last=cell;
+            }];
+        return result;
     }
     return nil;
 }
@@ -61,16 +111,17 @@ char *juriva_pages(const unsigned char *bytes,size_t size,const char *format) {
             for(NSUInteger i=0;i<pdf.pageCount;i++) @autoreleasepool {
                 PDFPage *page=[pdf pageAtIndex:i];
                 NSString *text=page.string;
-                if(![text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length)
-                    text=recognize([page thumbnailOfSize:NSMakeSize(2000,2000) forBox:kPDFDisplayBoxCropBox]);
-                total+=text.length;
-                if(!text||total>1500000) return NULL;
-                [pages addObject:text];
+                NSDictionary *row=[text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length
+                    ? digital(page,text) : recognize([page thumbnailOfSize:NSMakeSize(2000,2000) forBox:kPDFDisplayBoxCropBox]);
+                total+=[row[@"text"] length];
+                if(total>1500000)return NULL;
+                [pages addObject:row?:@{@"text":@"",@"unreadable":@YES}];
             }
         } else {
-            NSString *text=([ext isEqual:@"txt"]||[ext isEqual:@"docx"])?plain(data,ext):recognize(photo(data));
-            if(!text||text.length>1500000)return NULL;
-            [pages addObject:text];
+            NSString *text=plain(data,ext);
+            NSDictionary *row=text?@{@"text":text}:([ext isEqual:@"docx"]?nil:recognize(photo(data)));
+            if(!row||[row[@"text"] length]>1500000)return NULL;
+            [pages addObject:row];
         }
         NSData *json=[NSJSONSerialization dataWithJSONObject:pages options:0 error:NULL];
         return json?strdup([[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding].UTF8String):NULL;

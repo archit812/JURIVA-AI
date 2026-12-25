@@ -95,11 +95,20 @@ pub async fn export_pdf(
 mod tests {
     use super::*;
     #[test]
+    fn docx_table() {
+        let data = include_bytes!("../../tests/fixtures/sample-table.docx");
+        let result = court::pages(data, "docx").unwrap();
+        assert!(result[0].contains("Item\tCount\nPens\t42"), "{result:?}");
+    }
+
+    #[test]
     fn pdf_round_trip() {
         let body = "Sample evidence entry for pagination. Review the file.\n".repeat(115)
             + "Final line for verification";
         let data = pdf("Hearing brief", &body).unwrap();
         assert!(data.starts_with(b"%PDF-"));
+        let layout = court::layout(&data, "pdf").unwrap();
+        assert!(layout[0]["regions"].as_array().unwrap().len() > 1);
         let result = pages(&data).unwrap();
         assert!(result.len() > 2);
         assert!(result[0].contains("Hearing brief"));
@@ -131,11 +140,17 @@ mod court {
             body: *const c_char,
         ) -> i32;
     }
-    pub fn pages(bytes: &[u8], ext: &str) -> Result<Vec<String>, String> {
+    pub fn layout(bytes: &[u8], ext: &str) -> Result<Vec<serde_json::Value>, String> {
         let format = CString::new(ext).map_err(|_| "Invalid file type.")?;
         let text=unsafe{take(juriva_pages(bytes.as_ptr(),bytes.len(),format.as_ptr()))}
             .ok_or("Could not read this document. Check file permissions and size. PDF limit is 250 pages.")?;
         serde_json::from_str(&text).map_err(|_| "Unable to extract text.".into())
+    }
+    pub fn pages(data: &[u8], ext: &str) -> Result<Vec<String>, String> {
+        Ok(layout(data, ext)?
+            .iter()
+            .map(|row| row["text"].as_str().unwrap_or_default().to_owned())
+            .collect())
     }
     pub fn merge(parts: serde_json::Value) -> Result<Vec<u8>, String> {
         let list = parts.as_array().ok_or("Missing exhibits.")?;
@@ -200,7 +215,7 @@ mod court {
 pub async fn case_pages(
     vault: tauri::State<'_, crate::vault::Managed>,
     request: Request<'_>,
-) -> Result<Vec<String>, String> {
+) -> Result<serde_json::Value, String> {
     vault.require()?;
     #[cfg(target_os = "macos")]
     if let InvokeBody::Raw(bytes) = request.body() {
@@ -214,9 +229,16 @@ pub async fn case_pages(
             && bytes.len() <= 25 * 1024 * 1024
         {
             let data = bytes.clone();
-            return tauri::async_runtime::spawn_blocking(move || court::pages(&data, &ext))
-                .await
-                .map_err(|_| "OCR interrupted.")?;
+            let layout = request.headers().contains_key("x-layout");
+            return tauri::async_runtime::spawn_blocking(move || {
+                if layout {
+                    court::layout(&data, &ext).map(serde_json::Value::Array)
+                } else {
+                    court::pages(&data, &ext).map(|rows| serde_json::json!(rows))
+                }
+            })
+            .await
+            .map_err(|_| "OCR interrupted.")?;
         }
     }
     Err("Unsupported file format.".into())
@@ -304,6 +326,9 @@ fn scan_fixture() {
         let file = pdf("Evidence", "Delivery evidence for a fictional hearing.").unwrap();
         STANDARD.decode(court::image(&file, 0).unwrap()).unwrap()
     };
+    let layout = court::layout(&data, "png").unwrap();
+    assert!(layout[0]["confidence"].as_u64().unwrap() <= 100);
+    assert!(!layout[0]["regions"].as_array().unwrap().is_empty());
     let rows = court::pages(&data, "png").unwrap();
     assert!(
         rows[0].to_lowercase().contains("evidence"),

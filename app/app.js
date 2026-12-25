@@ -1,3 +1,4 @@
+import {indexFiles} from './document-engine.js'
 import {openReview,citationLinks} from './document-review.js'
 import * as billing from './billing.js'
 import {clientFields,bindClient} from './client-link.js'
@@ -310,7 +311,7 @@ function matter(c) {
       ${panel==='chat'?'':`<div class="stack">${search(overview?'Search this case':panel==='file'?'Search case file':'Search '+panel)}
       ${panel==='file'?fileRegister.navigation(c):''}
       ${overview||panel==='file'?'<div id="register"></div>':''}
-      ${showDocs?`<section class="card"><div class="row"><h2>Documents</h2>${c.docs.length?action('document-review','search','Ask documents','flat'):''}${edit?action('upload','upload','Add files'):''}</div>
+      ${showDocs?`<section class="card"><div class="row"><h2>Documents</h2>${c.docs.length?action('file-index','doc','Index','flat')+action('document-review','search','Ask documents','flat'):''}${edit?action('upload','upload','Add files'):''}</div>
         <input type="file" multiple hidden id="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.txt">
         <div id="docs"></div><div id="file-results"></div></section>`:''}
       ${overview?practiceTools.recent(c):''}
@@ -336,8 +337,8 @@ function contents() {
       (q?'<p class="hint">No matching entries.</p>':'')
   }
 
-  if ($('#docs')) $('#docs').innerHTML = c.docs.filter(d=>matches(q,d.name)).map(d=>`<div class="entry row" data-resource="${esc(d.id)}">${i('doc')}
-    <div class="grow">${court.jump(d.id,1,d.name)}<p>${Math.ceil(d.size/1024)} KB</p></div>
+  if ($('#docs')) $('#docs').innerHTML = c.docs.filter(d=>matches(q,d.name,d.kind,d.originalName)).map(d=>`<div class="entry row" data-resource="${esc(d.id)}">${i('doc')}
+    <div class="grow">${court.jump(d.id,0,d.name)}<p>${Math.ceil(d.size/1024)} KB${d.kind?" · "+esc(d.kind):""}${d.pageCount?" · "+Number(d.pageCount)+(d.pageCount===1?" page":" pages"):""}</p></div>
     ${action('download','download','Download file','icon',d.id)}
     ${c.archived?'':action('remove','trash','Remove file','icon',d.id)}</div>`).join('') ||
     `<p class="hint">${q?'No matching files.':'Add a PDF, Word document, image or text file.'}</p>`
@@ -589,6 +590,7 @@ function noteForm(c,id) {
       if (data.page && !data.source) throw Error('Choose the document this page belongs to.')
       if (data.source && !c.docs.some(d=>d.id===data.source)) throw Error('Select a file from this case.')
       const entry = {...note,...data,id:id||crypto.randomUUID()}
+      if(note?.source!==entry.source||note?.page!==entry.page)delete entry.anchor
       if(entry.unlinkCitations){
         delete entry.citations
         delete entry.unlinkCitations
@@ -683,6 +685,10 @@ function bindChat(c) {
   }
 }
 
+court.connectReader(async(next,ref)=>{
+  await commit(next)
+  if(current?.id===next.id)await court.readSource(current,ref)
+})
 async function commit(c,additions,removals,completed,linked) {
   await save(c,additions,removals,completed,linked)
   cases = await allCases()
@@ -855,6 +861,7 @@ document.addEventListener('click', event=>{
         const draft = c.drafts.find(item=>item.id===id)
         return downloadBlob(new Blob([draft.text],{type:'text/plain;charset=utf-8'}),draft.title+'.txt')
       }
+      case 'file-index':return indexFiles(c,commit)
       case 'document-review':return openReview(c,commit)
       case 'upload': return $('#file').click()
       case 'download': return download(c,id)

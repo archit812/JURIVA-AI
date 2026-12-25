@@ -4,12 +4,26 @@ from chat_api import WorkspaceHandler
 from pathlib import Path
 from shutil import copyfile
 import argparse
+import gzip
 
 root = Path(__file__).resolve().parent
 app = root / "app"
 
 
 def prepare():
+    packages = root / "node_modules"
+    core = packages / "tesseract.js-core"
+    if core.is_dir():
+        assets = app / "ocr"
+        assets.mkdir(exist_ok=True)
+        (assets / "worker.js").write_bytes((core / "tesseract-core-lstm.wasm.js").read_bytes()
+                                           + b"\n" + (root / "ocr-worker.js").read_bytes())
+        copyfile(core / "LICENSE", assets / "LICENSE")
+        for code in ("eng", "hin", "ben", "mar", "tam", "tel", "guj"):
+            model = packages / "@tesseract.js-data" / code / "4.0.0_best_int" / f"{code}.traineddata.gz"
+            (assets / f"{code}.bin").write_bytes(gzip.decompress(model.read_bytes()))
+    elif not (app / "ocr" / "worker.js").exists():
+        print("Install pinned dependencies with npm ci to enable local OCR.")
     source = root / "Premium UI" / "Prototype"
     target = app / "premium"
     target.mkdir(exist_ok=True)

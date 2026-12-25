@@ -123,7 +123,7 @@ pub async fn reviewed_chat(
 }
 
 fn task_payload(stage: &str, task: &str, records: &str) -> Result<Value, String> {
-    if !matches!(stage, "plan" | "write")
+    if !matches!(stage, "plan" | "write" | "digest")
         || task.trim().is_empty()
         || task.chars().count() > 2400
         || records.is_empty()

@@ -79,4 +79,10 @@ class ChatTests(unittest.TestCase):
             task["stage"]="write"
             task["records"]=json.dumps({"skill":"Case summary","sources":[{"id":1,"label":"Facts","text":"Sample","kind":"Key facts"}]})
             self.assertEqual(send(task),(200,draft))
+            task["stage"]="digest"
+            digest={"points":[{"section":"Facts","text":"Example","evidence":[{"id":1,"quote":"Sample"}]}]}
+            upstream.return_value=reply("summarise_documents",digest)
+            self.assertEqual(send(task),(200,digest))
+            upstream.return_value=reply("prepare_document",draft)
+            self.assertEqual(send(task)[0],502)
             self.assertNotIn("test-secret",str(self.request()))

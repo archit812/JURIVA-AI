@@ -337,6 +337,33 @@
       const saved=(await allCases()).find(c=>c.id===demo.id).notes[0]
       if(saved.section!=='Private notes'||saved.citations?.length!==1||!saved.text.includes('14 March. [S1]'))throw Error('Missing cited note')
     }
+    if(status.mac){
+      ;(await see('[data-action=document-review]')).click()
+      ;(await see('.review-files input')).click()
+      ;(await see('#summary summary')).click()
+      ;(await see('#summary-review')).click()
+      ;(await see('#summary-send')).click()
+      ;(await see('[data-point="0"]')).click()
+      if((await see('dialog[open] #source-copy mark')).textContent!=='14 March')throw Error('Summary citation missing')
+      ;(await see('#show-original')).click()
+      const overlay=await see('.image-page:not([hidden]) canvas')
+      const pixels=overlay.getContext('2d').getImageData(0,0,overlay.width,overlay.height).data
+      if(!pixels.some(x=>x))throw Error('Missing PDF highlight')
+      ;(await see('dialog[open] [data-action=close]')).click()
+      ;(await see('#review-close')).click()
+      const docs=await see('#docs')
+      const scan=[...docs.querySelectorAll('[data-open-page]')].find(el=>el.textContent.includes('Scan.png'))
+      scan.click()
+      await see('dialog[open] #ocr-run')
+      if(!document.querySelector('#source-message').textContent.includes('confidence'))throw Error('Missing Vision confidence')
+      document.querySelector('#ocr-run').click()
+      const recognized=await see('#ocr-result textarea, .reader #error:not(:empty)')
+      if(!recognized.value?.includes('14 March'))throw Error('Local OCR mismatch '+recognized.textContent.slice(0,150))
+      ;(await see('#ocr-result button')).click()
+      for(let k=0;k<90&&!document.querySelector('#source-message')?.textContent.includes('Tesseract');k++)await pause()
+      if(!document.querySelector('#source-message')?.textContent.includes('Tesseract'))throw Error('Saved OCR missing')
+      ;(await see('dialog[open] [data-action=close]')).click()
+    }
     location.hash='billing/demo-0'
     ;(await see('.invoice [data-action=invoice-pdf]')).click()
     for(let k=0;k<70&&document.querySelector('#status')?.textContent!=='Invoice saved';k++)await pause()

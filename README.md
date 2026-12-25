@@ -82,6 +82,14 @@ Open **Security & backups** in the sidebar while signed in to the personal works
 - **Delete account** requires the exact local email, current password and a fresh authenticator code. Deletion removes the account, personal and demo records, recovery drafts, activity and local snapshots. Portable backups, readable exports, old app data and operating system backups remain separate.
 
 
+### Document index and reader
+
+Open **Documents → Index** to check files on this device. Juriva compares file bytes within this case, flags duplicates, counts pages and suggests editable types from filenames and the opening text. Check the suggestions, edit the names, then choose **Save index**. Renaming preserves the file ID, attachment bytes and existing links.
+
+Open a file to select text, save a private highlight or comment, bookmark a page, inspect detected tables or select a second document for comparison. **Dark** and **Paper** wrap extracted text. **Original** displays the page image for PDFs and images and preserves whitespace for text. The Mac reads DOCX as one text section. Download a Word file to check its exact layout. The reader remembers the current page, appearance and text position in the same window.
+
+The Mac uses Apple Vision automatically on images and PDF pages without readable text. To retry a single scan choose a language and **Run OCR**. Inspect the confidence estimate, check handwriting against the original, and correct the text before choosing **Use for this page**. This saves a searchable copy in the case. Existing notes keep their old quotes. **Flag handwriting** adds a private reminder. Tesseract runs locally with English, Hindi, Bengali, Gujarati, Marathi, Tamil and Telugu packs prepared from pinned npm packages.
+
 ### Ask documents
 
 Open a case and choose **Documents → Ask documents**. Select files and use **Find passages** to rank lines by matching keywords. Leave the field empty to browse. **Compare dates** highlights numeric dates and English day–month expressions in the matches. Two date expressions may describe different events or use different formats. Check the original page before marking a conflict.
@@ -89,6 +97,10 @@ Open a case and choose **Documents → Ask documents**. Select files and use **F
 Search runs locally. Each file shows up to eight passages, split at line breaks or 800 characters. Results show coverage and unreadable files. Use the page buttons to check highlighted extracted text. **Save private note** keeps the passages and links in the case. **Mark conflict** accepts two or more selected passages and an optional task. That task is visible in the case and task list. It sends no message. Editing a note lets you remove its links while retaining the copied text.
 
 For an optional AI answer, select passages, enter a question and choose **Review for AI**. Check the question, filenames, page labels and excerpts before choosing **Send to AI**. This uses one provider request. Stop discards late replies. Juriva checks that source IDs and quoted text match selected passages. It cannot establish whether the answer is correct or complete. Use fictional material only.
+
+**Summarize documents** uses all readable pages in the checked files. Choose a document type and short or detailed coverage. **Local extracts** groups matching sentences using keywords. **Review for AI summary** previews the full text, names, page labels, instructions and number of requests. Large files are split into independent requests and may incur multiple charges. Stop prevents later requests and discards pending responses. A summary point must have a matching source quotation. Open the page links to check the meaning before saving a private note.
+
+See [Phase 4 verification](Phase%204%20verification.md) for the test scope and remaining limitations.
 
 ### Case Agent
 
@@ -140,7 +152,7 @@ Open [the workspace](http://127.0.0.1:5184/). Choose **Try a sample case** and *
 
 - This is a single-browser preview for fictional data. IndexedDB is specific to the browser profile, host and port. Clearing site data or losing the profile can remove every case. No app-level encryption, login, backup or sync is provided.
 - Case search looks at metadata. Within a case, overview search covers note text, filenames, research records and drafts. Excluding a case from global search does not restrict access to it. The diary lists the next hearing per open case and dated tasks.
-- Uploads accept nonempty PDF, DOCX, TXT, JPEG or PNG files up to 25 MB each. Source references are manual. The browser preview supports TXT search. OCR requires the Mac app. Automatic citation checks are unavailable.
+- Uploads accept nonempty PDF, DOCX, TXT, JPEG or PNG files up to 25 MB each. The browser preview supports TXT and image OCR when the language packs are present. PDF and DOCX extraction require the Mac app. Quote matching does not check legal authority.
 - To run the browser regression suite, start the server above and run `node tests/workspace.cjs`, `node tests/case-chat.cjs` and `node tests/tools.cjs` in an environment with Playwright and Google Chrome. It uses an isolated browser context and fictional fixtures.
 
 ## Folder Desk and chat
@@ -167,7 +179,7 @@ The local chat looks up saved case details and non-private records using keyword
 
 **All tools → Legal research** searches saved research, notes, drafts and filenames. It excludes private notes. Searches across cases also exclude archived and search-excluded cases. From **Case tools** the search is limited to that case. Use **Add research** to save a source and findings. Judgment search and the other tool previews run in a sandboxed frame on fictional examples, with no access to the local workspace. Run `node tests/research.cjs` for search and isolation checks. The working diary, files, notes and hearing brief remain in the main workspace. Preview controls do not connect to AI, account settings or other services.
 
-The server copies only the five prototype assets into the ignored `app/premium/` directory at startup. Run `python3 serve.py --prepare` after changing the prototype while the server is running.
+Run `npm ci` before preparing the app. The server copies the prototype assets into `app/premium/` and builds the offline OCR packs in `app/ocr/` from the installed dependencies at startup. Both output directories are ignored by Git. Run `python3 serve.py --prepare` after changing the prototype while the server is running.
 
 ## Premium UI design reference
 

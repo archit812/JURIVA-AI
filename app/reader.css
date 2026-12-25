@@ -1,0 +1,35 @@
+dialog:has(.reader),.desk dialog:has(.reader){width:min(950px,95vw);max-width:95vw;overflow:auto;max-height:92dvh}
+dialog:has(#compare-pane:not([hidden])),.desk dialog:has(#compare-pane:not([hidden])){width:min(1500px,96vw)}
+.reader h2,.reader strong,#index-files legend{overflow-wrap:anywhere;min-width:0}
+.reader .row,.reader-actions,.index-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.reader .row h2,.reader .row strong{flex:1}
+.reader .source-tools{justify-content:start;align-items:end;border-bottom:1px solid #494949;padding-bottom:16px}
+.reader .source-tools label{min-width:75px;max-width:100%;margin:0;flex:1}
+.reader .source-tools label:has(#compare-document){flex:2;min-width:min(170px,100%)}
+.reader :is(select,button),#index-files :is(select,input,button){font-size:13px;min-height:34px;padding:7px 10px;max-width:100%}
+.reader p,#index-files p{font-size:13px;color:#bcbcbc;line-height:1.45;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.reader .panes:has(#compare-pane:not([hidden])){display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.reader .panes .copy,.reader #reader-box #source-copy{user-select:text;white-space:pre-wrap;max-height:48dvh;line-height:1.78;overflow-wrap:anywhere;overflow:auto;background:#191919;color:#eee;padding:clamp(14px,2vw,30px);font-size:16px;border-radius:10px;cursor:text}
+.reader[data-mode=Paper] .panes .copy,.reader[data-mode=Paper] #reader-box #source-copy{background:#f9f5eb;color:#29251c;font-family:Georgia,serif;font-size:18px}
+.reader[data-mode=Original] .panes .copy,.reader[data-mode=Original] #reader-box #source-copy{white-space:pre;overflow:auto;font-family:monospace;font-size:14px}
+.reader[data-mode=Paper] #source-copy mark{background:#ffdf87;color:#32280d}
+.reader .image-page{position:relative;max-height:55vh;overflow:auto;margin:10px 0}
+.reader .image-page #page-preview{margin:0;display:block}
+.image-page canvas{position:absolute;inset:0;width:100%;height:auto;pointer-events:none}
+.reader-actions{margin:14px 0}
+.reader-actions select{width:auto}
+.reader #error,#index-files #error{color:#ffbcb5}
+.read-note,.reader blockquote{padding:10px 14px;border-left:2px solid #8fabc9;margin:12px 0;background:#ffffff08;overflow-wrap:anywhere}
+.table-view{margin:15px 0;overflow:auto;max-height:300px}
+.table-view summary{cursor:pointer}
+.table-view table{border-collapse:collapse;margin:10px 0;width:100%}
+.table-view td{border:1px solid #555;padding:7px;font-size:14px;user-select:text}
+#index-files fieldset{min-width:0;border:none;padding:8px 0;margin:14px 0}
+#index-files strong{font-size:13px;color:#ffda93}
+.index-controls{margin-top:8px}
+.index-controls :is(input,select){flex:1;min-width:min(155px,100%)}
+.index-controls input{flex:2}
+@media(max-width:740px){
+  .reader .panes:has(#compare-pane:not([hidden])){grid-template-columns:100%}
+  .reader .panes .copy,.reader #reader-box #source-copy{max-height:34dvh}
+}

@@ -38,3 +38,11 @@ dialog.document-review,.desk dialog.document-review{
   .review-body>section{min-height:0;max-height:none}
   .review-files{border-bottom:1px solid #393939}
 }
+#summary{border-block:1px solid #3c3c3c;padding:12px 0;margin-bottom:12px}
+#summary summary{cursor:pointer;font-weight:550}
+.summary-options{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;margin:12px 0}
+.summary-options select{width:100%;font-size:13px;padding:7px}
+#summary-output h3{margin:16px 0 4px}
+#summary-output h3+p{color:#eee;font-size:14px}
+#summary-error{color:#ffb9a1}
+#summary-save{margin-top:15px}

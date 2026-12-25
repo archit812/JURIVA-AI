@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>Juriva · Case folders</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./workspace.css">
@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="./agent.css">
   <link rel="stylesheet" href="./case-file.css">
   <link rel="stylesheet" href="./document-review.css" media="screen">
+  <link rel="stylesheet" href="./reader.css" media="screen">
   <link rel="stylesheet" href="./hearing-home.css" media="screen">
   <link rel="stylesheet" href="./workspace-search.css" media="screen">
 <link rel="icon" href="./brand/favicon.svg" type="image/svg+xml">

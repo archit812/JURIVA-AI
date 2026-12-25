@@ -1,3 +1,4 @@
+import {mountSummary,quoted} from './document-summary.js'
 import {esc,amount} from './desk-text.js'
 import {icon} from './icons.js'
 import {pages,readSource} from './court-file.js'
@@ -6,7 +7,8 @@ import {agentStep} from './native.js'
 import {checked,numbered} from './agent-core.js'
 
 const stop=new Set('what when which where who how did do does the this that was were are is a an on at and from in to of for date dates'.split(' '))
-const tokens=text=>text.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu)||[]
+const fold=text=>text.normalize().toLowerCase().replace(/[\u200c\u200d]/g,'')
+const tokens=text=>fold(text).match(/[\p{L}\p{M}\p{N}]+/gu)||[]
 const datePattern=/\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[-./]\d{1,2}[-./]\d{4}|\d{1,2}(?:st|nd|rd|th)?[\s-]+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:[,\s-]+\d{4})?)\b/gi
 const dates=text=>text.match(datePattern)||[]
 
@@ -22,7 +24,7 @@ function passages(d,text,terms,datesOnly){
         const raw=line[0].slice(start,start+800)
         const quote=raw.trim()
         if(!quote)continue
-        const lower=quote.toLowerCase()
+        const lower=fold(quote)
         const score=terms.filter(w=>lower.includes(w)).length
         if((terms.length&&!score)||(datesOnly&&!dates(quote).length))continue
         total++
@@ -60,6 +62,7 @@ export function openReview(c,commit){
           <input type="search" id="review-query" autocomplete="off" maxlength="240" placeholder="e.g. delivery or payment">
           <div class="review-buttons"><button class="primary">Find passages</button><button type="button" id="review-dates">Compare dates</button></div>
         </form>
+        <details id="summary"><summary>Summarize documents</summary></details>
         <p role="status" id="review-status">Choose files, then search for keywords or compare dates. Check the original before relying on extracted text.</p>
         <div id="review-results"></div>
         <div id="review-selection" hidden>
@@ -85,7 +88,9 @@ export function openReview(c,commit){
     detail.replaceChildren()
     error.textContent=''
   }
+  const resetSummary=mountSummary($('#summary'),c,()=>inputs.filter(el=>el.checked).map(el=>c.docs[Number(el.value)]),commit)
   function reset(){
+    resetSummary()
     revision++
     clearDetail()
     hits=[]
@@ -163,7 +168,7 @@ export function openReview(c,commit){
     const question='Answer only from these passages. Cite each factual point with [S1] style IDs and exact supporting excerpts. If unsupported, say what is missing. Compare differing accounts without deciding which is true.\n'+task.value.trim()
     detail.innerHTML=`<h3>Review before sending</h3><p>The AI service will receive this question, file names, page numbers and selected text. Use fictional data only.</p>
       <div class="review-preview"></div><div class="review-buttons"><button id="review-send" class="primary">Send to AI</button><button id="review-back">Cancel</button></div>`
-    $('.review-preview').textContent=question+'\n\n'+sources.map(s=>'[S'+s.id+'] '+s.label+'\n'+s.text).join('\n\n')
+    detail.querySelector('.review-preview').textContent=question+'\n\n'+sources.map(s=>'[S'+s.id+'] '+s.label+'\n'+s.text).join('\n\n')
     reveal(detail)
     $('#review-back').onclick=clearDetail
     $('#review-send').onclick=run(async()=>{
@@ -179,22 +184,7 @@ export function openReview(c,commit){
           detail.textContent='No cited answer was returned. Review the passages or try another question.'
           return
         }
-        // Match the validator's whitespace normalization but retain original offsets.
-        evidence=result.evidence.map(item=>{
-          const row=rows[item.id-1]
-          const words=item.quote.trim().split(/\s+/)
-          const normalized=row.quote.replace(/\s+/g,' ')
-          const start=normalized.indexOf(words.join(' '))
-          let offset=0
-          for(const part of row.quote.matchAll(/\s+/g)){
-            if(part.index-offset>=start)break
-            offset+=part[0].length-1
-          }
-          const first=start+offset
-          let end=first
-          for(const word of words)end=row.quote.indexOf(word,end)+word.length
-          return {...row,offset:row.offset+first,quote:row.quote.slice(first,end)}
-        })
+        evidence=result.evidence.map(item=>quoted(rows[item.id-1],item.quote))
         answer=result.body
         detail.innerHTML=`<h3>Answer for review</h3><div class="copy">${esc(answer)}</div>
           ${result.evidence.map((item,k)=>`<button class="flat cited-source" data-evidence="${k}">[S${item.id}] ${esc(item.quote)}</button>`).join('')}
@@ -209,7 +199,7 @@ export function openReview(c,commit){
   })
   if(!c.archived){
     function editing(active){
-      for(const el of box.querySelectorAll('.review-files, form, #review-results, #review-selection > label, #review-selection > .review-buttons'))el.inert=active
+      for(const el of box.querySelectorAll('.review-files, form, #summary, #review-results, #review-selection > label, #review-selection > .review-buttons'))el.inert=active
     }
     function prepare(conflict){
       const rows=picked()
