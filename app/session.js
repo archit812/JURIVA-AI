@@ -56,15 +56,28 @@ export async function start() {
     return false
   }
   identity = current
+  let visibilityEpoch = 0
   const check = async () => {
     if (leaving) return
+    const epoch = visibilityEpoch
     try {
-      if ((await account('status')).token !== current.token) await lock()
+      if ((await account('status')).token !== current.token) return lock()
+      if (!leaving && epoch === visibilityEpoch && !document.hidden) {
+        document.documentElement.hidden = false
+      }
     } catch { await lock(true) }
   }
   setInterval(check, 10000)
   addEventListener('focus', check)
-  document.addEventListener('visibilitychange', check)
+  // Keep the previous case out of view until the native session is confirmed.
+  const recheck = () => {
+    if (leaving) return
+    visibilityEpoch++
+    document.documentElement.hidden = true
+    if (!document.hidden) check()
+  }
+  document.addEventListener('visibilitychange', recheck)
+  if (document.hidden) recheck()
   let last = 0
   const touch = e => {
     if (leaving || !e.isTrusted || performance.now() - last < 10000) return

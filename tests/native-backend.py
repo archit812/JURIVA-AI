@@ -3,6 +3,7 @@ import io
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -36,8 +37,24 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
         server.credential="fictional-test"
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
-            subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=50,check=True)
+            subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=85,check=True)
             assert upstream.call_count==4 and mailbox.checked
+            vault = Path(d) / "juriva-test-local"
+            database = vault / "accounts.sqlite3"
+            with sqlite3.connect(database.as_uri()+"?mode=ro", uri=True) as db:
+                assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+                assert not db.execute("PRAGMA foreign_key_check").fetchall()
+                assert db.execute("SELECT count(*) FROM accounts").fetchone() == (1,)
+                for table in ("records", "documents"):
+                    assert db.execute(f"SELECT count(*) FROM {table} WHERE space='personal'").fetchone() == (2,)
+            db.close()
+            assert len(list(vault.glob("snapshots-*/*.juriva"))) == 1
+            for path in [database, *vault.glob("snapshots-*/*.juriva")]:
+                raw = path.read_bytes()
+                for marker in [b"fixture@example.test", b"fictional only 123!", b"Sharma Textiles",
+                               b"Delivery register", b"A fictional unsaved draft", b"Temporary account only"]:
+                    assert marker not in raw, "Unexpected plaintext in fixture storage"
+            print("Two-account isolation, scoped deletion, SQLite integrity and storage markers passed")
             print('Loopback inbox received one fictional message and verified delivery status')
         finally:
             mailbox.shutdown()

@@ -61,7 +61,7 @@ pub async fn export_pdf(
     title: String,
     body: String,
 ) -> Result<bool, String> {
-    vault.require()?;
+    let session = vault.export_session()?;
     if title.trim().is_empty()
         || body.trim().is_empty()
         || title.chars().count() > 180
@@ -85,7 +85,7 @@ pub async fn export_pdf(
         let bytes = tauri::async_runtime::spawn_blocking(move || pdf(&title, &body))
             .await
             .map_err(|_| "PDF writer stopped.")??;
-        return super::save_document(window, filename + ".pdf", bytes);
+        super::save_document(&vault, &session, window, filename + ".pdf", bytes)
     }
     #[cfg(not(target_os = "macos"))]
     Err("Use Print to PDF on this platform.".into())
@@ -227,14 +227,14 @@ pub async fn court_bundle(
     window: tauri::WebviewWindow,
     parts: serde_json::Value,
 ) -> Result<bool, String> {
-    vault.require()?;
+    let session = vault.export_session()?;
     #[cfg(target_os = "macos")]
     {
         let bytes = tauri::async_runtime::spawn_blocking(move || court::merge(parts))
             .await
             .map_err(|_| "PDF merge interrupted.")??;
         vault.require()?;
-        return super::save_document(window, "Hearing file.pdf".into(), bytes);
+        super::save_document(&vault, &session, window, "Hearing file.pdf".into(), bytes)
     }
     #[cfg(not(target_os = "macos"))]
     Err("Mac only.".into())
@@ -250,7 +250,7 @@ pub async fn court_portal(
             .await
             .map_err(|_| "Portal closed.")?;
         vault.require()?;
-        return Ok(text);
+        Ok(text)
     }
     #[cfg(not(target_os = "macos"))]
     Err("Mac only.".into())
@@ -316,7 +316,7 @@ pub async fn scan_document(
             .await
             .map_err(|_| "Capture interrupted.")?;
         vault.require()?;
-        return Ok(result);
+        Ok(result)
     }
     #[cfg(not(target_os = "macos"))]
     Err("Use file import.".into())

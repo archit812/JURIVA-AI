@@ -3,7 +3,7 @@ import {account} from '../session.js'
 const $ = selector => document.querySelector(selector)
 const step = $('#step')
 const home = () => location.replace('../index.html#cases')
-let mode, email = '', enrollment, timeout, busy = false
+let mode, email = '', enrollment, timeout, deadline = 0, busy = false
 const link = (action,text) => `<button type="button" class="link" data-go="${action}">${text}</button>`
 const input = (name,title,type,autocomplete,limit) => `<label class="field">
   <input id="${name}" type="${type}" autocomplete="${autocomplete}" maxlength="${limit}" spellcheck="false"
@@ -90,13 +90,45 @@ function codeStep() {
   digits.oninput()
 }
 
-async function reset(next) {
+function clearVerification() {
   clearTimeout(timeout)
+  deadline = 0
   enrollment = null
+}
+
+function restart(message) {
+  clearVerification()
+  mode = mode==='signup' ? 'signup' : 'signin'
+  emailStep()
+  error(message)
+}
+
+function expireVerification() {
+  restart('Verification expired. Start again.')
+  // Remove the key and QR immediately, even if the native bridge is busy.
+  // The vault also enforces the deadline on every request.
+  account('cancel').catch(() => {})
+}
+
+// A suspended window can miss the timer. Recheck before using any setup data.
+function checkDeadline() {
+  if (!deadline || Date.now() < deadline) return false
+  expireVerification()
+  return true
+}
+window.addEventListener('focus', checkDeadline)
+document.addEventListener('visibilitychange', checkDeadline)
+
+async function reset(next) {
+  clearVerification()
   mode = next
-  await account('cancel')
-  if (mode==='recover') passwordStep()
-  else emailStep()
+  // Clear sensitive fields now. Only show the next form when it can accept input.
+  step.replaceChildren()
+  try { await account('cancel') }
+  finally {
+    if (mode==='recover') passwordStep()
+    else emailStep()
+  }
 }
 async function perform(fn) {
   if (busy) return
@@ -125,6 +157,7 @@ step.onclick = e => {
 }
 step.onsubmit = e => {
   e.preventDefault()
+  if (checkDeadline()) return
   perform(async () => {
     switch (e.target.id) {
       case 'address':
@@ -135,18 +168,36 @@ step.onsubmit = e => {
         if ($('#confirm') && $('#confirm').value!==password) throw Error('Passwords don’t match.')
         const result = await account(mode,{email,password,recovery:$('#recovery')?.value})
         enrollment = mode==='signin' ? null : result
-        timeout = setTimeout(async () => {
-          if (busy) return
-          await reset(mode==='signup'?'signup':'signin')
-          error('Verification expired. Start again.')
-        },enrollment ? 600000 : 300000)
+        deadline = result.expiresAt
+        if (!Number.isSafeInteger(deadline) || deadline <= Date.now()) return expireVerification()
+        timeout = setTimeout(expireVerification, deadline - Date.now())
         return enrollment ? backupStep() : codeStep()
       }
       case 'backup': return codeStep()
       case 'otp':
         try { await account('verify',{code:$('#code').value}) }
-        catch (e) { $('#code').select(); throw e }
-        clearTimeout(timeout)
+        catch (e) {
+          if (!deadline || checkDeadline()) return
+          const status = await account('status').catch(() => null)
+          if (!deadline || checkDeadline()) return
+          if (!status?.verificationPending) return restart(e.message)
+          $('#code').select()
+          throw e
+        }
+        // Verification may have committed before the deadline while its reply
+        // was delayed. Keep the account, but never reopen an expired screen.
+        if (!deadline || checkDeadline()) {
+          try { await account('logout') }
+          catch {
+            step.textContent = 'Could not confirm sign-out. Quit Juriva to close this session.'
+            return
+          }
+          mode = 'signin'
+          emailStep()
+          error('Verification expired. Sign in with a fresh code.')
+          return
+        }
+        clearVerification()
         step.replaceChildren()
         home()
     }

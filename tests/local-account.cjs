@@ -4,10 +4,10 @@ const assert=require('node:assert/strict')
 const path=require('node:path')
 
 async function test(){
-  const browser=await chromium.launch({channel:'chrome'})
+  const browser=await chromium.launch(process.env.PLAYWRIGHT_BROWSERS_PATH ? {} : {channel:'chrome'})
   try {
     const page=await browser.newPage({viewport:{width:1320,height:860},reducedMotion:'reduce'})
-    page.setDefaultTimeout(4000)
+    page.setDefaultTimeout(8000)
     const errors=[]
     page.on('pageerror',e=>errors.push(e.message))
     const site='http://127.0.0.1:5184'
@@ -23,13 +23,13 @@ async function test(){
     await page.exposeFunction('mockAccount',async ({action,data})=>{
       actions.push(action)
       switch(action){
-        case 'status':return active?{email:'demo@example.test',token:'test'}:{registered}
+        case 'status':return active?{email:'demo@example.test',token:'test'}:{registered,verificationPending:pending}
         case 'cancel':pending=false;return null
         case 'signup':case 'recover':
           if(action==='recover')assert.equal(data.recovery,'example backup')
           pending=true
-          return {manual:'TEST',qr:'',recovery:'x'.repeat(43)}
-        case 'signin':pending=true;return {}
+          return {expiresAt:Date.now()+600000,manual:'TEST',qr:'',recovery:'x'.repeat(43)}
+        case 'signin':pending=true;return {expiresAt:Date.now()+300000}
         case 'verify':
           assert(pending)
           if(data.code!=='123456')throw Error('Incorrect code')
@@ -157,6 +157,28 @@ async function test(){
     await submit()
     await finish()
     assert(actions.includes('signin'))
+    // Simulate a window becoming visible while the session check is delayed.
+    active=true
+    await page.goto(site+'/#cases')
+    await page.waitForSelector('[data-action=sign-out]')
+    const resume=async()=>page.evaluate(()=>{
+      const invoke=window.__TAURI__.core.invoke
+      window.__TAURI__.core.invoke=(name,payload)=>{
+        if(payload.action!=='status')return invoke(name,payload)
+        window.__TAURI__.core.invoke=invoke
+        return new Promise(resolve=>{window.resumeStatus=resolve})
+      }
+      document.dispatchEvent(new Event('visibilitychange'))
+      return document.documentElement.hidden
+    })
+    assert(await resume())
+    await page.evaluate(()=>window.resumeStatus({token:'test'}))
+    await page.waitForSelector('[data-action=sign-out]')
+    assert(await resume())
+    active=false
+    await page.evaluate(()=>window.resumeStatus({registered:true}))
+    await page.waitForSelector('#email')
+    assert.equal(await page.locator('.desk-side').count(),0)
     assert.deepEqual(errors,[])
     console.log('Account forms, sign-out, recovery and narrow window passed with simulated IPC')
   } finally {await browser.close()}

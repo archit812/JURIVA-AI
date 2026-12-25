@@ -37,7 +37,7 @@ Use **Filters** for stage, client, matter type, case lead, team and scope. Use t
 
 1. Choose **Create an account** if the sign-in screen appears. Enter an email address and a password of 12–128 characters. Juriva treats the email as a local identifier and does not verify mailbox ownership.
 2. Save the recovery key privately, separate from your Mac. Anyone with the key and access to your database can recover your workspace. It is shown once.
-3. Scan the QR code with a TOTP authenticator or enter the setup key manually. Enter the six-digit code to finish. Cancelling setup before verification discards that enrollment.
+3. Scan the QR code with a TOTP authenticator or enter the setup key manually. Enter the six-digit code to finish. Setup and recovery expire after 10 minutes. Sign-in verification expires after 5 minutes. Cancelling setup or letting it expire discards the pending enrollment.
 4. Choose **New case** for your own folders or **Try demo cases** for isolated samples. Use fictional records while evaluating this local build.
 5. Sign out from the sidebar. Next time, enter your password and a fresh authenticator code. Codes rotate every 30 seconds. If a code was just used, wait for the next one. Check your device clocks if verification fails.
 
@@ -100,7 +100,7 @@ On the owner Mac, the packaged service starts in an isolated Python interpreter 
 
 Run `python3 -m unittest discover -s tests -p "test_*.py"` for service checks. Run the smoke-test binary through `python3 tests/native-backend.py path/to/juriva` so it uses the test service with simulated responses.
 
-The app uses the OS save panel for file and draft exports. The native smoke test is compiled separately with `custom-protocol,smoke-test` and a test identifier. It exercises desktop enrollment, a fresh sign-in, sign-out, the sample file, chat, billing and research with a temporary database. The browser test in `tests/local-account.cjs` simulates IPC for UI checks. Rust tests cover encrypted persistence, account separation, OTP replay, lockout, password changes and recovery. Do not enable that feature in distributed builds.
+The app uses the OS save panel for file and draft exports. The native smoke test is compiled separately with `custom-protocol,smoke-test` and a test identifier. It exercises desktop enrollment, a fresh sign-in, sign-out, the sample file, chat, billing and research with a temporary database. The browser tests in `tests/local-account.cjs` and `tests/verification-timeout.cjs` simulate desktop calls for account flows, delayed replies and expiry after sleep. Rust tests cover encrypted persistence, account separation, OTP replay, lockout, password changes and recovery. Do not enable that feature in distributed builds.
 
 ## Browser preview
 

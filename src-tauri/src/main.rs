@@ -17,7 +17,7 @@ async fn save_copy(
     window: tauri::WebviewWindow,
     request: Request<'_>,
 ) -> Result<bool, String> {
-    vault.require()?;
+    let session = vault.export_session()?;
     let bytes = match request.body() {
         InvokeBody::Raw(bytes) if !bytes.is_empty() && bytes.len() <= 25 * 1024 * 1024 => {
             bytes.clone()
@@ -32,10 +32,12 @@ async fn save_copy(
         .and_then(|v| String::from_utf8(v).ok())
         .unwrap_or_else(|| "Juriva.txt".into())
         .replace(['/', '\\', ':', '\0'], "_");
-    save_document(window, name, bytes)
+    save_document(&vault, &session, window, name, bytes)
 }
 
 fn save_document(
+    vault: &vault::Vault,
+    session: &str,
     window: tauri::WebviewWindow,
     name: String,
     bytes: Vec<u8>,
@@ -58,7 +60,7 @@ fn save_document(
         return Ok(false);
     };
     let path = dest.into_path().map_err(|_| "No file selected.")?;
-    std::fs::write(path, bytes).map_err(|_| "Could not save the file.")?;
+    vault.publish_document(session, &path, &bytes)?;
     Ok(true)
 }
 

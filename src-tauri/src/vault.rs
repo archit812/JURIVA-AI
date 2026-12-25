@@ -14,7 +14,7 @@ use base64::{
     Engine,
 };
 use rand::{rngs::OsRng, RngCore};
-use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+use rusqlite::{params, Connection, OpenFlags, OptionalExtension, TransactionBehavior};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::{
@@ -131,6 +131,7 @@ struct Challenge {
     email: String,
     key: Key,
     otp: TOTP,
+    issued: u64,
     expires: u64,
     attempts: u8,
     enrollment: Option<Enrollment>,
@@ -172,13 +173,29 @@ fn field<'a>(v: &'a Value, name: &str) -> Result<&'a str> {
 impl Vault {
     pub fn init(folder: &Path) -> Result<Self> {
         fs::create_dir_all(folder).map_err(err)?;
+        if !folder.symlink_metadata().map_err(err)?.is_dir() {
+            return Err(DB_ERR.into());
+        }
+        // Resolve system aliases such as /var on macOS before SQLite's no-follow open.
+        let folder = folder.canonicalize().map_err(err)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(folder, fs::Permissions::from_mode(0o700)).map_err(err)?;
+            fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).map_err(err)?;
         }
         let path = folder.join("accounts.sqlite3");
-        let db = Connection::open(&path).map_err(err)?;
+        #[cfg(unix)]
+        if let Ok(info) = path.symlink_metadata() {
+            use std::os::unix::fs::MetadataExt;
+            if !info.is_file() || info.nlink() != 1 {
+                return Err(DB_ERR.into());
+            }
+        }
+        let db = Connection::open_with_flags(
+            &path,
+            OpenFlags::default() | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+        )
+        .map_err(err)?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -233,6 +250,38 @@ impl Vault {
     fn call(&self, action: &str, data: &Value) -> Result<Value> {
         self.0.lock().map_err(err)?.dispatch(action, data, now())
     }
+    // A native save panel can outlive the session that opened it.
+    pub fn export_session(&self) -> Result<String> {
+        let mut st = self.0.lock().map_err(err)?;
+        st.expire(now())?;
+        Ok(st.session.as_ref().ok_or(LOCKED)?.token.clone())
+    }
+
+    pub fn publish_document(&self, token: &str, path: &Path, data: &[u8]) -> Result<()> {
+        use std::io::Write;
+        let mut st = self.0.lock().map_err(err)?;
+        st.expire(now())?;
+        if !st.session.as_ref().is_some_and(|s| s.token == token) {
+            return Err(LOCKED.into());
+        }
+        let parent = path.parent().ok_or(DB_ERR)?.canonicalize().map_err(err)?;
+        if let Some(root) = st.db.path().and_then(|p| Path::new(p).parent()) {
+            if parent.starts_with(root) {
+                return Err("Choose a location outside the Juriva vault.".into());
+            }
+        }
+        let dest = parent.join(path.file_name().ok_or(DB_ERR)?);
+        let failed = |_| "Could not save the file.".to_string();
+        let mut tmp = tempfile::NamedTempFile::new_in(parent).map_err(failed)?;
+        tmp.write_all(data).map_err(failed)?;
+        tmp.as_file().sync_all().map_err(failed)?;
+        // Keep the session guard through publication and discard the temp file on error.
+        st.expire(now())?;
+        st.session.as_ref().ok_or(LOCKED)?;
+        tmp.persist(dest).map_err(|e| failed(e.error))?;
+        Ok(())
+    }
+
     pub fn require(&self) -> Result<()> {
         let mut st = self.0.lock().map_err(err)?;
         st.expire(now())?;
@@ -344,32 +393,37 @@ impl State {
 
     fn expire(&mut self, t: u64) -> Result<()> {
         if let Some(s) = &self.session {
-            if t < s.active
-                || t - s.active >= IDLE
-                || t - s.started >= LIMIT
-                || !self
-                    .db
-                    .query_row(
-                        "SELECT EXISTS(SELECT 1 FROM accounts WHERE uid=? AND salt=?)",
-                        params![s.uid, s.generation],
-                        |r| r.get::<_, bool>(0),
-                    )
-                    .map_err(err)?
-            {
+            let current = self
+                .db
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM accounts WHERE uid=? AND salt=?)",
+                    params![s.uid, s.generation],
+                    |r| r.get::<_, bool>(0),
+                )
+                .map_err(err)?;
+            if !current {
+                self.session = None;
+            } else if t < s.active || t - s.active >= IDLE || t - s.started >= LIMIT {
+                backup::record(&self.db, s, "Session expired");
                 self.session = None;
             }
         }
-        if self.challenge.as_ref().is_some_and(|c| c.expires < t) {
+        if self
+            .challenge
+            .as_ref()
+            .is_some_and(|c| t < c.issued || t >= c.expires)
+        {
             self.challenge = None
         }
         Ok(())
     }
     fn dispatch(&mut self, action: &str, data: &Value, t: u64) -> Result<Value> {
         if action == "logout" {
-            if let Some(s) = &self.session {
-                backup::record(&self.db, s, "Signed out");
+            // A second process may already have rotated or deleted this account.
+            let current = self.expire(t).is_ok();
+            if let Some(s) = self.session.take().filter(|_| current) {
+                backup::record(&self.db, &s, "Signed out");
             }
-            self.session = None;
             self.challenge = None;
             return Ok(Value::Null);
         }
@@ -378,7 +432,13 @@ impl State {
             return Ok(match &self.session {
                 Some(s) => json!({"email":s.email,"token":s.token}),
                 None => {
-                    json!({"registered":self.db.query_row("SELECT EXISTS(SELECT 1 FROM accounts)",[],|r|r.get::<_,bool>(0)).map_err(err)?})
+                    let registered = self
+                        .db
+                        .query_row("SELECT EXISTS(SELECT 1 FROM accounts)", [], |r| {
+                            r.get::<_, bool>(0)
+                        })
+                        .map_err(err)?;
+                    json!({"registered":registered,"verificationPending":self.challenge.is_some()})
                 }
             });
         }
@@ -501,6 +561,7 @@ impl State {
                 email,
                 key,
                 otp,
+                issued: t,
                 expires: t + 300,
                 attempts: 0,
                 enrollment: None,
@@ -543,11 +604,12 @@ impl State {
             let backup = Zeroizing::new(bytes::<32>());
             let recovery = seal(&backup, &format!("restore/{uid}"), &*key)?;
             result = json!({"qr":otp.get_qr_base64().map_err(err)?,"manual":otp.get_secret_base32(),
-                          "recovery":URL_SAFE_NO_PAD.encode(&*backup)});
+                          "recovery":URL_SAFE_NO_PAD.encode(backup.as_slice())});
             Challenge {
                 email,
                 key,
                 otp,
+                issued: t,
                 expires: t + 600,
                 attempts: 0,
                 generation: salt.to_vec(),
@@ -559,6 +621,7 @@ impl State {
                 }),
             }
         };
+        result["expiresAt"] = json!(challenge.expires * 1000);
         self.challenge = Some(challenge);
         Ok(result)
     }
@@ -765,11 +828,11 @@ fn write_case(tx: &Connection, s: &Session, space: &str, data: &Value) -> Result
         .map_err(err)?;
     }
     if let Some(slot) = data["completed"].as_str() {
-        recovery::clear(&tx, s, space, &cid, checked_id(slot)?)?;
+        recovery::clear(tx, s, space, &cid, checked_id(slot)?)?;
     }
     if space == "personal" {
         backup::record(
-            &tx,
+            tx,
             s,
             if revision == 0 {
                 "Case created"
@@ -827,6 +890,119 @@ mod tests {
         json!({"token":token,"space":"personal","record":{"id":"one","title":"private case name","archived":false},
           "additions":[{"id":"a","body":STANDARD.encode("private document bytes")}],"removals":[],"cid":"one","fid":"a"})
     }
+    #[cfg(unix)]
+    #[test]
+    fn private_vault_paths_and_permissions() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("vault");
+        let link = dir.path().join("linked");
+        fs::create_dir(&root).unwrap();
+        symlink(&root, &link).unwrap();
+        assert!(Vault::init(&link).is_err());
+        let db = root.join("accounts.sqlite3");
+        let other = dir.path().join("unrelated");
+        fs::write(&other, b"unchanged").unwrap();
+        symlink(&other, &db).unwrap();
+        assert!(Vault::init(&root).is_err());
+        assert_eq!(fs::read(&other).unwrap(), b"unchanged");
+        fs::remove_file(&db).unwrap();
+        let _vault = Vault::init(&root).unwrap();
+        assert_eq!(root.metadata().unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(db.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+    }
+
+    #[test]
+    fn document_save_requires_the_original_live_session() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("vault");
+        let vault = Vault::init(&root).unwrap();
+        let dest = dir.path().join("draft.txt");
+        let login = |name| {
+            let mut st = vault.0.lock().unwrap();
+            let t = now();
+            st.dispatch("signup", &user(name), t).unwrap();
+            finish(&mut st, t)
+        };
+        assert!(vault.export_session().is_err());
+        let token = login("alice");
+        assert_eq!(vault.export_session().unwrap(), token);
+        assert!(vault
+            .publish_document(&token, &root.join("draft.txt"), b"private")
+            .is_err());
+        vault.publish_document(&token, &dest, b"first").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(dest.metadata().unwrap().permissions().mode() & 0o077, 0);
+        }
+        vault.call("logout", &Value::Null).unwrap();
+        assert!(vault
+            .publish_document(&token, &dest, b"signed out")
+            .is_err());
+        let other = login("bob");
+        assert!(vault
+            .publish_document(&token, &dest, b"old session")
+            .is_err());
+        vault.0.lock().unwrap().session.as_mut().unwrap().active = now() - IDLE;
+        assert!(vault.publish_document(&other, &dest, b"expired").is_err());
+        assert_eq!(fs::read(dest).unwrap(), b"first");
+    }
+
+    #[test]
+    fn credential_rotation_revokes_other_windows_and_preserves_history() {
+        let dir = tempfile::tempdir().unwrap();
+        let first = Vault::init(dir.path()).unwrap();
+        let second = Vault::init(dir.path()).unwrap();
+        let mut a = first.0.lock().unwrap();
+        let mut b = second.0.lock().unwrap();
+        let old = doc(&signup(&mut a, "alice"));
+        a.dispatch("save", &old, T).unwrap();
+        b.dispatch("signin", &user("alice"), T + 60).unwrap();
+        let fresh = b.challenge.as_ref().unwrap().otp.generate(T + 120);
+        let mut change = user("alice");
+        change["token"] = json!(finish(&mut b, T + 60));
+        change["next"] = json!("replacement passphrase");
+        change["code"] = json!(fresh);
+        b.dispatch("change_password", &change, T + 120).unwrap();
+        assert_eq!(a.dispatch("list", &old, T + 121).unwrap_err(), LOCKED);
+        assert!(a.session.is_none());
+        let events = b.dispatch("backup_status", &change, T + 122).unwrap();
+        assert_eq!(events["events"][0]["event"], "Password changed");
+        assert_eq!(b.dispatch("list", &old, T + 123).unwrap_err(), LOCKED);
+        assert_eq!(
+            b.dispatch("list", &doc(change["token"].as_str().unwrap()), T + 124)
+                .unwrap()[0]["title"],
+            "private case name"
+        );
+    }
+
+    #[test]
+    fn cancelled_setup_and_recovery_do_not_replace_credentials() {
+        let vault = fixture();
+        let mut st = vault.0.lock().unwrap();
+        st.dispatch("signup", &user("alice"), T).unwrap();
+        st.dispatch("cancel", &Value::Null, T).unwrap();
+        assert_eq!(
+            st.dispatch("status", &Value::Null, T).unwrap()["registered"],
+            false
+        );
+        let setup = st.dispatch("signup", &user("alice"), T).unwrap();
+        finish(&mut st, T);
+        st.dispatch("logout", &Value::Null, T).unwrap();
+        let mut reset = user("alice");
+        reset["password"] = json!("new recovery password");
+        reset["recovery"] = setup["recovery"].clone();
+        st.dispatch("recover", &reset, T + 1).unwrap();
+        st.dispatch("cancel", &Value::Null, T + 2).unwrap();
+        st.dispatch("recover", &reset, T + 3).unwrap();
+        let status = st.dispatch("status", &Value::Null, T + 603).unwrap();
+        assert_eq!(status["verificationPending"], false);
+        assert!(st.dispatch("signin", &reset, T + 604).is_err());
+        st.dispatch("signin", &user("alice"), T + 605).unwrap();
+        finish(&mut st, T + 605);
+    }
+
     #[test]
     fn enrollment_requires_code_and_session_expires() {
         let vault = fixture();
@@ -850,6 +1026,97 @@ mod tests {
         st.dispatch("touch", &doc(&token), T + 30).unwrap();
         assert!(st.dispatch("list", &doc(&token), T + 30 + IDLE).is_err());
         assert!(st.dispatch("signup", &user("alice"), T + 2000).is_err());
+    }
+    #[test]
+    fn verification_deadlines_and_clock_rollback() {
+        let vault = fixture();
+        let mut st = vault.0.lock().unwrap();
+        let setup = st.dispatch("signup", &user("alice"), T).unwrap();
+        assert_eq!(setup["expiresAt"], (T + 600) * 1000);
+        let code = st.challenge.as_ref().unwrap().otp.generate(T + 600);
+        let status = st.dispatch("status", &Value::Null, T + 599).unwrap();
+        assert_eq!(status["verificationPending"], true);
+        assert!(st
+            .dispatch("verify", &json!({"code":code}), T + 600)
+            .is_err());
+        let status = st.dispatch("status", &Value::Null, T + 600).unwrap();
+        assert_eq!(status["verificationPending"], false);
+        assert_eq!(status["registered"], false);
+
+        signup(&mut st, "alice");
+        st.dispatch("logout", &Value::Null, T).unwrap();
+        let login = st.dispatch("signin", &user("alice"), T + 60).unwrap();
+        assert_eq!(login["expiresAt"], (T + 360) * 1000);
+        let code = st.challenge.as_ref().unwrap().otp.generate(T + 360);
+        assert!(st
+            .dispatch("verify", &json!({"code":code}), T + 360)
+            .is_err());
+        assert!(st.session.is_none());
+        st.dispatch("signin", &user("alice"), T + 400).unwrap();
+        let status = st.dispatch("status", &Value::Null, T + 399).unwrap();
+        assert_eq!(status["verificationPending"], false);
+        assert!(st.session.is_none());
+    }
+    #[test]
+    fn background_checks_do_not_extend_idle_or_absolute_session_limits() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(dir.path()).unwrap();
+        let mut st = vault.0.lock().unwrap();
+        let token = signup(&mut st, "alice");
+        let item = doc(&token);
+        st.dispatch("auto_backup", &item, T + IDLE - 2).unwrap();
+        let status = st.dispatch("status", &Value::Null, T + IDLE - 1).unwrap();
+        assert_eq!(status["token"], token);
+        assert!(st.dispatch("list", &item, T + IDLE).is_err());
+        assert!(st.session.is_none());
+
+        let start = T + IDLE + 60;
+        st.dispatch("signin", &user("alice"), start).unwrap();
+        let new = doc(&finish(&mut st, start));
+        let history = st.dispatch("backup_status", &new, start).unwrap();
+        assert_eq!(history["events"][1]["event"], "Session expired");
+        for elapsed in (0..LIMIT).step_by((IDLE / 2) as usize) {
+            st.dispatch("touch", &new, start + elapsed).unwrap();
+        }
+        st.dispatch("list", &new, start + LIMIT - 1).unwrap();
+        assert!(st.dispatch("touch", &new, start + LIMIT).is_err());
+        assert!(st.session.is_none());
+    }
+    #[test]
+    fn lockout_survives_restart_and_leaves_other_accounts_available() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut reset = user("alice");
+        {
+            let vault = Vault::init(dir.path()).unwrap();
+            let mut st = vault.0.lock().unwrap();
+            let setup = st.dispatch("signup", &user("alice"), T).unwrap();
+            reset["recovery"] = setup["recovery"].clone();
+            finish(&mut st, T);
+            st.dispatch("logout", &Value::Null, T).unwrap();
+            st.dispatch("signin", &user("alice"), T + 30).unwrap();
+            for _ in 0..5 {
+                assert!(st
+                    .dispatch("verify", &json!({"code":"invalid"}), T + 30)
+                    .is_err());
+            }
+            assert!(st.challenge.is_none());
+        }
+        let vault = Vault::init(dir.path()).unwrap();
+        let mut st = vault.0.lock().unwrap();
+        assert_eq!(
+            st.dispatch("signin", &user("alice"), T + 31).unwrap_err(),
+            WAIT
+        );
+        assert_eq!(st.dispatch("recover", &reset, T + 31).unwrap_err(), WAIT);
+        st.dispatch("signup", &user("bob"), T + 32).unwrap();
+        finish(&mut st, T + 32);
+        st.dispatch("logout", &Value::Null, T + 33).unwrap();
+        assert_eq!(
+            st.dispatch("signin", &user("alice"), T + 929).unwrap_err(),
+            WAIT
+        );
+        st.dispatch("signin", &user("alice"), T + 930).unwrap();
+        finish(&mut st, T + 930);
     }
     #[test]
     fn login_replay_and_rate_limit() {

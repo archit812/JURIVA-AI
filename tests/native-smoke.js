@@ -11,10 +11,19 @@
   try{
     // Exercise enrollment and a new sign-in in the isolated smoke-test app.
     // Use WebCrypto independently of the Rust authenticator implementation.
+    const extra = sessionStorage.getItem('fixture-account')
     if (location.pathname.endsWith('/access/login.html')) {
+      if(extra==='deleted'){
+        await see('#email')
+        const state=await invoke('account',{action:'status',data:{}})
+        if(!state.registered || state.token) throw Error('Account deletion scope failed')
+        await invoke('check_result',{result:'pass'})
+        return
+      }
+      if(extra==='new') (await see('[data-go=signup]')).click()
       const nextCode = sessionStorage.getItem('fixture-next')
       const submit = async () => (await see('form .primary')).click()
-      ;(await see('#email')).value='fixture@example.test'
+      ;(await see('#email')).value=extra?'disposable@example.test':'fixture@example.test'
       await submit()
       ;(await see('#password')).value='fictional only 123!'
       if (!nextCode) (await see('#confirm')).value='fictional only 123!'
@@ -51,6 +60,29 @@
       await new Promise(resolve=>setTimeout(resolve,4000))
       throw Error('Verification did not open workspace: '+document.querySelector('#validation')?.textContent)
     }
+    if(extra==='new'){
+      await see('.desk-side')
+      const storage=await import('./store.js')
+      const {vault,identity}=await import('./session.js')
+      if(identity.email!=='disposable@example.test'||(await storage.allCases()).length ||
+        (await vault('backup_status')).items.length)throw Error('Account isolation failed')
+      const {sample}=await import('./model.js')
+      const [record,files]=sample()
+      record.title='Temporary account only'
+      await storage.save(record,files)
+      await vault('auto_backup')
+      location.hash='tool/security'
+      await see('[data-manage="check_local"]')
+      ;(await see('[data-manage="delete"]')).click()
+      ;(await see('dialog[open] [name=confirm]')).value=identity.email
+      document.querySelector('dialog [name=password]').value='fictional only 123!'
+      document.querySelector('dialog [name=code]').value=sessionStorage.getItem('fixture-next')
+      sessionStorage.removeItem('fixture-next')
+      sessionStorage.setItem('fixture-account','deleted')
+      document.querySelector('dialog button[type=submit]').click()
+      await new Promise(resolve=>setTimeout(resolve,8000))
+      throw Error('Account deletion did not return to sign-in')
+    }
     if(sessionStorage.getItem('fixture-next')){
       ;(await see('[data-action="sign-out"]')).click()
       return
@@ -71,7 +103,15 @@
       ;(await see('[data-manage="restore_local"]')).click()
       ;(await see('dialog[open] button[type=submit]')).click()
       for(let k=0;k<50&&document.querySelector('dialog[open]');k++)await pause()
-      if((await storage.allCases()).length!==2)throw Error('Snapshot restore failed')
+      const restored=await storage.allCases()
+      if(restored.length!==2)throw Error('Snapshot restore failed')
+      const copy=restored.find(c=>c.id!==record.id)
+      const attachment=await storage.getFile(copy.id,copy.docs[0].id)
+      if(!attachment || await attachment.text()!==await files[0][1].text())throw Error('Restored attachment mismatch')
+      const events=(await vault('backup_status')).events.map(v=>v.event)
+      for(const label of ['Signed out','Signed in','Automatic backup verified','Backup restored as copies']){
+        if(!events.includes(label))throw Error('Missing activity '+label)
+      }
       location.hash='case/'+record.id+'/drafts'
       ;(await see('[data-action="drafts"]')).click()
       const draft=await see('dialog[open] textarea[name="text"]')
@@ -220,6 +260,7 @@
     await see('.turn:nth-child('+(count+2)+')')
     location.hash='billing'
     await see('.invoice')
-    await invoke('check_result',{result:'pass'})
+    sessionStorage.setItem('fixture-account','new')
+    ;(await see('[data-action="sign-out"]')).click()
   }catch(err){await invoke('check_result',{result:String(err)})}
 })()

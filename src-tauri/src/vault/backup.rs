@@ -546,6 +546,11 @@ pub(super) fn automatic(db: &Connection, s: &Session, t: u64) -> Result<Value> {
     }
     let folder = root(db, s)?;
     fs::create_dir_all(&folder).map_err(io)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).map_err(io)?;
+    }
     let path = folder.join(format!(
         "{}-{}.juriva",
         t,
@@ -617,7 +622,9 @@ pub async fn transfer(
     cid: Option<String>,
 ) -> Result<Value> {
     let password = Zeroizing::new(password);
-    vault.require()?;
+    if vault.export_session()? != token {
+        return Err(LOCKED.into());
+    }
     let vault = vault.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let dialog = window.dialog().file().set_parent(&window);
