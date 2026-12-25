@@ -128,3 +128,25 @@ dialog select {width:100%;text-overflow:ellipsis}
 .desk .expanded .chat-panel:has(.thread-tools) .chat-empty{min-height:100%;gap:7px}
 @media(max-width:990px){.desk .general-chat .expanded .chat-panel{height:calc(100dvh - 175px)}}
 
+.invoice-tools,.invoice-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.invoice-tools input {flex:1;min-width:min(180px,100%)}
+.invoice-tools select {width:auto}
+.invoice-tools output {font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.invoice-actions {justify-content:flex-end;gap:3px}
+.desk .invoice-actions button {padding:6px 8px;font-size:12px}
+.desk .invoice strong {font-variant-numeric:tabular-nums}
+@media(min-width:1150px){
+  .desk .invoice {grid-template-columns:1.5fr 1fr 1fr 1fr .85fr 184px;gap:12px}
+}
+@media(max-width:1149px){
+  .desk .invoice {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:14px 0}
+}
+@media(max-width:620px){
+  .desk .invoice {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .invoice-actions {grid-column:1/-1;justify-content:flex-start}
+}
+.desk .days a small,dialog .fields label.row small {display:block;font-size:12px;color:inherit;margin-top:5px;letter-spacing:normal;text-transform:none;font-weight:400}
+.desk .days a .clash {color:#ffd38e}
+.desk .bundle-tools .row {flex-wrap:wrap;gap:8px}
+.desk .days summary {cursor:pointer;font-size:12px;padding:7px 10px;color:var(--muted)}
+.desk .days summary:hover {color:var(--text)}

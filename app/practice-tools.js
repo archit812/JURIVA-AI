@@ -97,16 +97,30 @@ function preview(){
   $('#court-text').oninput=()=>box.replaceChildren()
   const labels={cnr:'CNR',number:'Number',stage:'Stage',date:'Next hearing',bench:'Bench',court:'Court'}
   const fields=Object.entries(data).filter(([,v])=>v)
-  box.innerHTML=fields.map(([k,v])=>`<label class="row"><input type="checkbox" data-apply="${k}" checked>${labels[k]} · ${esc(v)}</label>`).join('')+`<button type="button">Apply selected fields</button>`
+  const before=Object.fromEntries(fields.map(([key])=>[key,form[key].value]))
+  const dateChange=data.date&&form.date.value!==data.date
+  const time=form.time.value
+  box.innerHTML=fields.map(([k,v])=>{
+    const previous=before[k]&&before[k]!==v?`<small>Currently ${esc(before[k])}</small>`:''
+    return `<label class="row"><input type="checkbox" data-apply="${k}" checked>
+      <span>${labels[k]} · ${esc(v)}${previous}</span></label>`
+  }).join('')+(dateChange&&time?`<p>Applying the new date clears the previous hearing time of ${esc(time)}.</p>`:'')+
+    '<button type="button">Apply selected fields</button>'
   $('#error').textContent=''
   box.querySelector('button').onclick=()=>{
     try{check()}catch(e){$('#error').textContent=e.message;return}
     if($('#court-text').value!==raw)return
-    for(const input of box.querySelectorAll('input:checked')){
-      const k=input.dataset.apply
+    const selected=[...box.querySelectorAll('input:checked')].map(input=>input.dataset.apply)
+    if(!selected.length){$('#error').textContent='Select a field to apply.';return}
+    if(selected.some(k=>form[k].value!==before[k])||(dateChange&&selected.includes('date')&&form.time.value!==time)){
+      $('#error').textContent='The form changed. Review the result again before applying it.'
+      return
+    }
+    for(const k of selected){
       if(k==='date'&&form.date.value!==data.date)form.time.value=''
       form[k].value=data[k]
     }
+    box.replaceChildren()
     box.closest('details').open=false
     $('#error').textContent='Review the listing, time and courtroom before saving.'
   }

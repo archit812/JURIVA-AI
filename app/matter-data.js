@@ -14,12 +14,14 @@ export const kinds=['Civil','Commercial','Criminal','Writ','Family','Advisory','
 export const items=(c,key)=>c.register?.[key]||[]
 export const pending=c=>items(c,'tasks').filter(t=>!t.done)
 export const dueSoon=t=>t.date>=today()&&t.date<today(7)
-export const late=t=>!t.done&&t.date&&t.date<today()
+export const late=t=>!t.done&&t.date&&(t.date<today()||
+  (t.date===today()&&t.time&&t.time<new Date().toTimeString().slice(0,5)))
+const deadlineOrder=(a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.time||'').localeCompare(b.time||'')
 export const clientWork=c=>pending(c).filter(t=>t.category==='Client response').length
 export const link=(c,key)=>'#case/'+c.id+'/file/'+key
 export const ordered=(c,key)=>{
   const rows=items(c,key).slice()
-  if(key==='tasks')return rows.sort((a,b)=>Number(a.done)-Number(b.done)||(a.date||'9999').localeCompare(b.date||'9999'))
+  if(key==='tasks')return rows.sort((a,b)=>Number(!!a.done)-Number(!!b.done)||deadlineOrder(a,b))
   if(key==='events')return rows.sort((a,b)=>a.date.localeCompare(b.date))
   if(key==='hearings'||key==='closures')return rows.sort((a,b)=>b.date.localeCompare(a.date))
   if(key==='exhibits')return rows.sort((a,b)=>a.number.localeCompare(b.number,undefined,{numeric:true}))
@@ -81,5 +83,5 @@ export function tasksFor(cases,filter='open'){
   return cases.filter(c=>!c.archived).flatMap(c=>items(c,'tasks').map(t=>({c,t})))
     .filter(({t})=>filter==='completed'?t.done:!t.done&&(
       filter==='open'||filter==='late'&&late(t)||filter==='week'&&dueSoon(t)||filter==='client'&&t.category==='Client response'))
-    .sort((a,b)=>(a.t.date||'9999').localeCompare(b.t.date||'9999'))
+    .sort((a,b)=>deadlineOrder(a.t,b.t))
 }

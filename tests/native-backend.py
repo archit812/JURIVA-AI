@@ -9,6 +9,7 @@ import sys
 import tempfile
 import threading
 from local_inbox import inbox
+from pypdf import PdfReader
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from owner_server import Backend, PrivateAPI
@@ -37,8 +38,19 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
         server.credential="fictional-test"
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
-            subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=85,check=True)
+            subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=85,check=True)
             assert upstream.call_count==4 and mailbox.checked
+            hearing = PdfReader(Path(d) / "Hearing file.pdf")
+            pages = [" ".join(page.extract_text().split()) for page in hearing.pages]
+            assert len(pages) == 3 and "P-1" in pages[0] and "Delivery evidence" in pages[0], pages[0]
+            assert "supplier seeks payment" in pages[1] and "60 rolls received" in pages[2]
+            assert [hearing.get_destination_page_number(b) for b in hearing.outline] == [1, 2]
+            assert not any("Call the client" in page or "client@example.test" in page for page in pages)
+            for name in ("Invoice", "Payment receipt"):
+                pdf = PdfReader(Path(d) / (name + ".pdf"))
+                text = " ".join(pdf.pages[0].extract_text().split())
+                assert "Hearing fee" in text and "32000.00" in text and name in text, text
+            print("Indexed PDF, bookmarks, exhibit contents, private exclusions, invoice and receipt passed")
             vault = Path(d) / "juriva-test-local"
             database = vault / "accounts.sqlite3"
             with sqlite3.connect(database.as_uri()+"?mode=ro", uri=True) as db:

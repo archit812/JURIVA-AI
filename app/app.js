@@ -1,3 +1,4 @@
+import * as billing from './billing.js'
 import {clientFields,bindClient} from './client-link.js'
 import * as court from './court-file.js'
 import * as practiceTools from './practice-tools.js'
@@ -359,8 +360,8 @@ function brief(c) {
     </div>`
 }
 
-function render() {
-  renderView()
+function render(invoiceFilter) {
+  renderView(invoiceFilter)
   // Keep the same case link available when the sidebar switches to icons or a menu.
   const selected=$('.desk-side .selected-case')
   if(selected){
@@ -370,7 +371,7 @@ function render() {
   }
 }
 
-function renderView() {
+function renderView(invoiceFilter) {
   court.resetIndex(route()[1])
   $('.chat-panel')?.cancelChat?.()
   $('#case-agent')?.cancelAgent?.()
@@ -424,6 +425,7 @@ function renderView() {
   if(desk.desktop && ['dashboard','diary','billing'].includes(page)) {
     view=page
     $('#app').innerHTML=sidebar(null,origin)+`<main class="practice">${practice.page(page,cases,action,id)}</main>`
+    if(page==='billing')billing.bind(cases,action,id,invoiceFilter?.filter||source,invoiceFilter?.query)
     document.title='Juriva · '+$('.path strong').textContent
     return
   }
@@ -790,13 +792,19 @@ document.addEventListener('click', event=>{
           await save(item);cases=await allCases();render()
         })
       case 'invoice':
+      case 'edit-invoice':
+      case 'invoice-pdf':
       case 'settle':
-      case 'week':
-        if (desk.desktop) return practice.handle(key,id,cases,route()[1],modal,async item=>{
+      case 'week': {
+        if(!desk.desktop)return
+        const scope=button.closest('[data-invoice-case]')?.dataset.invoiceCase||route()[1]
+        const path=location.hash
+        return practice.handle(key,id,cases,scope,modal,async item=>{
+          const query=$('#invoice-search')?.value,filter=$('#invoice-state')?.value
           if(item){await save(item); cases=await allCases()}
-          render()
-        })
-        return
+          render(path===location.hash?{filter,query}:undefined)
+        },notify)
+      }
       case 'change-password':
         if (!identity) return
         return modal('Change password',`
@@ -836,6 +844,12 @@ document.addEventListener('click', event=>{
       }
       case 'upload': return $('#file').click()
       case 'download': return download(c,id)
+      case 'choose-bundle':return court.chooseBundle(c,modal,async next=>{
+        await save(next)
+        cases=await allCases()
+        render()
+        notify('Hearing file updated')
+      })
       case 'bundle':return court.bundle(c,notify)
       case 'print': return native?invoke('print_brief'):window.print()
       case 'pin':

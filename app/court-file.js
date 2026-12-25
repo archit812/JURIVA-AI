@@ -117,11 +117,42 @@ export function bookmark(c,id,modal,commit){
     return commit({...c,notes:[mark,...c.notes]})
   })
 }
+export function chooseBundle(c,modal,save){
+  if(c.archived)throw Error('Restore this case to change the hearing file.')
+  const exhibits=ordered(c,'exhibits')
+  const tasks=ordered(c,'tasks').filter(t=>!t.done)
+  const choices=(rows,key)=>rows.map((r,i)=>{
+    const source=key==='exhibits'?sourceLabel(c,r):''
+    const label=key==='exhibits'?r.number+' · '+r.title:r.title
+    return `<label class="row"><input type="checkbox" name="${key}-${i}" ${r.bundle?'checked':''}>
+      <span>${esc(label)}${key==='exhibits'?`<small>${esc(source||'No source linked · printed index only')}</small>`:''}</span></label>`
+  }).join('')
+  modal('Choose hearing file contents',`<p>${esc(c.title)} · The indexed PDF includes the entire source file for each selected exhibit.</p>
+    ${exhibits.length?`<h3>Exhibits</h3>${choices(exhibits,'exhibits')}`:''}
+    ${tasks.length?`<h3>Open tasks</h3>${choices(tasks,'tasks')}`:''}`,'Update hearing file',data=>{
+    const register={...c.register}
+    for(const [key,rows] of Object.entries({exhibits,tasks})){
+      const selected=new Map(rows.map((r,i)=>[r.id,!!data[key+'-'+i]]))
+      if(rows.some(r=>selected.get(r.id)!==!!r.bundle)){
+        register[key]=register[key].map(r=>selected.has(r.id)&&selected.get(r.id)!==!!r.bundle
+          ?{...r,bundle:selected.get(r.id),updated:Date.now()}:r)
+      }
+    }
+    if(register.exhibits===c.register?.exhibits&&register.tasks===c.register?.tasks){
+      document.querySelector('dialog[open]').close()
+      return
+    }
+    return save({...c,register})
+  })
+}
+
 export function courtTools(c){
   const evidence=ordered(c,'exhibits').filter(r=>r.bundle)
   const marks=c.notes.filter(n=>n.bookmark||n.source&&n.page)
   return `<section class="no-print bundle-tools"><div class="row"><h2>Offline hearing file</h2>
+    ${!c.archived&&(ordered(c,'exhibits').length||ordered(c,'tasks').some(t=>!t.done))?'<button data-action="choose-bundle">Choose contents</button>':''}
     ${native?'<button data-action="bundle">Export indexed PDF</button>':''}</div>
+    <p>${evidence.length} selected exhibit${evidence.length===1?'':'s'} · ${ordered(c,'tasks').filter(t=>t.bundle&&!t.done).length} checklist items</p>
     <p>Selected exhibits include the full source files. Review them before sharing. Word files are converted to text. Signatures are not transferred.</p>
     ${evidence.map(r=>r.source?jump(r.source,r.page,r.number+' · '+sourceLabel(c,r)):`<p>${esc(r.number)} · Link a document to include it.</p>`).join('')}
     ${marks.length?'<h3>Page notes & bookmarks</h3>':''}
@@ -131,6 +162,7 @@ export async function bundle(c,notify){
   const rows=ordered(c,'exhibits').filter(e=>e.bundle)
   if(rows.some(r=>!r.source))throw Error('Link a source to each selected exhibit or clear its hearing index checkbox.')
   const docs=rows.map(r=>c.docs.find(d=>d.id===r.source))
+  if(docs.some(d=>!d))throw Error('An exhibit source is missing. Relink it in the case file before export.')
   if(!rows.length)throw Error('Select exhibits for the hearing index first.')
   if(rows.length>99||docs.reduce((n,d)=>n+d.size,0)>70*1024*1024)throw Error('Choose up to 99 exhibits totalling 70 MB.')
   const brief=document.querySelector('.paper').innerText

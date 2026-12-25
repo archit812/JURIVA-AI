@@ -295,14 +295,20 @@ fn offline_bundle() {
 #[cfg(all(test, target_os = "macos"))]
 #[test]
 fn scan_fixture() {
-    if let Ok(path) = std::env::var("JURIVA_TEST_SCAN") {
-        let data = std::fs::read(path).unwrap();
-        let rows = court::pages(&data, "png").unwrap();
-        assert!(
-            rows[0].to_lowercase().contains("evidence"),
-            "No matching OCR text"
-        );
-    }
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    let data = if let Ok(path) = std::env::var("JURIVA_TEST_SCAN") {
+        std::fs::read(path).unwrap()
+    } else {
+        // Render a fictional page to a bitmap. The OCR check must run even
+        // when the developer has not supplied an external scan.
+        let file = pdf("Evidence", "Delivery evidence for a fictional hearing.").unwrap();
+        STANDARD.decode(court::image(&file, 0).unwrap()).unwrap()
+    };
+    let rows = court::pages(&data, "png").unwrap();
+    assert!(
+        rows[0].to_lowercase().contains("evidence"),
+        "No matching OCR text"
+    );
 }
 
 #[tauri::command]

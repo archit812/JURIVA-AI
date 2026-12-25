@@ -146,6 +146,16 @@
       document.querySelector('dialog').close()
       const stored=await storage.allCases()
       if(stored.find(c=>c.id===record.id)?.register?.exhibits?.[0]?.number!=='P-1'||stored.some(c=>c.id!==record.id&&c.register?.exhibits?.length))throw Error('Case exhibit isolation failed')
+      location.hash='brief/'+record.id
+      ;(await see('[data-action=choose-bundle]')).click()
+      ;(await see('dialog[open] [name=exhibits-0]')).checked=true
+      document.querySelector('dialog button[type=submit]').click()
+      await see('.paper section:last-child .copy')
+      for(let k=0;k<60&&!document.querySelector('.paper')?.textContent.includes('P-1');k++)await pause()
+      if(!document.querySelector('.paper')?.textContent.includes('P-1'))throw Error('Brief selection missing')
+      ;(await see('[data-action=bundle]')).click()
+      for(let k=0;k<110&&!document.querySelector('#status')?.textContent.includes('Indexed hearing PDF saved');k++)await pause()
+      if(!document.querySelector('#status')?.textContent.includes('Indexed hearing PDF saved'))throw Error('PDF export failed: '+document.querySelector('#status')?.textContent)
       location.hash='contacts'
       ;(await see('[data-practice=sender]')).click()
       ;(await see('dialog[open] [name=sender]')).value='lawyer@example.test'
@@ -291,8 +301,14 @@
       if(!link.offsetWidth || !link.textContent.includes('Sharma v. Kapoor'))throw Error('Collapsed case context missing')
       toggle.click()
     }
-    location.hash='billing'
-    await see('.invoice')
+    location.hash='billing/demo-0'
+    ;(await see('.invoice [data-action=invoice-pdf]')).click()
+    for(let k=0;k<70&&document.querySelector('#status')?.textContent!=='Invoice saved';k++)await pause()
+    if(document.querySelector('#status')?.textContent!=='Invoice saved')throw Error('Expected Invoice saved')
+    ;(await see('.invoice [data-action=settle]')).click()
+    ;(await see('.invoice [aria-label="Save receipt"]')).click()
+    for(let k=0;k<70&&document.querySelector('#status')?.textContent!=='Receipt saved';k++)await pause()
+    if(document.querySelector('#status')?.textContent!=='Receipt saved')throw Error('Expected Receipt saved')
     for(const name of ['Intake A','Intake B']){
       location.hash='cases'
       ;(await see('.new-case')).click()

@@ -1,0 +1,148 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const path=require('node:path')
+
+async function test(){
+  const browser=await chromium.launch(process.env.PLAYWRIGHT_BROWSERS_PATH?{}:{channel:'chrome'})
+  try{
+    const p=await browser.newPage({viewport:{width:1360,height:860},timezoneId:'Asia/Kolkata',reducedMotion:'reduce'})
+    p.setDefaultTimeout(4500)
+    await p.clock.setFixedTime(new Date('2026-12-25T12:00:00+05:30'))
+    const errors=[]
+    p.on('pageerror',e=>errors.push(e.message))
+    const go=hash=>p.goto('http://127.0.0.1:5184/?ui=desk#'+hash)
+    const field=name=>p.locator('dialog[open] [name="'+name+'"]')
+    const submit=async()=>{
+      await p.click('dialog[open] button[type=submit]')
+      await p.waitForSelector('dialog[open]',{state:'hidden'})
+    }
+    const all=()=>p.evaluate(async()=>(await import('/store.js')).allCases())
+    const screenshot=async name=>{
+      if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,name+'.png')})
+    }
+    await go('cases')
+    await p.waitForSelector('.new-case')
+    await p.evaluate(async()=>{
+      const {save}=await import('/store.js')
+      const {newCase,today}=await import('/model.js')
+      for(const id of ['a','b','c']){
+        const c={...newCase({title:'Matter '+id,client:'Test client '+id,date:today(),time:'10:30'}),id,archived:id==='c'}
+        c.invoices=[{id:'same-id',title:'Review '+id,paise:15250,due:today(-1),paid:false}]
+        if(id==='a'){
+          c.register={
+            tasks:Array.from({length:11},(_,i)=>({id:'t'+i,title:'Task '+i,date:today(),time:['11:50','09:00','12:25',''][i]??'18:00',category:'Court deadline',done:i===10})),
+            exhibits:[{id:'e2',title:'Unselected',number:'P-2',bundle:true},{id:'e1',title:'Letter',number:'P-1',source:'doc1',page:'1',bundle:false}],
+            events:[{id:'later',title:'Reply',date:today(-1)},{id:'early',title:'Notice',date:today(-2)}]
+          }
+          const blob=new File(['Fictional letter'],'Letter.txt')
+          c.docs=[{id:'doc1',name:blob.name,size:blob.size}]
+          c.notes=[{id:'secret',section:'Private notes',text:'Never export this'}]
+          await save(c,[['doc1',blob]])
+        }else await save(c)
+      }
+    })
+    await p.reload()
+    await p.waitForSelector('.hearing-card')
+    await go('diary')
+    await p.waitForSelector('.days a')
+    const entries=await p.locator('.days>div:first-child a').allInnerTexts()
+    assert.match(entries[0],/All day/)
+    assert.match(entries[1],/09:00/)
+    assert.match(entries[2],/10:30/)
+    assert.equal(await p.locator('.clash').count(),2)
+    assert.doesNotMatch(await p.innerText('.days'),/Task 10|Matter c/)
+    assert.equal(await p.locator('.agenda a[href$="/file/tasks"]').count(),10)
+    await screenshot('diary')
+    await p.click('.days summary')
+    assert.equal(await p.locator('.days a:visible').count(),12)
+    await go('tasks/late')
+    await p.waitForSelector('.queue-item')
+    assert.deepEqual(await p.locator('.queue-item a').allInnerTexts(),['Task 1','Task 0'])
+    await go('billing')
+    await p.waitForSelector('.invoice')
+    const row=id=>p.locator('[data-invoice-case="'+id+'"]')
+    assert.equal(await row('c').locator('button').count(),0)
+    await row('b').locator('[data-action=edit-invoice]').click()
+    await field('title').fill('Counsel fee')
+    await field('amount').fill('419.99')
+    await field('due').fill('2026-12-28')
+    await submit()
+    await p.fill('#invoice-search','Counsel fee')
+    assert.equal(await p.locator('.invoice').count(),1)
+    assert.match(await p.innerText('#invoice-count'),/419.99/)
+    await row('b').locator('[data-action=settle]').click()
+    await row('b').locator('[aria-label="Mark unpaid"]').waitFor()
+    assert.equal(await p.inputValue('#invoice-search'),'Counsel fee')
+    const cases=await all()
+    assert.equal(cases.find(c=>c.id==='a').invoices[0].paid,false)
+    assert.equal(cases.find(c=>c.id==='b').invoices[0].paise,41999)
+    await p.fill('#invoice-search','')
+    await screenshot('billing')
+    await p.selectOption('#invoice-state','paid')
+    await p.reload()
+    await p.waitForSelector('.invoice')
+    assert.equal(await p.locator('.invoice').count(),1)
+    assert.equal(await row('b').locator('[data-action=edit-invoice]').count(),0)
+    await go('billing/a')
+    await p.click('a[href="#billing/a/overdue"]')
+    await p.waitForFunction(()=>document.querySelector('#invoice-state')?.value==='overdue',null,{timeout:4500})
+    assert.equal(await p.inputValue('#invoice-state'),'overdue')
+    assert.equal(await p.locator('.invoice').count(),1)
+    for(const width of [1440,1024,991,990,768,480,390]){
+      await p.setViewportSize({width,height:690})
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth),'billing at '+width)
+    }
+    await go('case/a/file/events')
+    await p.waitForSelector('.file-row')
+    assert.match(await p.locator('.file-row h3').first().innerText(),/Notice/)
+    await go('brief/a')
+    await p.click('[data-action=choose-bundle]')
+    assert.equal(await p.locator('dialog input[name^=tasks-]').count(),10)
+    await field('exhibits-0').check()
+    await field('exhibits-1').uncheck()
+    await field('tasks-0').check()
+    await submit()
+    await p.reload()
+    await p.waitForSelector('.paper')
+    const before=(await all()).find(c=>c.id==='a').revision
+    await p.click('[data-action=choose-bundle]')
+    await submit()
+    assert.equal((await all()).find(c=>c.id==='a').revision,before)
+    const paper=await p.innerText('.paper')
+    assert.match(paper,/Letter/)
+    assert.match(paper,/Task 3/)
+    assert.doesNotMatch(paper,/Unselected|Never export|Task 10/)
+    await p.click('[data-open-page=doc1]')
+    assert.match(await p.innerText('#source-copy'),/Fictional letter/)
+    await p.keyboard.press('Escape')
+    await go('cases')
+    await p.click('.new-case')
+    await field('title').fill('Hearing review')
+    await field('date').fill('2027-03-01')
+    await field('time').fill('09:00')
+    await p.click('dialog details:first-of-type summary')
+    const review=async text=>{
+      await p.fill('#court-text','Case Number: 21/2026\n'+text)
+      await p.click('[data-practice=parse]')
+    }
+    await review('Court Name: Court A\nCourt Name: Court B')
+    assert.match(await p.innerText('#error'),/conflicting/i)
+    await review('Next Hearing Date: 12-03-2027\nCase Stage: Evidence')
+    assert.match(await p.innerText('#court-preview'),/Currently 2027-03-01/i)
+    await field('time').fill('10:00')
+    await p.click('#court-preview button')
+    assert.match(await p.innerText('#error'),/form changed/i)
+    assert.equal(await field('number').inputValue(),'')
+    await p.click('[data-practice=parse]')
+    await p.uncheck('[data-apply=stage]')
+    await p.click('#court-preview button')
+    assert.equal(await field('stage').inputValue(),'')
+    assert.equal(await field('date').inputValue(),'2027-03-12')
+    assert.equal(await field('time').inputValue(),'')
+    await p.keyboard.press('Escape')
+    assert.equal((await all()).length,3)
+    assert.deepEqual(errors,[])
+    console.log('Diary, conflicts, timed deadlines, invoice isolation, filters, chronology, selected evidence, checklist, eCourts review and cancellation passed')
+  }finally{await browser.close()}
+}
+test().catch(e=>{console.error(e);process.exitCode=1})

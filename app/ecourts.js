@@ -32,7 +32,12 @@ export function parseStatus(text){
   const numbers=values(/^(registration (?:number|no)|case (?:number|no))/i).filter(v=>/\d/.test(v)&&!/^enter /i.test(v))
   const dates=values(/^next/i).map(parseDate).filter(Boolean)
   if(new Set(ids).size>1||new Set(dates).size>1||new Set(numbers.map(numberId)).size>1)throw Error('Multiple results found. Open a single case or paste its case status only.')
-  return {cnr:ids[0],number:numbers[0]||'',stage:values(/stage/i)[0]||'',date:dates[0]||'',bench:values(/and judge/i)[0]||'',court:values(/^court name/i)[0]||''}
+  const single=pattern=>{
+    const unique=[...new Set(values(pattern))]
+    if(unique.length>1)throw Error('Conflicting case details. Paste one current status without case history.')
+    return unique[0]||''
+  }
+  return {cnr:ids[0],number:numbers[0]||'',stage:single(/stage/i),date:dates[0]||'',bench:single(/and judge/i),court:single(/^court name/i)}
 }
 export function verifyMatch(data,expected){
   const cnr=courtId(expected.cnr),number=numberId(expected.number)

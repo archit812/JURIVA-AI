@@ -49,6 +49,17 @@ fn save_document(
     ) {
         return Err("Unsupported document type.".into());
     }
+    // In the isolated smoke build, exercise real PDF generation and publication
+    // without opening a save panel or writing outside the temporary test run.
+    #[cfg(feature = "smoke-test")]
+    if matches!(
+        name.as_str(),
+        "Hearing file.pdf" | "Invoice.pdf" | "Payment receipt.pdf"
+    ) {
+        let root = std::env::var_os("JURIVA_TEST_OUTPUT").ok_or("Missing test folder.")?;
+        vault.publish_document(session, &std::path::PathBuf::from(root).join(name), &bytes)?;
+        return Ok(true);
+    }
     let Some(dest) = window
         .dialog()
         .file()
