@@ -1,0 +1,133 @@
+const {chromium}=require('playwright')
+const assert=require('node:assert/strict')
+const path=require('node:path')
+
+async function test(){
+  const browser=await chromium.launch(process.env.PLAYWRIGHT_BROWSERS_PATH?{}:{channel:'chrome'})
+  try{
+    const p=await browser.newPage({viewport:{width:1280,height:820},reducedMotion:'reduce'})
+    const errors=[],calls=[]
+    p.on('pageerror',e=>errors.push(e.message))
+    p.setDefaultTimeout(4500)
+    const site='http://127.0.0.1:5184/?ui=desk'
+    const shot=async name=>{if(process.env.SHOTS)await p.screenshot({path:path.join(process.env.SHOTS,name+'.png')})}
+    let mode='valid',release
+    const pending=new Promise(resolve=>{release=resolve})
+    await p.route('**/api/ai/agent',async route=>{
+      const data=route.request().postDataJSON()
+      calls.push(data)
+      const result={title:'Check',body:'The dates differ. [S1] [S2]',checks:['Check the original.'],
+        evidence:[{id:1,quote:'14 March 2026'},{id:2,quote:'17 March 2026'}]}
+      if(mode==='slow')await pending
+      if(mode==='wrong')result.body='Other date [S3]'
+      if(mode==='bad')result.evidence[0].quote='invented quote'
+      if(mode==='empty'){result.body='No answer';result.evidence=[]}
+      await route.fulfill({json:result})
+    })
+    await p.goto(site+'#cases')
+    await p.waitForSelector('.new-case')
+    await p.evaluate(async()=>{
+      const {save}=await import('/store.js')
+      const {newCase}=await import('/model.js')
+      const c={...newCase({title:'Example v. Sample'}),id:'compare'}
+      c.notes.push({id:'note',section:'Private notes',text:'Private instructions'})
+      const files=['Header\nDelivery  on 14 March 2026 according to pleading.\nExcluded line','Delivery on 17 March 2026 per receipt.','Do not send','not a pdf']
+        .map((s,k)=>['doc'+k,new File([s],['Pleading.txt','Receipt.txt','Other.txt','Scan.pdf'][k])])
+      c.docs=files.map(([id,f])=>({name:f.name,id,size:f.size}))
+      await save(c,files)
+    })
+    await p.reload()
+    await p.waitForSelector('.hearing-card')
+    await p.goto(site+'#case/compare/documents')
+    await p.click('[data-action=document-review]')
+    const files=p.locator('.review-files input')
+    const hits=p.locator('#review-results input')
+    await p.click('#review-dates')
+    assert.match(await p.innerText('#review-error'),/Choose/)
+    for(const k of [0,1,3])await files.nth(k).check()
+    await p.fill('#review-query','delivery')
+    await p.click('#review-dates')
+    await p.waitForSelector('#review-results article')
+    assert.equal(await hits.count(),2)
+    assert.match(await p.innerText('#review-status'),/could not be read/)
+    assert.match(await p.innerText('#review-status'),/Different date/)
+    assert.equal(await p.locator('#review-results mark').count(),2)
+    await p.click('[data-read="0"]')
+    assert.match(await p.innerText('#source-copy mark'),/14 March/)
+    await p.keyboard.press('Escape')
+    await p.fill('#review-query','nonexistent')
+    await p.click('.document-review form button')
+    await p.getByText(/No matching passage/).waitFor()
+    assert.equal(await hits.count(),0)
+    await files.nth(3).uncheck()
+    await p.fill('#review-query','delivery')
+    await p.click('#review-dates')
+    await hits.first().check()
+    assert(await p.isDisabled('#review-conflict'))
+    await hits.nth(1).check()
+    await p.fill('#review-task','When was delivery?')
+    await shot('documents')
+    await p.click('#review-ai')
+    assert.doesNotMatch(await p.innerText('.review-preview'),/Do not send|Private instructions|Excluded line/)
+    await p.click('#review-back')
+    assert.equal(calls.length,0)
+    mode='slow'
+    await p.click('#review-ai')
+    const sending=p.waitForRequest('**/api/ai/agent')
+    await p.click('#review-send')
+    await sending
+    await p.click('#review-back')
+    release()
+    assert.equal(await p.innerText('#review-detail'),'')
+    for(mode of ['bad','wrong','empty','valid']){
+      await p.click('#review-ai')
+      await p.click('#review-send')
+      if(mode==='bad')await p.getByText(/could not be located/).waitFor()
+      else if(mode==='wrong')await p.getByText(/no matching excerpt/).waitFor()
+      else if(mode==='empty')await p.getByText(/No cited answer/).waitFor()
+      else await p.getByText(/Answer for review/).waitFor()
+    }
+    assert.equal(calls.length,5)
+    await p.click('[data-evidence="0"]')
+    assert.equal(await p.innerText('#source-copy mark'),'14 March 2026')
+    await p.keyboard.press('Escape')
+    await p.click('#review-note')
+    await p.click('#review-back')
+    await p.getByText(/Answer for review/).waitFor()
+    assert.doesNotMatch(JSON.stringify(calls),/Do not send|Private instructions|Excluded line/)
+    assert.equal(JSON.parse(calls[0].records).sources.length,2)
+    for(const width of [991,768,480,390]){
+      await p.setViewportSize({width,height:610})
+      assert(await p.locator('.document-review').evaluate(el=>el.scrollWidth<=el.clientWidth))
+    }
+    await p.click('#review-conflict')
+    assert.match(await p.inputValue('#review-copy'),/The dates differ/)
+    await p.fill('#review-followup','Request signed delivery proof')
+    await p.click('#review-save')
+    await p.waitForSelector('.document-review',{state:'detached'})
+    await p.reload()
+    await p.waitForSelector('#docs .entry')
+    await p.locator('[data-action=remove]').first().click()
+    await p.getByText(/linked to a note/).waitFor()
+    await p.goto(site+'#case/compare')
+    await p.click('[data-citation="1"]')
+    assert.match(await p.innerText('#source-copy mark'),/17 March/)
+    await p.keyboard.press('Escape')
+    await p.goto(site+'#brief/compare')
+    await p.waitForSelector('.paper')
+    assert.doesNotMatch(await p.innerText('.paper'),/dates differ|Request signed|Possible conflict/)
+    await p.goto(site+'#tasks/client')
+    await p.getByText('Request signed delivery proof').waitFor()
+    await p.goto(site+'#case/compare')
+    await p.locator('#notes [data-action=note]').first().click()
+    await p.check('[name=unlinkCitations]')
+    await p.click('dialog[open] button[type=submit]')
+    await p.waitForSelector('[data-citation]',{state:'detached'})
+    await p.reload()
+    await p.getByText(/The dates differ/).waitFor()
+    assert.equal(await p.locator('[data-citation]').count(),0)
+    assert.deepEqual(errors,[])
+    console.log('Document comparison, cited AI review, consent, unsupported answers, task creation and private links passed')
+  }finally{await browser.close()}
+}
+test().catch(e=>{console.error(e);process.exitCode=1})

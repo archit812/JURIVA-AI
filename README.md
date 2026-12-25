@@ -82,6 +82,14 @@ Open **Security & backups** in the sidebar while signed in to the personal works
 - **Delete account** requires the exact local email, current password and a fresh authenticator code. Deletion removes the account, personal and demo records, recovery drafts, activity and local snapshots. Portable backups, readable exports, old app data and operating system backups remain separate.
 
 
+### Ask documents
+
+Open a case and choose **Documents → Ask documents**. Select files and use **Find passages** to rank lines by matching keywords. Leave the field empty to browse. **Compare dates** highlights numeric dates and English day–month expressions in the matches. Two date expressions may describe different events or use different formats. Check the original page before marking a conflict.
+
+Search runs locally. Each file shows up to eight passages, split at line breaks or 800 characters. Results show coverage and unreadable files. Use the page buttons to check highlighted extracted text. **Save private note** keeps the passages and links in the case. **Mark conflict** accepts two or more selected passages and an optional task. That task is visible in the case and task list. It sends no message. Editing a note lets you remove its links while retaining the copied text.
+
+For an optional AI answer, select passages, enter a question and choose **Review for AI**. Check the question, filenames, page labels and excerpts before choosing **Send to AI**. This uses one provider request. Stop discards late replies. Juriva checks that source IDs and quoted text match selected passages. It cannot establish whether the answer is correct or complete. Use fictional material only.
+
 ### Case Agent
 
 Open a case and select **Case Agent**. Add files in **Documents**. Choose a skill or write an instruction. Select the relevant notes, research, drafts or file sections. **Build template** copies records into a local outline. It does not interpret instructions. **Review AI task** previews the material before sending it.
@@ -90,7 +98,7 @@ Chat and Case Agent share the Juriva AI service. The default is Astra 6.3 (`open
 
 A task uses up to two billable calls. The first receives the task and approved source labels to choose a skill and source IDs. The second receives the task and the chosen records to propose a document. Stop prevents further steps and discards late results. It cannot recall a request already sent. Check the selected text, including prior drafts, for sensitive details. Juriva checks that returned excerpts occur in the referenced text after whitespace normalization. The lawyer must check meaning, claims and law independently.
 
-Review and edit the working copy, then save a new draft or export a PDF. The desktop app keeps local recovery copies of working draft titles and text. Review questions and excerpts are separate from the saved title and text. **Include current draft** adds a snapshot for revision. Nothing is emailed, signed or filed. Mac uses PDFKit for text PDFs and Core Text for paginated A4 output. Upload limits are 25 MB per file. Text extraction accepts up to 250 pages and 1.5 million characters. Use up to 80 selected records and 60,000 characters per task. The Case Agent uses the text layer of PDFs. OCR is available separately in case search. The browser preview supports templates, TXT sources and printing. The browser preview is independent of the Mac owner service.
+Review and edit the working copy, then save a new draft or export a PDF. The desktop app keeps local recovery copies of working draft titles and text. Review questions and excerpts are separate from the saved title and text. **Include current draft** adds a snapshot for revision. Nothing is emailed, signed or filed. Mac uses PDFKit for text PDFs and Core Text for paginated A4 output. Upload limits are 25 MB per file. Text extraction accepts up to 250 pages and 1.5 million characters. Use up to 80 selected records and 60,000 characters per task. Case Agent and Ask documents share the Mac reader for TXT, PDF, DOCX, PNG and JPEG, including local OCR for images and scanned pages. The browser preview supports templates, TXT sources and printing. The browser preview is independent of the Mac owner service.
 
 Run `node tests/agent.cjs` with the local server running and `cargo test --manifest-path src-tauri/Cargo.toml --release` for native checks. The browser tests simulate OpenRouter. Do not use real client material.
 

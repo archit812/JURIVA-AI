@@ -61,14 +61,14 @@ export function mountAgent(root,c,initial,save,notify){
     const k=rows.indexOf(record)
     el.className='agent-source'
     if(record.file){
-      const canRead=/\.txt$/i.test(record.label)||config.mac&&/\.pdf$/i.test(record.label)
-      el.innerHTML=`<button class="flat" ${canRead?'':'disabled'}>${i('doc')}${esc(record.label)}<em>${canRead?'Read locally':'TXT or Mac PDF only'}</em></button>`
+      const canRead=/\.txt$/i.test(record.label)||config.mac&&/\.(pdf|docx|jpe?g|png)$/i.test(record.label)
+      el.innerHTML=`<button class="flat" ${canRead?'':'disabled'}>${i('doc')}${esc(record.label)}<em>${canRead?'Read locally':'Open on Mac'}</em></button>`
       const button=el.querySelector('button')
       button.onclick=attempt(async()=>{
         button.disabled=true
         try{
-          const {records,skipped}=await readFile(c,record.file,config.mac)
-          el.textContent=records.length+(records.length===1?' section loaded':' sections loaded')+(skipped?' · '+skipped+' blank or scanned pages skipped':'')
+          const {records,skipped}=await readFile(c,record.file)
+          el.textContent=records.length+(records.length===1?' section loaded':' sections loaded')+(skipped?' · '+skipped+' blank pages skipped':'')
           for(const r of records){rows.push(r);add(r)}
           list.scrollTop=list.scrollHeight
         }finally{button.disabled=false}

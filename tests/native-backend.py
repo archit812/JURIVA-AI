@@ -22,6 +22,13 @@ def fixture(req, timeout):
     if 'tools' in body:
         name=body['tool_choice']['function']['name']
         args={"skill":"Case summary","ids":[1]} if name=="read_sources" else {"title":"Mock draft","body":"Example","checks":[],"evidence":[]}
+        data = json.loads(body["messages"][1]["content"])
+        if data["task"].endswith("Which date is on the pleading?"):
+            sources = data["records"]["sources"]
+            assert len(sources) == 1 and sources[0]["label"] == "Pleading.pdf · p. 1"
+            assert "14 March" in sources[0]["text"] and "Scan.png" not in str(data)
+            args = {"title":"Check","body":"The pleading records 14 March. [S1]",
+                    "checks":[],"evidence":[{"id":1,"quote":"14 March"}]}
         call={"type":"function","function":{"name":name,"arguments":json.dumps(args)}}
         choice={"finish_reason":"tool_calls","message":{"tool_calls":[call]}}
     else:
@@ -39,7 +46,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=85,check=True)
-            assert upstream.call_count==4 and mailbox.checked
+            assert upstream.call_count==5 and mailbox.checked
             hearing = PdfReader(Path(d) / "Hearing file.pdf")
             pages = [" ".join(page.extract_text().split()) for page in hearing.pages]
             assert len(pages) == 3 and "P-1" in pages[0] and "Delivery evidence" in pages[0], pages[0]

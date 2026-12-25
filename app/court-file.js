@@ -21,7 +21,8 @@ async function extract(c,d){
   if(!native)throw Error('Open the Mac app to read this format.')
   return invoke('case_pages',new Uint8Array(await blob.arrayBuffer()),{headers:{'x-format':ext}})
 }
-function pages(c,d){
+export function pages(c,d){
+  if(folder!==c.id)resetIndex(c.id)
   if(!cache.has(d.id)){
     if(cache.size>=24)cache.delete(cache.keys().next().value)
     cache.set(d.id,extract(c,d).catch(e=>{if(folder===c.id)cache.delete(d.id);throw e}))
@@ -100,6 +101,16 @@ export async function readSource(c,r,key='source'){
     dialog.querySelector('#reader-box').innerHTML=`<img id="page-preview" hidden alt="Source page"><div id="source-copy" class="copy">${esc(text[Number(n)-1]||'No readable text on this page.')}</div>
       ${linked.map(x=>`<p>${esc(x.text)} ${chatLink(c,x)}</p>`).join('')}
       ${c.archived?'':`<button data-bookmark="${esc(d.id)}">Bookmark page</button>`}`
+    if(r.quote&&Number(n)===desired){
+      const copy=dialog.querySelector('#source-copy')
+      const raw=copy.textContent
+      const start=Number.isInteger(r.offset)&&raw.slice(r.offset,r.offset+r.quote.length)===r.quote?r.offset:raw.indexOf(r.quote)
+      if(start<0){msg.textContent='Passage not found in the current extraction. Check the original.';return}
+      const highlight=document.createElement('mark')
+      highlight.textContent=r.quote
+      copy.replaceChildren(raw.slice(0,start),highlight,raw.slice(start+r.quote.length))
+      requestAnimationFrame(()=>{if(highlight.isConnected)highlight.scrollIntoView({block:'center'})})
+    }
   }
   select.onchange()
   if(desired>text.length)msg.textContent='Requested page unavailable. Showing page 1.'

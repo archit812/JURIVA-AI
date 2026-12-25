@@ -1,6 +1,6 @@
 import {contextRows} from './matter-data.js'
 import {dateLabel,sourceLabel} from './model.js'
-import {getFile} from './store.js'
+import {pages as documentPages} from './court-file.js'
 import {invoke,native} from './native.js'
 
 export const skills = [
@@ -24,15 +24,10 @@ export function sources(c){
     ...c.docs.map(d=>({label:d.name,file:d,kind:'File'}))
   ]
 }
-export async function readFile(c,d,mac){
-  const blob=await getFile(c.id,d.id)
-  if(!blob) throw Error('This file is no longer available.')
-  let pages
-  if(/\.txt$/i.test(d.name)) pages=[await blob.text()]
-  else if(mac && /\.pdf$/i.test(d.name)) pages=await invoke('read_pdf',new Uint8Array(await blob.arrayBuffer()))
-  else throw Error('Choose a TXT file or a text PDF on Mac.')
+export async function readFile(c,d){
+  const pages=await documentPages(c,d)
   const records=pages.map((s,k)=>({kind:'File',label:d.name+(pages.length>1||/\.pdf$/i.test(d.name)?' · p. '+(k+1):''),text:s.trim()})).filter(r=>r.text)
-  if(!records.length)throw Error('No readable text found. Scans need OCR.')
+  if(!records.length)throw Error('No readable text found. Check the original or use a clearer scan.')
   return {records,skipped:pages.length-records.length}
 }
 export function offline(skill,rows){
@@ -68,7 +63,7 @@ export function numbered(rows){
     throw Error('Select fewer pages or records. The limit is 80 sources and 60,000 characters.')
   return rows.map(({label,text,kind},index)=>({id:index+1,label,text,kind}))
 }
-function checked(result,records){
+export function checked(result,records){
   const valid=(s,max)=>typeof s==='string' && s.trim() && s.length<=max
   if(!valid(result?.title,180)||!valid(result.body,100000)||!Array.isArray(result.checks)||
      !result.checks.every(s=>valid(s,2000))||!Array.isArray(result.evidence))throw Error('Incomplete draft. Retry with a shorter task.')

@@ -1,3 +1,4 @@
+import {openReview,citationLinks} from './document-review.js'
 import * as billing from './billing.js'
 import {clientFields,bindClient} from './client-link.js'
 import * as court from './court-file.js'
@@ -309,7 +310,7 @@ function matter(c) {
       ${panel==='chat'?'':`<div class="stack">${search(overview?'Search this case':panel==='file'?'Search case file':'Search '+panel)}
       ${panel==='file'?fileRegister.navigation(c):''}
       ${overview||panel==='file'?'<div id="register"></div>':''}
-      ${showDocs?`<section class="card"><div class="row"><h2>Documents</h2>${edit?action('upload','upload','Add files'):''}</div>
+      ${showDocs?`<section class="card"><div class="row"><h2>Documents</h2>${c.docs.length?action('document-review','search','Ask documents','flat'):''}${edit?action('upload','upload','Add files'):''}</div>
         <input type="file" multiple hidden id="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.txt">
         <div id="docs"></div><div id="file-results"></div></section>`:''}
       ${overview?practiceTools.recent(c):''}
@@ -343,6 +344,7 @@ function contents() {
   if ($('#notes')) $('#notes').innerHTML = c.notes.filter(n=>matches(q,n.text,n.section,sourceLabel(c,n))).map(n=>`<article class="entry ${n.section==='Private notes'?'no-print':''}">
     <div class="row"><small>${esc(n.section)}</small>${c.archived?'':action('note','pen','Edit note','icon',n.id)}</div>
     <div class="copy">${esc(n.text)}</div>
+    ${citationLinks(c,n)}
     ${n.source?`<p class="source">${i('doc')}${court.jump(n.source,n.page,sourceLabel(c,n))}</p>`:''}</article>`).join('') ||
     `<p class="hint">${q?'No matching notes.':'Add facts, arguments or a private reminder.'}</p>`
 }
@@ -378,6 +380,7 @@ function renderView(invoiceFilter) {
   dialog.close()
   document.querySelector('.desk-choices[open]')?.close()
   document.querySelector('.workspace-search[open]')?.close()
+  document.querySelector('.document-review[open]')?.close()
   const [page,id,source] = route()
   current = ['case','brief'].includes(page) && cases.find(c=>c.id===id)
   panel = page==='case' && tabs.some(([key])=>key===source) ? source : 'overview'
@@ -579,12 +582,17 @@ function noteForm(c,id) {
     <div class="pair"><label>Source document<select name="source"><option value="">None</option>
       ${c.docs.map(d=>`<option value="${d.id}" ${note?.source===d.id?'selected':''}>${esc(d.name)}</option>`).join('')}</select></label>
       <label>Page<input type="number" name="page" min="1" max="99999" value="${esc(note?.page)}"></label></div>
+    ${note?.citations?.length?'<label><input type="checkbox" name="unlinkCitations"> Remove passage links and keep the note text</label>':''}
     <p>Only notes in “Private notes” stay out of the hearing brief.</p>
     ${note?action('delete-note','trash','Delete note','flat danger',note.id):''}`, 'Save note',data=>{
       if (!data.text) throw Error('Write a note before saving.')
       if (data.page && !data.source) throw Error('Choose the document this page belongs to.')
       if (data.source && !c.docs.some(d=>d.id===data.source)) throw Error('Select a file from this case.')
       const entry = {...note,...data,id:id||crypto.randomUUID()}
+      if(entry.unlinkCitations){
+        delete entry.citations
+        delete entry.unlinkCitations
+      }
       return commit({...c,notes:note?c.notes.map(n=>n.id===id?entry:n):[entry,...c.notes]})
     })
 }
@@ -751,6 +759,11 @@ document.addEventListener('click', event=>{
     if(item)hearingHome.actions(item)
     return
   }
+  const citation=event.target.closest('[data-citation]')
+  if(current&&citation){
+    const ref=current.notes.find(n=>n.id===citation.dataset.note)?.citations?.[citation.dataset.citation]
+    if(ref)return run(()=>court.readSource(current,ref))
+  }
   const pageLink=event.target.closest('[data-open-page]')
   if(current&&pageLink)return run(()=>court.readSource(current,{source:pageLink.dataset.openPage,page:pageLink.dataset.page}))
   const mark=event.target.closest('[data-bookmark]')
@@ -842,6 +855,7 @@ document.addEventListener('click', event=>{
         const draft = c.drafts.find(item=>item.id===id)
         return downloadBlob(new Blob([draft.text],{type:'text/plain;charset=utf-8'}),draft.title+'.txt')
       }
+      case 'document-review':return openReview(c,commit)
       case 'upload': return $('#file').click()
       case 'download': return download(c,id)
       case 'choose-bundle':return court.chooseBundle(c,modal,async next=>{
@@ -863,7 +877,7 @@ document.addEventListener('click', event=>{
         return
       case 'remove': {
         if(references(c,id))throw Error('This document is linked in the case file. Edit the linked record first.')
-        if (c.notes.some(n=>n.source===id)) throw Error('This file is linked to a note. Edit the note first.')
+        if (c.notes.some(n=>n.source===id||(Array.isArray(n.citations)&&n.citations.some(ref=>ref.source===id)))) throw Error('This file is linked to a note. Edit the note first.')
         const doc = c.docs.find(d=>d.id===id)
         if (doc && confirm('Remove “'+doc.name+'” from this case?'))
           return commit({...c,docs:c.docs.filter(d=>d.id!==id)},[],[id])

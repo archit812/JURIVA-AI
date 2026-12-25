@@ -301,6 +301,42 @@
       if(!link.offsetWidth || !link.textContent.includes('Sharma v. Kapoor'))throw Error('Collapsed case context missing')
       toggle.click()
     }
+    if(status.mac){
+      const pdf=new Uint8Array(await invoke('sample_pdf'))
+      const png=await invoke('page_image',pdf,{headers:{'x-page':'1'}})
+      const files=new DataTransfer()
+      files.items.add(new File([pdf],'Pleading.pdf',{type:'application/pdf'}))
+      files.items.add(new File([Uint8Array.from(atob(png),ch=>ch.charCodeAt(0))],'Scan.png',{type:'image/png'}))
+      const input=await see('#file')
+      input.files=files.files
+      input.dispatchEvent(new Event('change'))
+      await see('#docs .entry:nth-child(3)')
+      ;(await see('[data-action=document-review]')).click()
+      for(const field of document.querySelectorAll('.review-files input'))field.click()
+      ;(await see('#review-dates')).click()
+      await see('#review-results article')
+      const hits=[...document.querySelectorAll('#review-results article')]
+      for(const name of ['Pleading.pdf','Scan.png','Delivery register.txt']){
+        if(!hits.some(el=>el.textContent.includes(name)&&el.textContent.includes('14 March')))throw Error('Missing dated passage in '+name)
+      }
+      hits[0].querySelector('[data-read]').click()
+      if(!(await see('#source-copy mark')).textContent.includes('14 March'))throw Error('Citation highlight missing')
+      ;(await see('#show-original')).click()
+      await see('#page-preview[src]')
+      ;(await see('dialog[open] [data-action=close]')).click()
+      hits[0].querySelector('input').click()
+      ;(await see('#review-task')).value='Which date is on the pleading?'
+      ;(await see('#review-ai')).click()
+      ;(await see('#review-send')).click()
+      ;(await see('[data-evidence="0"]')).click()
+      if((await see('dialog[open] #source-copy mark')).textContent!=='14 March')throw Error('AI quote highlight mismatch')
+      ;(await see('dialog[open] [data-action=close]')).click()
+      ;(await see('#review-note')).click()
+      ;(await see('#review-save')).click()
+      for(let k=0;k<80&&document.querySelector('.document-review[open]');k++)await pause()
+      const saved=(await allCases()).find(c=>c.id===demo.id).notes[0]
+      if(saved.section!=='Private notes'||saved.citations?.length!==1||!saved.text.includes('14 March. [S1]'))throw Error('Missing cited note')
+    }
     location.hash='billing/demo-0'
     ;(await see('.invoice [data-action=invoice-pdf]')).click()
     for(let k=0;k<70&&document.querySelector('#status')?.textContent!=='Invoice saved';k++)await pause()
