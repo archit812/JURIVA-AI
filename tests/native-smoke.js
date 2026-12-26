@@ -148,6 +148,16 @@
       const updated=(await storage.allCases()).find(c=>c.id===record.id).drafts[0]
       if(updated.title!==title.value||updated.document?.content[0]?.type!=='heading'||updated.versions[0]?.title!=='Draft test')throw Error('Native rich draft persistence failed')
       if((await vault('working_list',{space:'personal'})).length)throw Error('Stale rich draft recovery slot')
+      ;(await see('#studio-library')).click()
+      ;(await see('#library-name')).value='Fictional local template'
+      ;(await see('#library-kind')).value='template'
+      ;(await see('#library-save')).click()
+      await see('#library-delete')
+      if((await storage.library()).items[0].text!==updated.text)throw Error('Native template save failed')
+      ;(await see('#studio-export')).click()
+      ;(await see('#export-word')).click()
+      for(let k=0;k<60&&!document.querySelector('#export-status').textContent;k++)await pause()
+      if(document.querySelector('#export-status').textContent!=='Word copy exported')throw Error('Native Word export failed')
       ;(await see('#studio-preview')).click()
       if(!(await see('#studio-pages h2')).textContent.includes('fictional unsaved draft'))throw Error('Native preview failed')
       ;(await see('#studio-exit')).click()

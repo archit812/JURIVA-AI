@@ -102,7 +102,7 @@ For an optional AI answer, select passages, enter a question and choose **Review
 
 See [Phase 4 verification](Phase%204%20verification.md) for the test scope and remaining limitations.
 
-### Drafting studio · Phase 5 in progress
+### Drafting studio · Phase 5
 
 Open **Drafting → New draft** in an active case, or use the pencil on a saved draft. **Quick draft** keeps the simple text form. The studio stores formatting with the case and maintains a plain text copy for search, Case Agent and TXT downloads. Existing plain drafts remain editable.
 
@@ -111,7 +111,13 @@ Open **Drafting → New draft** in an active case, or use the pencil on a saved 
 - Use page layout to set margins, headers, footers and page numbers. **Preview** paginates the continuous editor for A4 printing. Use the print dialog to save a PDF where supported. Keep individual list items and table rows within one page. The older PDF exporter for plain drafts and archived cases uses plain text.
 - Run `npm ci` and `python3 serve.py --prepare` for the local editor bundle. With the preview running, `node tests/studio.cjs` exercises editing, autosave, restore, AI scope, resizing, pagination and stale writes using fictional data.
 
-Tracked AI revisions, guided templates, the clause library and DOCX export are pending.
+**Track changes** lets you type proposed text directly in the page. Finish tracking to review individual edits, change formatting or restructure paragraphs. Resolve open edits before starting another batch. In **Review**, select a passage to add a private comment or suggest a replacement. Leave the replacement empty to suggest deletion. Accept changes individually or reject them to keep the original. If a passage has changed, reject the detached edit and select the new text. **Versions → Compare** shows wording changes.
+
+**Ask Juriva** offers rewriting, legal wording, shortening, expansion, tone and proofreading. Select within a paragraph, attach the passage, choose the task and review the outgoing prompt. A suggested edit appears for approval. If the draft changes during the request, the answer remains available in the conversation but cannot be applied to the new revision.
+
+**Library** includes 15 starting outlines. Review the case fields, correct them and confirm before inserting. Complete the placeholders and check the filing requirements. Save selected clauses, plain-text firm templates and named A4 court layouts for other cases. Layouts reuse margins, line spacing and numbering. They leave the current header and footer in place. Saved items are shared across cases within the local account and workspace, separately from case-only backups. Check for identifying details before saving reusable text.
+
+**Export** offers a clean or tracked copy. Word documents contain editable text and native revision markup in tracked mode. For PDF, use **Preview PDF / Print → Print / Save PDF**. Both formats exclude review comments, chat and version history. Visible highlights and any notes written into the document body remain in the document. Read the [Phase 5 verification report](Phase%205%20verification.md) for test coverage and limits.
 
 ### Case Agent
 

@@ -101,20 +101,50 @@ const shortcuts={
 }
 const commands={undo,redo,bullets:listCommand(N.bullets),numbers:listCommand(N.numbers),table:insertTable,
   addRow:addRowAfter,addColumn:addColumnAfter,deleteRow,deleteColumn,deleteTable}
-const config=entry=>EditorState.create({doc:documentFor(entry),plugins:[
+const config=(entry,doc=documentFor(entry))=>EditorState.create({doc,plugins:[
   history(),keymap(shortcuts),keymap(baseKeymap),tableEditing()
 ]})
 
-export function makeEditor(host,entry,onChange,onSelection){
+export function makeEditor(host,entry,onChange,onSelection,book,error){
+  let baseline
+  const canonical=()=>baseline?.doc||view.state.doc
   const view=new EditorView(host,{
-    state:config(entry),attributes:{'aria-label':'Draft text',role:'textbox','aria-multiline':'true',spellcheck:'true'},
+    decorations:book.decorations, state:config(entry),attributes:{'aria-label':'Draft text',role:'textbox','aria-multiline':'true',spellcheck:'true'},
     dispatchTransaction(tr){
       const prev=view.state.doc
-      view.updateState(view.state.apply(tr))
+      const {state,transactions}=view.state.applyTransaction(tr)
+      if(baseline&&state.doc!==prev){
+        try{
+          if(transactions.some(t=>t.steps.some(step=>step.toJSON().stepType!=='replace')))
+            throw Error('Finish tracking to change formatting.')
+          book.track(baseline.doc,state.doc)
+        }catch(e){
+          view.updateState(view.state)
+          error(e)
+          return
+        }
+      }else if(!baseline){
+        for(const step of transactions)if(step.docChanged)book.remap(step)
+      }
+      view.updateState(state)
       if(prev!==view.state.doc)onChange()
       onSelection()
     }
   })
+  function tracking(enable){
+    if(enable){
+      book.begin()
+      baseline=view.state
+      const state=config(null,baseline.doc)
+      view.updateState(state.apply(state.tr.setSelection(baseline.selection)))
+    }else if(baseline){
+      book.track(null)
+      view.updateState(baseline)
+      baseline=null
+    }
+    onSelection()
+    view.focus()
+  }
   function action(key,value){
     const {state,dispatch}=view
     const command=commands[key]||(key==='block'?setBlockType(N[value],{align:state.selection.$from.parent.attrs.align}):
@@ -163,8 +193,8 @@ export function makeEditor(host,entry,onChange,onSelection){
     view.focus()
     return matches.length
   }
-  return {action,status,selection,find,
-    focus:()=>view.focus(),destroy:()=>view.destroy(),text:()=>toText(view.state.doc),
-    snapshot:()=>view.state.doc.toJSON(),restore(entry){view.updateState(config(entry));onChange();onSelection()}
+  return {view,tracking,action,status,selection,find,
+    focus:()=>view.focus(),destroy:()=>view.destroy(),text:()=>toText(canonical()),
+    snapshot:()=>canonical().toJSON(),restore(entry){view.updateState(config(entry));onChange();onSelection()}
   }
 }

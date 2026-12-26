@@ -7,8 +7,8 @@ export function studioSave(c,original,read,write,report){
   let previous=original,versions=original?.versions||[],first=true
   let dirty=false,slot,timer,queue=Promise.resolve()
   function snapshot(entry,label){
-    const {title,text,document,layout}=entry
-    return {title,text,document,layout,label,at:Date.now()}
+    const {title,text,document,layout,reviews}=entry
+    return {title,text,document,layout,reviews,label,at:Date.now()}
   }
   function changed(){
     dirty=true

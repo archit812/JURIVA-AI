@@ -28,11 +28,16 @@ export function mountSources(root,c){
   list()
 }
 
-export function mountAssistant(root){
+export function mountAssistant(root,suggest,error){
   const $=q=>root.querySelector(q)
   const input=$('#studio-question'),attachment=$('#studio-quote'),preview=$('#studio-request')
   const thread=$('#studio-thread'),review=$('#studio-review')
-  let excerpt='',job
+  const action=$('#studio-intent')
+  let excerpt='',target,job
+  action.onchange=()=>{
+    clear()
+    input.placeholder=action.value?'Optional editing instructions…':'Ask a question…'
+  }
   function clear(){
     job?.abort()
     job=null
@@ -40,7 +45,9 @@ export function mountAssistant(root){
     preview.replaceChildren()
     review.disabled=false
   }
-  function attach(text){
+  function attach(selection){
+    target=selection
+    const text=selection?.text||""
     clear()
     excerpt=text
     attachment.hidden=!text
@@ -58,7 +65,12 @@ export function mountAssistant(root){
   }
   review.onclick=()=>{
     clear()
-    const question=input.value.trim(),context=excerpt
+    const editing=Boolean(action.value),context=excerpt
+    if(editing&&target&&!target.doc.resolve(target.from).sameParent(target.doc.resolve(target.to)))
+      return error(Error('Select a passage within one paragraph before requesting a rewrite.'))
+    if(editing&&!context)return error(Error('Select a passage and attach it first.'))
+    const question=editing?[action.value,'Return only the revised passage, without commentary or Markdown. Preserve facts and do not add authorities.',input.value.trim()].filter(Boolean).join(' '):input.value.trim()
+    if(question.length>2000)return error(Error('Shorten the editing instruction.'))
     if(!question){input.focus();return}
     preview.hidden=false
     preview.innerHTML='<b>Review before sending</b><div></div><p>Only this question and the attached text go to the AI service. Use fictional data.</p><button id="studio-send">Send to AI</button><button id="studio-cancel">Cancel</button>'
@@ -76,8 +88,12 @@ export function mountAssistant(root){
         if(!result.answer)throw Error('No answer was returned.')
         turn('You',question)
         turn('Juriva',result.answer)
+        const original=target
         input.value=''
         attach('')
+        if(editing){
+          try{suggest(original,result.answer)}catch(e){error(e)}
+        }
       }catch(e){
         if(!signal.aborted){clear();turn('Could not send',e.message)}
       }

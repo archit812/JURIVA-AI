@@ -141,3 +141,27 @@ dialog.studio .studio-heading input:focus{outline:0}
   body:has(.studio[open]){page:jurivaDraft}
   #studio-pages .studio-sheet{height:296.8mm;width:209.9mm}
 }
+
+#studio-tools[inert]{opacity:.46}
+dialog.studio #studio-track[aria-pressed=true]{background:#e9ecf1;color:#24252a}
+.studio-form{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);font-size:13px}
+.studio-form label{display:block}
+.studio-form label input:not([type=checkbox]),.studio-form select,#studio-intent{display:block;width:100%;margin-top:3px}
+.studio-form input[type=checkbox]{min-height:0;vertical-align:middle}
+.studio-form hr{width:100%;border:none;border-top:1px solid var(--edge)}
+.studio-form textarea{resize:vertical;min-height:80px}
+.library-preview,.studio-version .studio-diff{white-space:pre-wrap;max-height:35vh;overflow:auto}
+.library-preview{padding:10px;background:#111215;border-radius:8px}
+.studio .studio-prose :is(.annotated,.proposed){background:#ffefbc;border-bottom:1px solid #bd8a21}
+.studio .studio-prose .proposed{background:#e2eafb;border-color:#7095d9}
+.studio .studio-version del{color:#ffa6a6}
+.studio .studio-version ins{color:#a5e6c5}
+.studio .studio-prose del{color:#a22424;text-decoration:line-through}
+.studio .studio-prose ins{color:#065a37;text-decoration:underline}
+.studio-sheet .studio-prose,.studio-sheet .ProseMirror{line-height:var(--leading,1.6)}
+@media(max-width:900px){#studio-status{display:none}}
+@media(max-width:600px){
+ .studio-top{flex-wrap:wrap}
+ .studio .studio-heading{min-width:calc(100% - 48px)}
+ .studio-top button{font-size:12px}
+}

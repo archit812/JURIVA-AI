@@ -146,28 +146,31 @@ export async function recycle(action,record){
 
 // General conversations live outside the case index and matter exports.
 // A string key in the browser cannot collide with a [caseId, fileId] key.
-const generalKey='general-conversations'
-export async function generalChat(){
-  const saved=desktopVault?(await vault('list',{space:'chat-'+space}))[0]:
-    await read('files',store=>store.get(generalKey))
-  return saved||{id:generalKey,chat:[],threads:[],archived:false}
+export const generalChat=()=>readWorkspace('chat','general-conversations',{chat:[],threads:[]})
+export const saveGeneral=record=>saveWorkspace('chat','general-conversations',record,generalChat)
+export const library=()=>readWorkspace('studio','draft-library',{items:[]})
+export const saveLibrary=record=>saveWorkspace('studio','draft-library',record,library)
+async function readWorkspace(kind,key,empty){
+  const saved=desktopVault?(await vault('list',{space:kind+'-'+space}))[0]:
+    await read('files',store=>store.get(key))
+  return saved||{id:key,...empty,archived:false}
 }
-export async function saveGeneral(record){
+async function saveWorkspace(kind,key,record,reload){
   if(desktopVault){
-    await vault('save',{space:'chat-'+space,record,additions:[],removals:[]})
-    return generalChat()
+    await vault('save',{space:kind+'-'+space,record,additions:[],removals:[]})
+    return reload()
   }
   const db=await database
   return new Promise((resolve,reject)=>{
     const tx=db.transaction('files','readwrite')
     const store=tx.objectStore('files')
-    const current=store.get(generalKey)
+    const current=store.get(key)
     const next={...record,revision:(record.revision||0)+1}
     current.onsuccess=()=>{
       if(current.result?.revision!==record.revision)return tx.abort()
-      store.put(next,generalKey)
+      store.put(next,key)
     }
     tx.oncomplete=()=>resolve(next)
-    tx.onabort=()=>reject(tx.error||Error('Conversations changed. Reload before saving.'))
+    tx.onabort=()=>reject(tx.error||Error((kind==='chat'?'Conversations':'Library')+' changed. Reload before saving.'))
   })
 }

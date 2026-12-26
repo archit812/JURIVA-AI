@@ -53,6 +53,10 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
         try:
             subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=85,check=True)
             assert upstream.call_count==6 and mailbox.checked
+            from zipfile import ZipFile
+            with ZipFile(Path(d) / "Revised fictional draft.docx") as archive:
+                assert archive.testzip() is None
+                assert b"A fictional unsaved draft" in archive.read("word/document.xml")
             hearing = PdfReader(Path(d) / "Hearing file.pdf")
             pages = [" ".join(page.extract_text().split()) for page in hearing.pages]
             assert len(pages) == 3 and "P-1" in pages[0] and "Delivery evidence" in pages[0], pages[0]
@@ -77,7 +81,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
             for path in [database, *vault.glob("snapshots-*/*.juriva")]:
                 raw = path.read_bytes()
                 for marker in [b"fixture@example.test", b"fictional only 123!", b"Sharma Textiles",
-                               b"Delivery register", b"A fictional unsaved draft", b"Temporary account only"]:
+                               b"Delivery register", b"A fictional unsaved draft", b"Temporary account only", b"Fictional local template"]:
                     assert marker not in raw, "Unexpected plaintext in fixture storage"
             print("Two-account isolation, scoped deletion, SQLite integrity and storage markers passed")
             print('Loopback inbox received one fictional message and verified delivery status')

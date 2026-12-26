@@ -491,7 +491,8 @@ impl State {
             "personal" => "personal",
             "demo" => "demo",
             "desk-demo" => "desk-demo",
-            name @ ("chat-personal" | "chat-demo" | "chat-desk-demo")
+            name @ ("chat-personal" | "chat-demo" | "chat-desk-demo" | "studio-personal"
+            | "studio-demo" | "studio-desk-demo")
                 if matches!(action, "list" | "save") =>
             {
                 name
@@ -1258,6 +1259,36 @@ mod tests {
                 .unwrap(),
             1
         );
+    }
+    #[test]
+    fn drafting_library_is_isolated_and_rejects_stale_saves() {
+        let vault = fixture();
+        let mut st = vault.0.lock().unwrap();
+        let mut data = doc(&signup(&mut st, "alice"));
+        data["space"] = json!("studio-personal");
+        data["additions"] = json!([]);
+        data["record"] = json!({"id":"draft-library","archived":false,
+           "items":[{"kind":"clause","text":"Fictional library clause"}]});
+        st.dispatch("save", &data, T).unwrap();
+        assert_eq!(st.dispatch("save", &data, T).unwrap_err(), STALE);
+        assert_eq!(
+            st.dispatch("list", &data, T).unwrap()[0]["items"][0]["text"],
+            "Fictional library clause"
+        );
+        assert!(st.dispatch("trash_case", &data, T).is_err());
+        for space in [
+            "personal",
+            "studio-demo",
+            "studio-desk-demo",
+            "chat-personal",
+        ] {
+            data["space"] = json!(space);
+            assert_eq!(st.dispatch("list", &data, T).unwrap(), json!([]))
+        }
+        st.dispatch("logout", &Value::Null, T).unwrap();
+        data["token"] = json!(signup(&mut st, "other"));
+        data["space"] = json!("studio-personal");
+        assert_eq!(st.dispatch("list", &data, T).unwrap(), json!([]))
     }
     #[test]
     fn general_conversations_are_account_and_space_scoped() {

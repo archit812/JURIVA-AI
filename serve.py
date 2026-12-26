@@ -20,7 +20,7 @@ def prepare():
         })"""], cwd=root, check=True)
         copyfile(packages / "prosemirror-view/style/prosemirror.css", app / "vendor/editor.css")
         licenses = sorted(packages.glob("prosemirror-*/LICENSE")) + [
-            packages / name / "LICENSE" for name in ("orderedmap", "rope-sequence", "w3c-keyname")]
+            packages / name / "LICENSE" for name in ("diff", "fflate", "orderedmap", "rope-sequence", "w3c-keyname")]
         (app / "vendor/LICENSES.txt").write_text("\n".join(
             path.parent.name + "\n" + path.read_text(encoding="utf8") for path in licenses
         ), encoding="utf8")

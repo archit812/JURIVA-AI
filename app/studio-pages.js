@@ -7,6 +7,7 @@ export function previewPages(host,editor,settings){
     const sheet=document.createElement('div')
     sheet.className='studio-sheet'
     sheet.dataset.margin=settings.margin
+    sheet.style.setProperty("--leading",settings.spacing)
     sheet.innerHTML='<div class="running-head"></div><div class="studio-prose"></div><div class="running-foot"><span></span><span></span></div>'
     sheet.firstChild.textContent=settings.header
     sheet.lastChild.firstChild.textContent=settings.footer
@@ -51,7 +52,17 @@ export function previewPages(host,editor,settings){
       range.setStart(a.node,a.node.length+from-a.end)
       range.setEnd(b.node,b.node.length+to-b.end)
       const fragment=block.cloneNode(false)
-      fragment.append(range.cloneContents())
+      // A range entirely inside a mark omits its common ancestors.
+      let contents=range.cloneContents()
+      let parent=range.commonAncestorContainer
+      if(parent.nodeType===Node.TEXT_NODE)parent=parent.parentNode
+      while(parent&&parent!==block){
+        const wrapper=parent.cloneNode(false)
+        wrapper.append(contents)
+        contents=wrapper
+        parent=parent.parentNode
+      }
+      fragment.append(contents)
       return fragment
     }
     const text=block.textContent
