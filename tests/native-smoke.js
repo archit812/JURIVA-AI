@@ -309,16 +309,55 @@
       search.value='DLHC010991802024'
       document.querySelector('#law-form .primary').click()
       await see('[data-key$="DLHC010991802024_1_2024-12-30.pdf"]')
+      const target=await see('#law-case')
+      target.selectedIndex=1
+      target.dispatchEvent(new Event('change'))
       await progress('loading public PDF')
       document.querySelector('#law-open').click()
       const img=await see('.law-pdf img')
-      for(let k=0;k<300&&img.hidden&&document.querySelector('.law-pdf p')?.textContent.startsWith('Loading');k++)await pause()
+      for(let k=0;k<300&&img.hidden&&/^(Loading|Opening)/.test(document.querySelector('.law-pdf p')?.textContent);k++)await pause()
       if(img.hidden)throw Error('Court PDF failed: '+document.querySelector('.law-pdf p')?.textContent)
       await progress('decoding page')
       await Promise.race([img.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('PDF image timeout')),6000))])
       if(!img.naturalWidth)throw Error('No rendered court page')
+      const text=(await see('.law-pdf .source-page')).textContent
+      if(!text||text.startsWith('No extractable'))throw Error('Missing judgment text')
+      const quote=await see('.law-pdf textarea')
+      quote.value='intentionally absent quote xyz'
+      const keep=await see('#keep-quote')
+      keep.click()
+      const result=await see('#check-status')
+      if(!result.textContent.startsWith('Unresolved'))throw Error(result.textContent||'Mismatch accepted')
+      quote.value=text.slice(0,80)
+      keep.click()
+      for(let k=0;k<60&&!result.textContent.startsWith('Saved to');k++)await pause()
+      if(!result.textContent.startsWith('Saved to'))throw Error('Passage save failed '+result.textContent)
       document.querySelector('#law-close').click()
-      await progress('rendered public PDF')
+      await progress('checked public PDF and saved quote')
+      document.querySelectorAll('.law-modes button')[3].click()
+      ;(await see('.text-query input')).value=quote.value
+      document.querySelector('.text-query button').click()
+      await see('.passage-hits button')
+      try{
+        const scores=await invoke('research_distances',{items:['a court decision','a court decision','a field of flowers']})
+        if(scores.length!==2||!(scores[0]<scores[1]))throw Error('Invalid semantic comparison')
+        await progress('local semantic comparison passed')
+      }catch(e){
+        if(!String(e).includes('unavailable on this Mac'))throw e
+        await progress('semantic model unavailable')
+      }
+      await progress('checking government PDF')
+      const table=new Uint8Array(await invoke('research_pdf',{key:'act:BSAmap'}))
+      const pages=await invoke('read_pdf',table)
+      if(!pages[8]?.trim())throw Error('Missing comparison text')
+      await progress('read government PDF')
+      const large=new Uint8Array(await invoke('research_pdf',{key:'year=2017/english/2017_10_569_999_EN.pdf'}))
+      const longText=await invoke('read_pdf',large,{headers:{'x-research':'1'}})
+      if(longText.length<=250||!longText[250].trim())throw Error('Long text extraction failed')
+      await progress('read '+longText.length+' judgment pages')
+      const ref=await invoke('research_web',{index:4})
+      if(!ref||new URL(ref.url).hostname!=='lawcommissionofindia.nic.in'||!ref.text.trim())throw Error('Web research capture failed')
+      await progress('isolated public website capture passed')
     }
     location.hash='case/demo-1/chat'
     await see('#question')

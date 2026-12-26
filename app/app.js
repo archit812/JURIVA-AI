@@ -337,7 +337,7 @@ function contents() {
         ${c.archived?'':action(key==='research'?key:'studio','pen',key==='research'?'Edit research':'Edit draft','icon',r.id)}</div>
       ${r.source?`<p>${esc(r.source)}</p>`:''}
       <div class="copy">${esc(r.text)}</div>
-      ${key==='research'&&desk.desktop&&r.courtKey?'<a class="btn" href="#tool/research/'+esc(c.id)+'/courts/'+esc(r.id)+'">View court record</a>':''}
+      ${key==='research'&&desk.desktop&&(r.courtKey||r.evidence?.key)?'<a class="btn" href="#tool/research/'+esc(c.id)+'/courts/'+esc(r.id)+'">'+(r.courtKey?'View court record':'View source')+'</a>':''}
       ${key==='drafts'?`<div class="draft-actions">${action('export-draft','download','Download .txt','flat',r.id)}${action('export-pdf','doc-text',r.document&&!c.archived?'Print / PDF':'Export PDF','flat',r.id)}</div>`:''}</article>`).join('') ||
       (q?'<p class="hint">No matching entries.</p>':'')
   }
@@ -446,7 +446,7 @@ function renderView(invoiceFilter) {
     document.title='Juriva · Legal research'
     if(route()[3]==='courts'&&(!source||origin)){
       document.title='Juriva · Indian courts'
-      const preset=cases.find(c=>c.id===source)?.research?.find(r=>r.id===route()[4])?.courtKey
+      const preset=cases.find(c=>c.id===source)?.research?.find(r=>r.id===route()[4])
       return mountLaw($('main'),cases,origin,modal,async item=>{
         await save(item)
         cases=await allCases()

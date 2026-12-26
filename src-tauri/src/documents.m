@@ -67,10 +67,10 @@ char *juriva_pdf(const char *name, const char *body) {
     }
 }
 
-char *juriva_read(const unsigned char *bytes, size_t length) {
+char *juriva_read(const unsigned char *bytes, size_t length, size_t maxPages) {
     @autoreleasepool {
         PDFDocument *doc = [[PDFDocument alloc] initWithData:[NSData dataWithBytes:bytes length:length]];
-        if (!doc || doc.isLocked || !doc.allowsCopying || !doc.pageCount || doc.pageCount>250) return NULL;
+        if (!doc || doc.isLocked || !doc.allowsCopying || !doc.pageCount || doc.pageCount>maxPages) return NULL;
         NSMutableArray *pages = [NSMutableArray array];
         NSUInteger total=0;
         for (NSUInteger i=0;i<doc.pageCount;i++) {

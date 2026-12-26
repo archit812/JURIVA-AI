@@ -548,3 +548,37 @@ dialog.law-pdf[open]{width:min(94vw,1080px);max-width:94vw;max-height:92vh;overf
 .law-pdf p{font-size:13px;margin-bottom:12px}
 @media(max-width:780px){.law-library .find-list{max-height:320px}.law-library .research-find input{min-width:0}}
 .law-credits{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+
+/* Research tools share the court workspace and case selector. */
+.law-modes,.text-query,.law-links>div{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.law-modes{border-bottom:1px solid #ffffff16;padding:0 0 12px}
+.law-modes button{background:transparent;border-color:transparent;box-shadow:none;color:#b4b5c0}
+.law-modes button:is(:hover,[aria-pressed=true]){background:#ffffff12;color:white}
+.law-modes button,#law-panel button,.law-pdf button{font-size:13px;min-height:34px;padding:7px 11px}
+#law-panel h2{font-size:18px;margin:24px 0 8px}
+#law-panel p,.source-grid p{font-size:13px;line-height:1.55;color:#b7bac5;margin:10px 0}
+#law-panel :is(input,textarea,select),.source-grid :is(input,textarea,select){font-size:14px;min-width:0;max-width:100%;margin:6px 0}
+#law-panel textarea,.source-grid textarea,.source-grid aside>input,.source-grid select{width:100%;display:block}
+.law-books{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:8px;margin:16px 0}
+.law-books button,.citations button,.passage-hits button,#law-panel div>button{white-space:normal;text-align:left;overflow-wrap:anywhere}
+.law-books button,.citations button,.passage-hits button{display:block;width:100%;background:#1c1e23;box-shadow:none;border:1px solid #ffffff14}
+.law-books button:hover,.citations button:hover,.passage-hits button:hover{background:#252831}
+.law-books small{display:block;color:#b0b3bd;margin-top:6px}
+.law-links button{min-width:132px}
+.citations section{padding:16px 0;border-top:1px solid #ffffff14;overflow-wrap:anywhere}
+.citations button,.passage-hits button{margin-top:6px}
+.web-reference label{display:block;margin:12px 0}
+.web-reference input{display:block;width:100%}
+.web-reference .primary{margin-top:12px}
+dialog.law-pdf[open]{width:min(94vw,1280px)}
+.law-pdf .row{z-index:2}
+.law-pdf .row input{width:84px}
+.law-pdf [hidden]{display:none!important}
+.source-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(360px,1fr);gap:20px;align-items:start}
+.source-grid aside{min-width:0;overflow-wrap:anywhere}
+.source-grid pre,#law-panel pre{position:relative;white-space:pre-wrap;user-select:text;max-height:32vh;overflow:auto;overflow-wrap:anywhere;padding:14px;background:#101114;font:15px/1.6 Georgia,serif;border-radius:6px}
+.source-grid mark{color:#292215;background:#f2dfa8}
+.text-query input{flex:1 1 160px}
+.text-query select{width:auto;flex:0 1 auto}
+.passage-hits{max-height:32vh;overflow:auto}
+@media(max-width:870px){.source-grid{grid-template-columns:minmax(0,1fr)}.source-grid>div:first-child{max-height:45vh;overflow:auto}}

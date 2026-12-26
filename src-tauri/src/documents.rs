@@ -5,7 +5,7 @@ mod apple {
     use std::ffi::{c_char, CStr, CString};
     extern "C" {
         fn juriva_pdf(title: *const c_char, body: *const c_char) -> *mut c_char;
-        fn juriva_read(bytes: *const u8, len: usize) -> *mut c_char;
+        fn juriva_read(bytes: *const u8, len: usize, max_pages: usize) -> *mut c_char;
         fn free(ptr: *mut std::ffi::c_void);
     }
     // The Objective-C bridge returns null or a strdup allocation.
@@ -28,8 +28,12 @@ mod apple {
             .map_err(|_| "Could not create PDF.".into())
     }
     pub fn pages(data: &[u8]) -> Result<Vec<String>, String> {
-        let json=unsafe{take(juriva_read(data.as_ptr(),data.len()))}
-            .ok_or("Could not read PDF. Use an unlocked, copyable PDF up to 250 pages and 1.5 million characters.")?;
+        read_pages(data, 250)
+    }
+    pub(super) fn read_pages(data: &[u8], max_pages: usize) -> Result<Vec<String>, String> {
+        let json = unsafe { take(juriva_read(data.as_ptr(), data.len(), max_pages)) }.ok_or(
+            "Could not read PDF. Use an unlocked, copyable PDF within page and text limits.",
+        )?;
         serde_json::from_str(&json).map_err(|_| "Invalid PDF text.".into())
     }
 }
@@ -46,9 +50,17 @@ pub async fn read_pdf(
     if let InvokeBody::Raw(bytes) = request.body() {
         if !bytes.is_empty() && bytes.len() <= 25 * 1024 * 1024 {
             let data = bytes.clone();
-            return tauri::async_runtime::spawn_blocking(move || pages(&data))
-                .await
-                .map_err(|_| "PDF reader stopped.")?;
+            // The research reader can open longer judgments without increasing the text limit.
+            let research = request.headers().contains_key("x-research");
+            return tauri::async_runtime::spawn_blocking(move || {
+                if research {
+                    apple::read_pages(&data, 1000)
+                } else {
+                    pages(&data)
+                }
+            })
+            .await
+            .map_err(|_| "PDF reader stopped.")?;
         }
     }
     Err("Use a PDF up to 25 MB on macOS.".into())

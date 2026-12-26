@@ -17,15 +17,13 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 SC = "https://indian-supreme-court-judgments.s3.ap-south-1.amazonaws.com"
 HC = "https://indian-high-court-judgments.s3.ap-south-1.amazonaws.com"
-BENCHES = {"sikkimhc_pg": ("11_24", "Sikkim"), "meghalaya": ("17_21", "Meghalaya"),
-           "dhcdb": ("7_26", "Delhi")}
-
+BENCHES = json.loads((ROOT / "app/law-sources.json").read_text())["courts"]
 
 def sources():
-    for year in range(1950, 2026):
+    for year in range(1950, 2027):
         yield f"sc{year}", SC, f"year={year}", "english/"
-    for bench, (code, _) in BENCHES.items():
-        yield bench, HC, f"year=2024/court={code}/bench={bench}", ""
+    for folder in BENCHES:
+        yield folder.split("bench=")[1], HC, folder, ""
 
 
 def download(url, dest):
@@ -76,7 +74,7 @@ def build(inventory):
     skipped = 0
     for name, host, folder, suffix in sources():
         sc = host == SC
-        court = "India" if sc else BENCHES[name][1]
+        court = "India" if sc else BENCHES[folder]
         query = "title, judge, description, decision_date, cnr, " + (
             "path, citation, case_id" if sc else "pdf_link, '', ''")
         data = duckdb.read_parquet(str(CACHE / f"{name}.parquet")).project(query)
@@ -98,7 +96,7 @@ def build(inventory):
                 citation = title.split(" of ")[0] if " of " in title else ""
             rows[filename] = [court, day, title, citation, neutral, cnr, judge, link, tags]
     values = sorted(rows.values(), key=lambda r: (r[1], r[7]), reverse=True)
-    if len(values) < 80000 or {r[0] for r in values} != {"India","Sikkim","Delhi","Meghalaya"}:
+    if len(values) < 160000 or {r[0] for r in values} != {"India", *BENCHES.values()}:
         raise ValueError("Unexpected coverage. Check metadata and PDF listings.")
     # Reusing an old download must never advance the coverage date.
     checked = min(dt.date.fromtimestamp(path.stat().st_mtime)

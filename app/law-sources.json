@@ -1,0 +1,181 @@
+{
+  "acts": {
+    "BNS": {
+      "title": "Bharatiya Nyaya Sanhita, 2023",
+      "edition": "Gazette · as enacted",
+      "url": "https://www.mha.gov.in/files/whats_new_documents/250883_english_01042024.pdf"
+    },
+    "BNSS": {
+      "title": "Bharatiya Nagarik Suraksha Sanhita, 2023",
+      "edition": "Gazette · as enacted",
+      "url": "https://www.mha.gov.in/files/documents/250884_2english_01042024.pdf"
+    },
+    "BSA": {
+      "title": "Bharatiya Sakshya Adhiniyam, 2023",
+      "edition": "Gazette · as enacted",
+      "url": "https://www.mha.gov.in/files/whats_new_documents/250882_english_01042024.pdf"
+    },
+    "IPC": {
+      "title": "Indian Penal Code, 1860",
+      "edition": "Historical · NCW copy",
+      "url": "https://cdn.ncw.gov.in/wp-content/uploads/2022/12/THEINDIANPENALCODE1860_0.pdf"
+    },
+    "CrPC": {
+      "title": "Code of Criminal Procedure, 1973",
+      "edition": "Historical · Maharashtra Police copy",
+      "url": "https://www.mahapolice.gov.in/uploads/acts_rules/TheCodeOfCriminalProcedure1973.pdf"
+    },
+    "IEA": {
+      "title": "Indian Evidence Act, 1872",
+      "edition": "Historical · UP Police copy",
+      "url": "https://uppolice.gov.in/site/writereaddata/siteContent/acts/202202171236288033TheIndianEvidenceAct1872.pdf"
+    },
+    "MRC": {
+      "title": "Maharashtra Rent Control Act, 1999",
+      "edition": "State Act · Maharashtra",
+      "url": "https://maharashtra.gov.in/Upload/PDF/THE_MAHARASHTRA_RENT_CONTROL_ACT.pdf"
+    },
+    "notification": {
+      "title": "S.O. 848(E) · BNSS",
+      "edition": "Home Affairs notification · 23 February 2024",
+      "url": "https://egazette.gov.in/WriteReadData/2024/252354.pdf"
+    },
+    "BNSmap": {
+      "title": "BNS and IPC",
+      "edition": "BPR&D correspondence table",
+      "url": "https://bprd.mha.gov.in/uploads/pdf/COMPARISON%20SUMMARY%20BNS%20to%20IPC%20.pdf"
+    },
+    "BNSSmap": {
+      "title": "BNSS and CrPC",
+      "edition": "BPR&D correspondence table",
+      "url": "https://bprd.mha.gov.in/uploads/pdf/Comparison%20summary%20BNSS%20to%20CrPC.pdf"
+    },
+    "BSAmap": {
+      "title": "BSA and IEA",
+      "edition": "BPR&D correspondence table",
+      "url": "https://bprd.mha.gov.in/uploads/pdf/Comparison%20Summary%20BSA%20to%20IEA.pdf"
+    }
+  },
+  "links": [
+    [
+      "IPC",
+      "300",
+      70,
+      "BNS",
+      "101",
+      32,
+      11
+    ],
+    [
+      "IPC",
+      "302",
+      72,
+      "BNS",
+      "103(1)",
+      34,
+      11
+    ],
+    [
+      "IPC",
+      "307",
+      72,
+      "BNS",
+      "109",
+      34,
+      12
+    ],
+    [
+      "CrPC",
+      "438",
+      92,
+      "BNSS",
+      "482",
+      146,
+      35
+    ],
+    [
+      "CrPC",
+      "482",
+      99,
+      "BNSS",
+      "528",
+      156,
+      38
+    ],
+    [
+      "IEA",
+      "65B",
+      34,
+      "BSA",
+      "63",
+      22,
+      6
+    ],
+    [
+      "IEA",
+      "101",
+      45,
+      "BSA",
+      "104",
+      32,
+      9
+    ]
+  ],
+  "web": [
+    [
+      "India Code · Acts and amendments",
+      "https://indiacode.gov.in/"
+    ],
+    [
+      "eGazette · notifications",
+      "https://egazette.gov.in/"
+    ],
+    [
+      "Supreme Court · rules",
+      "https://www.sci.gov.in/supreme-court-rules/"
+    ],
+    [
+      "NCLAT · tribunal decisions",
+      "https://nclat.nic.in/display-board/judgement_details"
+    ],
+    [
+      "Law Commission · reports",
+      "https://lawcommissionofindia.nic.in/law-commission-reports/"
+    ],
+    [
+      "RBI · notifications",
+      "https://www.rbi.org.in/scripts/FS_Notification.aspx?fnn=2764"
+    ],
+    [
+      "SEBI · regulations and circulars",
+      "https://www.sebi.gov.in/"
+    ],
+    [
+      "Ministry of Home Affairs",
+      "https://www.mha.gov.in/"
+    ],
+    [
+      "Search the web · DuckDuckGo",
+      "https://duckduckgo.com/"
+    ]
+  ],
+  "courts": {
+    "year=2024/court=14_25/bench=manipurhc_pg": "Manipur",
+    "year=2024/court=16_20/bench=thcnc": "Tripura",
+    "year=2024/court=1_12/bench=jammuhc": "Jammu & Kashmir and Ladakh",
+    "year=2024/court=1_12/bench=kashmirhc": "Jammu & Kashmir and Ladakh",
+    "year=2024/court=23_23/bench=mphc_db_gwl": "Madhya Pradesh",
+    "year=2024/court=23_23/bench=mphc_db_ind": "Madhya Pradesh",
+    "year=2024/court=23_23/bench=mphc_db_jbp": "Madhya Pradesh",
+    "year=2024/court=24_17/bench=gujarathc": "Gujarat",
+    "year=2024/court=5_15/bench=ukhcucis_pg": "Uttarakhand",
+    "year=2024/court=27_1/bench=hcbgoa": "Bombay at Goa",
+    "year=2024/court=18_6/bench=arghccis": "Gauhati",
+    "year=2024/court=18_6/bench=azghccis": "Gauhati",
+    "year=2024/court=18_6/bench=nlghccis": "Gauhati",
+    "year=2024/court=18_6/bench=asghccis": "Gauhati",
+    "year=2024/court=11_24/bench=sikkimhc_pg": "Sikkim",
+    "year=2024/court=17_21/bench=meghalaya": "Meghalaya",
+    "year=2024/court=7_26/bench=dhcdb": "Delhi"
+  }
+}

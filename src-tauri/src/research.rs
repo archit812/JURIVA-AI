@@ -7,6 +7,12 @@ const LIMIT: usize = 25 * 1024 * 1024;
 // Accept only public archive keys. Neither a host nor a query string comes from the webview.
 fn source(key: &str) -> Result<String, String> {
     let invalid = "Unknown court document.";
+    if let Some(id) = key.strip_prefix("act:") {
+        return catalogue()["acts"][id]["url"]
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| invalid.into());
+    }
     let (prefix, file) = key.rsplit_once('/').ok_or(invalid)?;
     let stem = file.strip_suffix(".pdf").ok_or(invalid)?;
     if stem.is_empty()
@@ -23,18 +29,24 @@ fn source(key: &str) -> Result<String, String> {
     {
         if year.len() == 4
             && year.bytes().all(|b| b.is_ascii_digit())
-            && ("1950"..="2025").contains(&year)
+            && ("1950"..="2026").contains(&year)
             && stem.ends_with("_EN")
         {
             return Ok(format!("{SC}{key}"));
         }
     }
-    match prefix {
-        "year=2024/court=7_26/bench=dhcdb"
-        | "year=2024/court=17_21/bench=meghalaya"
-        | "year=2024/court=11_24/bench=sikkimhc_pg" => Ok(format!("{HC}{key}")),
-        _ => Err(invalid.into()),
+    if catalogue()["courts"].get(prefix).is_some() {
+        return Ok(format!("{HC}{key}"));
     }
+    Err(invalid.into())
+}
+
+fn catalogue() -> &'static serde_json::Value {
+    static ITEMS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+    ITEMS.get_or_init(|| {
+        serde_json::from_str(include_str!("../../app/law-sources.json"))
+            .expect("Invalid bundled catalogue")
+    })
 }
 
 #[tauri::command]
@@ -67,6 +79,83 @@ pub async fn research_pdf(
     Ok(tauri::ipc::Response::new(pdf))
 }
 
+#[cfg(target_os = "macos")]
+fn native_research(input: String, web: bool) -> Result<serde_json::Value, String> {
+    use std::ffi::{c_char, CStr, CString};
+    extern "C" {
+        fn juriva_research_web(start: *const c_char) -> *mut c_char;
+        fn juriva_distances(input: *const c_char) -> *mut c_char;
+        fn free(ptr: *mut std::ffi::c_void);
+    }
+    let input = CString::new(input).map_err(|_| "Invalid input.")?;
+    let result = unsafe {
+        if web {
+            juriva_research_web(input.as_ptr())
+        } else {
+            juriva_distances(input.as_ptr())
+        }
+    };
+    if result.is_null() {
+        return if web {
+            Ok(serde_json::Value::Null)
+        } else {
+            Err("English sentence embeddings are unavailable on this Mac. Try exact search.".into())
+        };
+    }
+    let data = unsafe { serde_json::from_slice(CStr::from_ptr(result).to_bytes()) };
+    unsafe { free(result.cast()) }
+    data.map_err(|_| "Invalid reader response.".into())
+}
+
+async fn research_call(
+    vault: &crate::vault::Managed,
+    input: String,
+    web: bool,
+) -> Result<serde_json::Value, String> {
+    #[cfg(target_os = "macos")]
+    {
+        let session = vault.export_session()?;
+        let data = tauri::async_runtime::spawn_blocking(move || native_research(input, web))
+            .await
+            .map_err(|_| "Reader interrupted.")??;
+        if vault.export_session()? != session {
+            return Err("Reopen research in your current session.".into());
+        }
+        Ok(data)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (vault, input, web);
+        Err("Open research on macOS.".into())
+    }
+}
+
+#[tauri::command]
+pub async fn research_web(
+    vault: tauri::State<'_, crate::vault::Managed>,
+    index: usize,
+) -> Result<serde_json::Value, String> {
+    let url = catalogue()["web"][index][1]
+        .as_str()
+        .ok_or("Unknown research source.")?;
+    research_call(&vault, url.into(), true).await
+}
+
+#[tauri::command]
+pub async fn research_distances(
+    vault: tauri::State<'_, crate::vault::Managed>,
+    items: Vec<String>,
+) -> Result<serde_json::Value, String> {
+    if !(2..=33).contains(&items.len())
+        || items
+            .iter()
+            .any(|text| text.trim().is_empty() || text.len() > 4096)
+    {
+        return Err("Use a shorter search or passage.".into());
+    }
+    research_call(&vault, serde_json::json!(items).to_string(), false).await
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -80,6 +169,11 @@ mod tests {
                 .unwrap()
                 .starts_with(HC)
         );
+        assert!(source("act:BNS")
+            .unwrap()
+            .starts_with("https://www.mha.gov.in/"));
+        assert!(source("act:../IPC").is_err());
+        assert!(source("year=2024/court=24_17/bench=gujarathc/file.pdf").is_ok());
         for key in [
             "https://example.org/a.pdf",
             "year=2017/english/../other.pdf",

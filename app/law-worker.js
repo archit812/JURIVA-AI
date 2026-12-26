@@ -10,7 +10,7 @@ function concepts(text){
   const key=' '+norm(text)+' '
   return Object.keys(topics).filter(k=>topics[k].some(alias=>key.includes(' '+alias+' ')))
 }
-async function load({bytes,map}){
+async function load({bytes,map,prior=[]}){
   topics=Object.fromEntries(Object.entries(map).map(([name,aliases])=>[name,[name,...aliases].map(norm)]))
   const compressed=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
   const data=await new Response(compressed).json()
@@ -27,7 +27,8 @@ async function load({bytes,map}){
     for(const t of proper(title))frequency.set(t,(frequency.get(t)||0)+1)
     return {title:norm(title),cite:[cite,neutral,cnr].map(compact),judge:norm(judge),names:judge?judge.split(/,\s*(?!CHIEF JUSTICE)/i).length:0}
   })
-  postMessage({ready:true,stats,checked:data.checked,total:rows.length})
+  const dates=Object.fromEntries(prior.map(key=>[key,rows[lookup.get(key)]?.[1]]))
+  postMessage({ready:true,stats,checked:data.checked,total:rows.length,dates})
 }
 function search({id,q,mode,court,judge,size,from,to,page=0,related,open}){
   const hits=[],terms=words(q),key=compact(q),literal=tokens(norm(q)),judges=tokens(norm(judge))
@@ -73,9 +74,24 @@ function search({id,q,mode,court,judge,size,from,to,page=0,related,open}){
   const start=page*20
   postMessage({id,count:hits.length,concepts:conceptsFound,rows:hits.slice(start,start+20).map(([i])=>rows[i])})
 }
+// A broad search may return substrings. Never use those to confirm a citation.
+function check({checks,id}){
+  const requested=new Map(checks.slice(0,60).map(citation=>[compact(citation),{citation,total:0,matches:[]}]))
+  requested.delete('')
+  for(let i=0;i<rows.length;i++){
+    for(const ref of fields[i].cite){
+      const hit=ref&&requested.get(ref)
+      if(!hit)continue
+      hit.total++
+      if(hit.total<=8)hit.matches.push(rows[i])
+    }
+  }
+  postMessage({checks:[...requested.values()],id})
+}
 self.onmessage=async({data})=>{
   try{
     if(data.bytes)await load(data)
+    else if(data.checks)check(data)
     else search(data)
   }catch{postMessage({error:true})}
 }

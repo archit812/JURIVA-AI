@@ -1,50 +1,18 @@
 import {esc} from './desk-text.js'
 import {icon} from './icons.js'
-import {native,invoke} from './native.js'
+import {native} from './native.js'
+import {createReader,laterMentions} from './research-reader.js'
+import {checks,legislation,texts,webResearch} from './research-tools.js'
 
-const court=region=>region==='India'?'Supreme Court of India':region==='Delhi'?'Delhi High Court':'High Court of '+region
+const court=region=>({
+  India:'Supreme Court of India',Delhi:'Delhi High Court',Gauhati:'Gauhati High Court',
+  'Bombay at Goa':'Bombay High Court at Goa'
+})[region]||'High Court of '+region
 const format=n=>n.toLocaleString('en-IN')
 const citation=r=>[r[4],r[3],r[5]].filter(Boolean).join(' · ')
 const source=r=>'https://indian-'+(r[0]==='India'?'supreme':'high')+'-court-judgments.s3.ap-south-1.amazonaws.com/data/pdf/'+r[7]
 const title=r=>r[2].replace(/ versus /i,' v. ')
 const fields=['q','mode','court','judge','size','from','to']
-
-async function preview(row,button){
-  button.disabled=true
-  const box=document.createElement('dialog')
-  box.className='law-pdf'
-  box.innerHTML='<div class="row"><button id="law-prev">Previous</button><span></span><button id="law-next">Next</button><button id="law-close">Close</button></div><p role="status">Loading public PDF…</p><img hidden alt="Court document page">'
-  document.body.append(box)
-  const $=s=>box.querySelector(s)
-  const prev=$('#law-prev'),next=$('#law-next'),status=$('p'),image=$('img')
-  box.onclose=()=>{box.remove();button.disabled=false}
-  $('#law-close').onclick=()=>box.close()
-  prev.disabled=next.disabled=true
-  box.showModal()
-  try{
-    const bytes=new Uint8Array(await invoke('research_pdf',{key:row[7]}))
-    let page=0
-    async function show(n){
-      if(!box.open)return
-      prev.disabled=next.disabled=true
-      try{
-        const data=await invoke('page_image',bytes,{headers:{'x-page':String(n)}})
-        if(!box.open)return
-        image.src='data:image/png;base64,'+data
-        image.hidden=false
-        page=n
-        $('span').textContent='Page '+page
-        box.scrollTop=0
-        status.textContent='Public archive copy · Later treatment unknown'
-        next.disabled=false
-      }catch{status.textContent=page?'No further page available or the page could not be rendered.':'Could not render this PDF.'}
-      prev.disabled=page<=1
-    }
-    prev.onclick=()=>show(page-1)
-    next.onclick=()=>show(page+1)
-    await show(1)
-  }catch(e){status.textContent=e.message}
-}
 
 export async function mountLaw(main,cases,origin,modal,persist,preset){
   const scope=origin.slice(1)
@@ -54,6 +22,7 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
     (scope?'<a href="#case'+origin+'/research">Back to case</a>':'')+'</div>'+
     '<div class="research-body law-library"><div class="row"><h1>Indian courts</h1><button id="coverage">Coverage & sources</button></div>'+
     '<p id="law-meta">Opening local index…</p><div id="law-coverage" hidden></div>'+
+    '<div class="law-modes" aria-label="Research tools"></div>'+
     '<form id="law-form"><div class="research-find"><label class="search">'+icon('search')+
     '<input type="search" name="q" aria-label="Search Indian courts" maxlength="240" placeholder="Party, citation, topic or question" autocomplete="off"></label>'+
     '<select name="mode" aria-label="Search method"><option value="smart">Smart search</option><option value="keyword">Keywords</option><option value="party">Party name</option><option value="citation">Citation or CNR</option></select>'+
@@ -64,6 +33,7 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
     '<label>From <input type="date" name="from"></label><label>To <input type="date" name="to"></label><button type="reset">Clear</button></div></form>'+
     '<div class="law-saves"><select id="law-case" aria-label="Save to case"></select><button id="keep-query">Save search</button>'+
     '<select id="law-history" aria-label="Saved searches"></select><button id="remove-query">Remove</button></div>'+
+    '<section id="law-panel" hidden></section>'+
     '<div class="row"><p id="law-count" role="status"></p><button id="law-back" hidden>Back to results</button></div>'+
     '<div class="research-grid"><div><section class="find-list" aria-label="Court results"></section><div class="law-nav"></div></div>'+
     '<section class="reading" aria-label="Court record" hidden></section></div></div>'
@@ -78,11 +48,40 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
   target.innerHTML=(!scope?'<option value="">Choose case to save…</option>':'')+
     targets.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.title)+'</option>').join('')
   let worker,resource,checked,request=0,ready=false,stopped=false,page=0,related='',current,previous
+  const pdf=createReader(selected,save),panel=$('#law-panel'),tabs=$('.law-modes')
+  const modes=['Courts','Citation check','Bare Acts','Opened texts','Web research']
+  let catalogue,dispose,mode=0,pending,serial=0
+  tabs.innerHTML=modes.map((name,i)=>'<button disabled aria-pressed="'+(i===0)+'">'+name+'</button>').join('')
+  function switchTo(index){
+    dispose?.()
+    dispose=pending=null
+    panel.replaceChildren()
+    mode=index
+    Array.from(tabs.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)))
+    for(const el of [form,count.parentNode,$('.research-grid'),history,$('#keep-query')])el.hidden=index!==0
+    $('#remove-query').hidden=index!==0||history.value===''
+    panel.hidden=index===0
+    if(index===1)checks(panel,selected,(checks,receive)=>{
+      pending=receive
+      worker.postMessage({checks,id:++serial})
+    },key=>{
+      switchTo(0)
+      for(const k of fields)form.elements.namedItem(k).value=k==='mode'?'smart':''
+      history.value=''
+      $('#remove-query').hidden=true
+      run(0,'',key)
+    })
+    if(index===2)legislation(panel,catalogue,pdf)
+    if(index===3)dispose=texts(panel,pdf)
+    if(index===4)dispose=webResearch(panel,catalogue,selected,save)
+  }
+  Array.from(tabs.children).forEach((b,i)=>b.onclick=()=>{if(i!==mode)switchTo(i)})
   main.closeSearch=()=>{
     stopped=true
     worker?.terminate()
     if(resource)URL.revokeObjectURL(resource)
-    document.querySelector('.law-pdf[open]')?.close()
+    dispose?.()
+    pdf.clear()
   }
   function saved(){
     const c=selected(),saved=c?.courtSearches||[]
@@ -92,7 +91,7 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
     $('#remove-query').hidden=true
     if(current)display(current)
   }
-  target.onchange=saved
+  target.onchange=()=>{saved();if(mode===1)switchTo(mode)}
   saved()
   async function save(c,changes){
     const updated=await persist({...c,...changes})
@@ -152,7 +151,34 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
       '<button id="law-similar">Related records</button>'+
       (targets.length?'<button class="primary" id="law-save" '+(c&&!already?'':'disabled')+'>'+(already?'Saved to case':'Save to case')+'</button>':'')+
       '</div><p>Open PDF requests this public document from the AWS archive. Search terms stay on this device.</p>'
-    if(native)$('#law-open').onclick=e=>preview(row,e.currentTarget)
+    if(native)$('#law-open').onclick=()=>pdf.show({key,title:title(row),citation:citation(row),date,url:source(row)})
+    if(native){
+      const mentions=document.createElement('button')
+      mentions.textContent='Check opened judgments for mentions'
+      mentions.onclick=()=>{
+        const hits=laterMentions(row,pdf.shelf.values())
+        const results=document.createElement('div')
+        results.className='passage-hits'
+        const status=document.createElement('p')
+        status.textContent=hits.length?hits.length+' possible mentions · inspect the surrounding text.':
+          'No matching citation found in later opened texts. Coverage is limited to recognized formats and readable pages.'
+        results.append(status)
+        for(const hit of hits.slice(0,50)){
+          const b=document.createElement('button')
+          b.textContent=hit.doc.title+' · p. '+hit.page+' · '+hit.term
+          b.onclick=()=>pdf.show(hit.doc,hit.page,hit.term)
+          results.append(b)
+        }
+        mentions.replaceWith(results)
+      }
+      reader.append(mentions)
+    }
+    for(const item of c?.research||[]){
+      if(item.evidence?.prior!==key)continue
+      const assessment=document.createElement('p')
+      assessment.textContent='Lawyer assessment · '+item.evidence.treatment+' · '+item.title+' · p. '+item.evidence.page
+      reader.append(assessment)
+    }
     $('#law-similar').onclick=()=>{
       if(!related)previous=page
       run(0,key)
@@ -164,7 +190,7 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
       modal('Save to case','<p>'+esc(c.title)+'</p><p>'+esc(title(row))+'</p><label>Research note<textarea name="note" maxlength="4000" rows="4"></textarea></label>',
         'Save reference',async({note})=>{
           if(stopped||c!==selected()||c.research?.some(x=>x.courtKey===key))throw Error('Check the case and try again.')
-          const entry={id:crypto.randomUUID(),courtKey:key,title:title(row).slice(0,180),source:citation(row),text:text+(note?'\n\n'+note:'')}
+          const entry={id:crypto.randomUUID(),courtKey:key,decisionDate:date,title:title(row).slice(0,180),source:citation(row),text:text+(note?'\n\n'+note:'')}
           await save(c,{research:[entry,...(c.research||[])]})
           if(!stopped)document.querySelector('#dialog-title')?.closest('dialog')?.close()
         })
@@ -186,6 +212,11 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
     }
     list.scrollTop=0
     if(rows.length)display(rows[0])
+    if(preset?.evidence&&rows[0]?.[7]===preset.evidence.key&&native){
+      const r=rows[0]
+      pdf.show({key:r[7],title:title(r),citation:citation(r),date:r[1],url:source(r)},preset.evidence.page,preset.evidence.excerpt)
+    }
+    preset=null
     $('.law-nav').innerHTML=total>20?'<button id="prev-results">Previous</button><span>Page '+(page+1)+' of '+format(Math.ceil(total/20))+'</span><button id="next-results">Next</button>':''
     if(total>20){
       $('#prev-results').disabled=!page
@@ -201,8 +232,9 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
     worker?.terminate()
   }
   try{
-    const [script,pack,topics]=await Promise.all(['law-worker.js','india-courts.bin','law-topics.json'].map(file=>fetch('./'+file)))
+    const [script,pack,topics,sources]=await Promise.all(['law-worker.js','india-courts.bin','law-topics.json','law-sources.json'].map(file=>fetch('./'+file)))
     if(!script.ok||!pack.ok||!topics.ok)throw Error()
+    catalogue=await sources.json()
     const bytes=await pack.arrayBuffer(),map=await topics.json(),js=await script.text()
     if(stopped)return
     resource=URL.createObjectURL(new Blob([js],{type:'text/javascript'}))
@@ -211,12 +243,20 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
     worker.onmessage=({data})=>{
       if(stopped)return
       if(data.error)return fail()
+      if(data.checks){
+        if(data.id===serial)pending?.(data.checks)
+        return
+      }
       if(!data.ready){
         if(data.id===request)results(data)
         return
       }
       checked=data.checked
-      $('#law-meta').textContent=format(data.total)+' documents · 4 courts · Metadata checked '+checked+' · Partial coverage'
+      // Restore decision dates for records saved by the initial index.
+      for(const c of targets)for(const r of c.research||[]){
+        if(r.courtKey&&data.dates[r.courtKey])r.decisionDate=data.dates[r.courtKey]
+      }
+      $('#law-meta').textContent=format(data.total)+' documents · '+Object.keys(data.stats).length+' courts · Metadata checked '+checked+' · Partial coverage'
       coverage.innerHTML=Object.entries(data.stats).map(([region,s])=>{
         form.elements.namedItem('court').add(new Option(court(region),region))
         return '<p>'+esc(court(region))+' · '+format(s.count)+' documents · '+s.oldest+' to '+s.newest+' · '+format(s.tagged)+' with topic hints</p>'
@@ -231,10 +271,20 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
         try{details.textContent=await (await fetch('./court-sources.txt')).text()}catch{details.textContent='Source credits unavailable.'}
       }
       ready=true
+      for(const b of tabs.children)b.disabled=false
       form.querySelector('button').disabled=false
       saved()
-      run(0,'',preset)
+      const key=preset?.courtKey||preset?.evidence?.key
+      if(key?.startsWith('act:')){
+        const act=catalogue.acts[key.slice(4)]
+        if(act){
+          switchTo(2)
+          if(native)pdf.show({...act,key},preset.evidence.page,preset.evidence.excerpt)
+        }
+        run()
+      }else run(0,'',key)
     }
-    worker.postMessage({bytes,map},[bytes])
+    const prior=[...new Set(targets.flatMap(c=>(c.research||[]).map(r=>r.courtKey).filter(Boolean)))]
+    worker.postMessage({bytes,map,prior},[bytes])
   }catch{fail()}
 }
