@@ -5,6 +5,7 @@ from pathlib import Path
 from shutil import copyfile
 import argparse
 import gzip
+import subprocess
 
 root = Path(__file__).resolve().parent
 app = root / "app"
@@ -12,6 +13,19 @@ app = root / "app"
 
 def prepare():
     packages = root / "node_modules"
+    if (packages / "esbuild").is_dir():
+        subprocess.run(["node", "-e", """require('esbuild').buildSync({
+          entryPoints:['editor-vendor.mjs'], minify:true, format:'esm',
+          bundle:true, outfile:'app/vendor/editor.js'
+        })"""], cwd=root, check=True)
+        copyfile(packages / "prosemirror-view/style/prosemirror.css", app / "vendor/editor.css")
+        licenses = sorted(packages.glob("prosemirror-*/LICENSE")) + [
+            packages / name / "LICENSE" for name in ("orderedmap", "rope-sequence", "w3c-keyname")]
+        (app / "vendor/LICENSES.txt").write_text("\n".join(
+            path.parent.name + "\n" + path.read_text(encoding="utf8") for path in licenses
+        ), encoding="utf8")
+    else:
+        print("Run npm ci to enable the drafting studio.")
     core = packages / "tesseract.js-core"
     if core.is_dir():
         assets = app / "ocr"

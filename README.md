@@ -102,6 +102,17 @@ For an optional AI answer, select passages, enter a question and choose **Review
 
 See [Phase 4 verification](Phase%204%20verification.md) for the test scope and remaining limitations.
 
+### Drafting studio · Phase 5 in progress
+
+Open **Drafting → New draft** in an active case, or use the pencil on a saved draft. **Quick draft** keeps the simple text form. The studio stores formatting with the case and maintains a plain text copy for search, Case Agent and TXT downloads. Existing plain drafts remain editable.
+
+- Read extracted case files beside the document. Select text and choose **Attach selection** to ask Juriva about that excerpt. **Review** shows the outgoing question and attachment. Each request stands alone. Replies stay in the open studio and never apply edits automatically. Use fictional material.
+- The editor saves after a pause, on leaving the studio, or with Command/Ctrl + S. **Versions** keeps up to 12 snapshots per draft, including the original before editing and the copy before a restore. The native recovery slot holds plain text until a successful save. A conflicting case revision blocks the save. Copy your edits before leaving if the warning appears.
+- Use page layout to set margins, headers, footers and page numbers. **Preview** paginates the continuous editor for A4 printing. Use the print dialog to save a PDF where supported. Keep individual list items and table rows within one page. The older PDF exporter for plain drafts and archived cases uses plain text.
+- Run `npm ci` and `python3 serve.py --prepare` for the local editor bundle. With the preview running, `node tests/studio.cjs` exercises editing, autosave, restore, AI scope, resizing, pagination and stale writes using fictional data.
+
+Tracked AI revisions, guided templates, the clause library and DOCX export are pending.
+
 ### Case Agent
 
 Open a case and select **Case Agent**. Add files in **Documents**. Choose a skill or write an instruction. Select the relevant notes, research, drafts or file sections. **Build template** copies records into a local outline. It does not interpret instructions. **Review AI task** previews the material before sending it.

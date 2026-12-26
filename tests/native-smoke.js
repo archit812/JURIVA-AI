@@ -134,6 +134,24 @@
       for(let k=0;k<50&&document.querySelector('dialog[open]');k++)await pause()
       if((await vault('working_list',{space:'personal'})).length)throw Error('Stale draft')
       if(!(await storage.allCases()).some(c=>c.drafts?.[0]?.text==='A fictional unsaved draft'))throw Error('Draft was not saved')
+      location.hash='case/'+record.id+'/drafts'
+      ;(await see('#drafts [data-action="studio"]')).click()
+      const rich=await see('.studio .ProseMirror')
+      if(rich.textContent!=='A fictional unsaved draft')throw Error('Plain text import failed')
+      const title=await see('.studio-heading input')
+      title.value='Revised fictional draft'
+      title.dispatchEvent(new Event('input',{bubbles:true}))
+      const style=await see('[data-style="block"]')
+      style.value='heading'
+      style.dispatchEvent(new Event('change',{bubbles:true}))
+      for(let k=0;k<70&&document.querySelector('#studio-status').textContent!=='Saved locally';k++)await pause()
+      const updated=(await storage.allCases()).find(c=>c.id===record.id).drafts[0]
+      if(updated.title!==title.value||updated.document?.content[0]?.type!=='heading'||updated.versions[0]?.title!=='Draft test')throw Error('Native rich draft persistence failed')
+      if((await vault('working_list',{space:'personal'})).length)throw Error('Stale rich draft recovery slot')
+      ;(await see('#studio-preview')).click()
+      if(!(await see('#studio-pages h2')).textContent.includes('fictional unsaved draft'))throw Error('Native preview failed')
+      ;(await see('#studio-exit')).click()
+      for(let k=0;k<50&&document.querySelector('.studio');k++)await pause()
       location.hash='case/'+record.id+'/file/exhibits'
       ;(await see('[data-entry="add"]')).click()
       ;(await see('dialog[open] [name="number"]')).value='P-1'

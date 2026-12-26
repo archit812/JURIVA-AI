@@ -65,7 +65,8 @@ function save(c,additions,removals,completed,linked=[]){
   if(previous&&!c.archived&&!c.confidential&&previous.register?.people!==c.register?.people){
     linked=linked.concat(practiceTools.linkedEdits(c,previous,cases))
   }
-  return persist({...c,activity:[{label,at:Date.now()},...(c.activity||[])].slice(0,50)},additions,removals,completed,linked)
+  const record={...c,activity:[{label,at:Date.now()},...(c.activity||[])].slice(0,50)}
+  return persist(record,additions,removals,completed,linked).then(()=>record)
 }
 function notify(message) {
   if (dialog.open) { $('#error').textContent = message; return }
@@ -279,8 +280,10 @@ function chatPanel(c) {
 function workItems(c,key) {
   const research = key==='research'
   const note = research ? 'Save a citation, source and your findings for this case.' : 'Write and save a document for this case.'
+  const actions=research?action('research','plus','Add research'):
+    action('drafts','plus','Quick draft','flat')+action('studio','pen','New draft')
   return `<section class="card"><div class="row"><h2>${research?'Research':'Drafts'}</h2>
-    ${c.archived?'':action(key,'plus',research?'Add research':'New draft')}</div>
+    ${c.archived?'':actions}</div>
     <p class="hint">${note}</p><div id="${key}"></div></section>`
 }
 function matter(c) {
@@ -330,10 +333,10 @@ function contents() {
     if (!area) continue
     area.innerHTML = (c[key]||[]).filter(r=>matches(q,r.title,r.source,r.text)).map(r=>`<article class="entry" data-resource="${esc(r.id)}">
       <div class="row"><h3>${esc(r.title)}</h3>
-        ${c.archived?'':action(key,'pen',key==='research'?'Edit research':'Edit draft','icon',r.id)}</div>
+        ${c.archived?'':action(key==='research'?key:'studio','pen',key==='research'?'Edit research':'Edit draft','icon',r.id)}</div>
       ${r.source?`<p>${esc(r.source)}</p>`:''}
       <div class="copy">${esc(r.text)}</div>
-      ${key==='drafts'?`<div class="draft-actions">${action('export-draft','download','Download .txt','flat',r.id)}${action('export-pdf','doc-text','Export PDF','flat',r.id)}</div>`:''}</article>`).join('') ||
+      ${key==='drafts'?`<div class="draft-actions">${action('export-draft','download','Download .txt','flat',r.id)}${action('export-pdf','doc-text',r.document&&!c.archived?'Print / PDF':'Export PDF','flat',r.id)}</div>`:''}</article>`).join('') ||
       (q?'<p class="hint">No matching entries.</p>':'')
   }
 
@@ -799,7 +802,7 @@ document.addEventListener('click', event=>{
     $('.chat-modes [data-mode=ai]').click()
     return submitChat(c,c.chat[Number(id)].question,true)
   }
-  run(()=>{
+  run(async()=>{
     switch (key) {
       case 'refresh-cases':
         return allCases().then(rows=>{
@@ -848,15 +851,29 @@ document.addEventListener('click', event=>{
         dialog.querySelector('[name=text]').value=turn.answer
         return
       }
+      case 'export-pdf':
+      case 'studio': {
+        if(key==='export-pdf'){
+          const draft=c.drafts.find(item=>item.id===id)
+          if(!draft?.document||c.archived){
+            const mac=native && (await chatStatus()).mac
+            if(await exportDraft(draft.title,draft.text,mac))notify('PDF saved')
+            return
+          }
+        }
+        const {openStudio}=await import('./studio.js')
+        if(current!==c)return
+        return openStudio(c,id,async(next,slot)=>{
+          const saved=await save(next,[],[],slot)
+          // Both stores advance exactly one revision. Never silently rebase onto another tab's changes.
+          const updated={...saved,revision:(next.revision||0)+1,updated:Date.now()}
+          cases=cases.map(item=>item.id===next.id?updated:item)
+          if(current?.id===next.id)current=updated
+          return updated
+        },()=>{if(current?.id===c.id)render()},key==='export-pdf')
+      }
       case 'drafts':
       case 'research': return itemForm(c,key,id)
-      case 'export-pdf': {
-        const d=c.drafts.find(item=>item.id===id)
-        return (async()=>{
-          const mac=native && (await chatStatus()).mac
-          if(await exportDraft(d.title,d.text,mac))notify('PDF saved')
-        })()
-      }
       case 'export-draft': {
         const draft = c.drafts.find(item=>item.id===id)
         return downloadBlob(new Blob([draft.text],{type:'text/plain;charset=utf-8'}),draft.title+'.txt')
@@ -898,9 +915,10 @@ function revealResource(){
   const target=Array.from(document.querySelectorAll('[data-resource]')).find(el=>el.dataset.resource===id)
   if(!target)return
   target.tabIndex=-1
+  // An occluded Mac window can suspend animation frames. Establish focus now.
+  target.focus({preventScroll:true})
   requestAnimationFrame(()=>{
     if(!target.isConnected)return
-    target.focus({preventScroll:true})
     target.scrollIntoView({block:'center'})
   })
 }
