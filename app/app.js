@@ -14,6 +14,7 @@ import {mountAgent} from './agent.js'
 import {exportDraft} from './agent-core.js'
 import {chatStatus, reviewedChat, native, invoke, exportCopy} from './native.js'
 import { research } from './research.js'
+import {mountLaw} from './law-library.js'
 import { startPreviews, demoHeader, compareColors } from './looks.js'
 import { caseAnswer } from './case-chat.js'
 import { tools, shortcuts, directory, preview } from './tools.js'
@@ -280,7 +281,7 @@ function chatPanel(c) {
 function workItems(c,key) {
   const research = key==='research'
   const note = research ? 'Save a citation, source and your findings for this case.' : 'Write and save a document for this case.'
-  const actions=research?action('research','plus','Add research'):
+  const actions=research?(desk.desktop?'<a class="btn" href="#tool/research/'+esc(c.id)+'/courts">Search Indian courts</a>':'')+action('research','plus','Add research'):
     action('drafts','plus','Quick draft','flat')+action('studio','pen','New draft')
   return `<section class="card"><div class="row"><h2>${research?'Research':'Drafts'}</h2>
     ${c.archived?'':actions}</div>
@@ -336,6 +337,7 @@ function contents() {
         ${c.archived?'':action(key==='research'?key:'studio','pen',key==='research'?'Edit research':'Edit draft','icon',r.id)}</div>
       ${r.source?`<p>${esc(r.source)}</p>`:''}
       <div class="copy">${esc(r.text)}</div>
+      ${key==='research'&&desk.desktop&&r.courtKey?'<a class="btn" href="#tool/research/'+esc(c.id)+'/courts/'+esc(r.id)+'">View court record</a>':''}
       ${key==='drafts'?`<div class="draft-actions">${action('export-draft','download','Download .txt','flat',r.id)}${action('export-pdf','doc-text',r.document&&!c.archived?'Print / PDF':'Export PDF','flat',r.id)}</div>`:''}</article>`).join('') ||
       (q?'<p class="hint">No matching entries.</p>':'')
   }
@@ -379,6 +381,7 @@ function render(invoiceFilter) {
 
 function renderView(invoiceFilter) {
   court.resetIndex(route()[1])
+  $('.research-workspace')?.closeSearch?.()
   $('.chat-panel')?.cancelChat?.()
   $('#case-agent')?.cancelAgent?.()
   dialog.close()
@@ -441,6 +444,18 @@ function renderView(invoiceFilter) {
     view='tools'
     $('#app').innerHTML=sidebar(null,origin)+'<main class="research-workspace"></main>'
     document.title='Juriva · Legal research'
+    if(route()[3]==='courts'&&(!source||origin)){
+      document.title='Juriva · Indian courts'
+      const preset=cases.find(c=>c.id===source)?.research?.find(r=>r.id===route()[4])?.courtKey
+      return mountLaw($('main'),cases,origin,modal,async item=>{
+        await save(item)
+        cases=await allCases()
+        const updated=cases.find(row=>row.id===item.id)
+        if(!updated)throw Error('Reopen this case.')
+        notify('Saved to case research')
+        return updated
+      },preset)
+    }
     research($('main'),cases,origin,modal,async item=>{
       await save(item)
       cases=await allCases()
@@ -917,6 +932,12 @@ function revealResource(){
   target.tabIndex=-1
   // An occluded Mac window can suspend animation frames. Establish focus now.
   target.focus({preventScroll:true})
+  // WebKit can return focus to the body after closing a modal and navigating
+  // in the same turn. Do not override a later selection or another dialog.
+  setTimeout(()=>{
+    if(target.isConnected&&document.activeElement===document.body&&!document.querySelector('dialog[open]'))
+      target.focus({preventScroll:true})
+  },0)
   requestAnimationFrame(()=>{
     if(!target.isConnected)return
     target.scrollIntoView({block:'center'})

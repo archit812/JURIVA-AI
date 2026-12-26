@@ -5,6 +5,7 @@ mod zoom;
 use tauri::Manager;
 mod agent;
 mod documents;
+mod research;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use tauri::ipc::{InvokeBody, Request};
@@ -99,6 +100,9 @@ fn sample_pdf() -> Result<Vec<u8>, String> {
 #[tauri::command]
 fn check_result(app: tauri::AppHandle, result: String) {
     println!("Juriva desktop check: {}", result);
+    if result.starts_with("progress:") {
+        return;
+    }
     app.exit(if result == "pass" { 0 } else { 1 });
 }
 
@@ -124,6 +128,11 @@ fn main() {
     let builder = builder
         .on_page_load(|window, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                if std::env::var_os("JURIVA_TEST_COURT_PDF").is_some() {
+                    window
+                        .eval("window.__testCourtPdf=true")
+                        .expect("Court test flag");
+                }
                 window
                     .eval(include_str!("../../tests/native-smoke.js"))
                     .expect("Smoke test failed");
@@ -143,6 +152,7 @@ fn main() {
             documents::read_pdf,
             documents::case_pages,
             documents::page_image,
+            research::research_pdf,
             documents::scan_document,
             documents::court_bundle,
             documents::court_portal,
@@ -163,6 +173,7 @@ fn main() {
         documents::read_pdf,
         documents::case_pages,
         documents::page_image,
+        research::research_pdf,
         documents::scan_document,
         documents::court_bundle,
         documents::court_portal,

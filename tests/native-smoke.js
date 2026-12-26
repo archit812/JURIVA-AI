@@ -3,6 +3,7 @@
   if(window.top!==window||window.__jurivaTest)return
   window.__jurivaTest=true
   const invoke=window.__TAURI__.core.invoke
+  const progress=stage=>invoke('check_result',{result:'progress: '+stage})
   const pause=()=>new Promise(resolve=>setTimeout(resolve,80))
   const see=async selector=>{
     for(let k=0;k<90;k++){const node=document.querySelector(selector); if(node)return node;await pause()}
@@ -16,6 +17,7 @@
   try{
     // Exercise enrollment and a new sign-in in the isolated smoke-test app.
     // Use WebCrypto independently of the Rust authenticator implementation.
+    await progress(location.pathname)
     const extra = sessionStorage.getItem('fixture-account')
     if (location.pathname.endsWith('/access/login.html')) {
       await checkBrand('.juriva-brand')
@@ -293,8 +295,31 @@
     if(!proposed.includes('supplier seeks payment')||proposed.includes('Call the client'))throw Error('Invalid proposal')
     document.querySelector('#save').click()
     await see('#drafts [data-action="export-pdf"]')
+    await progress('opening research')
     location.hash='tool/research'
     await see('.reading')
+    ;(await see('.research-body a[href$="/courts"]')).click()
+    await see('.law-library [data-index="0"]')
+    ;(await see('#law-form [name=q]')).value='2017 INSC 801'
+    ;(await see('#law-form .primary')).click()
+    await see('[data-key$="2017_10_569_999_EN.pdf"]')
+    if(!document.querySelector('#law-open'))throw Error('Missing court reader')
+    if(window.__testCourtPdf){
+      const search=document.querySelector('#law-form [name=q]')
+      search.value='DLHC010991802024'
+      document.querySelector('#law-form .primary').click()
+      await see('[data-key$="DLHC010991802024_1_2024-12-30.pdf"]')
+      await progress('loading public PDF')
+      document.querySelector('#law-open').click()
+      const img=await see('.law-pdf img')
+      for(let k=0;k<300&&img.hidden&&document.querySelector('.law-pdf p')?.textContent.startsWith('Loading');k++)await pause()
+      if(img.hidden)throw Error('Court PDF failed: '+document.querySelector('.law-pdf p')?.textContent)
+      await progress('decoding page')
+      await Promise.race([img.decode(),new Promise((_,reject)=>setTimeout(()=>reject(Error('PDF image timeout')),6000))])
+      if(!img.naturalWidth)throw Error('No rendered court page')
+      document.querySelector('#law-close').click()
+      await progress('rendered public PDF')
+    }
     location.hash='case/demo-1/chat'
     await see('#question')
     const count=document.querySelectorAll('.turn').length
@@ -307,6 +332,7 @@
     document.querySelector('[data-mode=local]').click()
     document.querySelector('[data-action=ask]').click()
     await see('.turn:nth-child('+(count+2)+')')
+    await progress('workspace search')
     // Use the native webview and its account-scoped store, including demo separation.
     document.dispatchEvent(new KeyboardEvent('keydown',{metaKey:true,key:'k',bubbles:true}))
     const finder=await see('#workspace-query')
@@ -318,6 +344,7 @@
       !choice.textContent.includes('Sharma v. Kapoor'))throw Error('Unexpected demo search results')
     finder.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}))
     const resource=await see('#docs [data-resource]')
+    await progress('document target '+resource.tabIndex+' active '+document.activeElement?.tagName)
     // A background Mac webview can retain the active element without matching :focus.
     for(let k=0;k<90 && document.activeElement!==resource;k++)await pause()
     if(document.activeElement!==resource)throw Error('Expected document focus, got '+document.activeElement?.tagName+'#'+document.activeElement?.id)
@@ -392,6 +419,7 @@
       if(!document.querySelector('#source-message')?.textContent.includes('Tesseract'))throw Error('Saved OCR missing')
       ;(await see('dialog[open] [data-action=close]')).click()
     }
+    await progress('billing')
     location.hash='billing/demo-0'
     ;(await see('.invoice [data-action=invoice-pdf]')).click()
     for(let k=0;k<70&&document.querySelector('#status')?.textContent!=='Invoice saved';k++)await pause()

@@ -29,8 +29,8 @@ export function research(main,cases,origin,modal,saveEntry){
     ${origin?`<a href="#case${origin}">Back to case</a>`:''}
     ${editable.length?`<button id="new-source" class="primary">${i('plus')}Add research</button>`:''}</div>
     <div class="research-body">
-      <div class="row"><h1>Legal research</h1><a class="example-link" href="#example/research${origin}">Judgment search preview ${i('arrow-right')}</a></div>
-      <p>Search saved case material. No live court search or citation verification.</p>
+      <div class="row"><h1>Legal research</h1><a class="btn" href="#tool/research/${esc(scope)}/courts">Search Indian courts</a><a class="example-link" href="#example/research${origin}">Judgment search preview ${i('arrow-right')}</a></div>
+      <p>Search saved case material here, or open Indian courts for the offline judgment index.</p>
       <div class="research-find">
         <label class="search">${i('search')}<input type="search" id="search" maxlength="500" placeholder="Search by keyword, case or citation" aria-label="Search saved material"></label>
         <select id="scope" aria-label="Case folder">${scope?'':'<option value="">All searchable cases</option>'}${options(available)}</select>

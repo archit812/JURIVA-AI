@@ -521,3 +521,30 @@ dialog.account-screen .return-workspace:hover {background:#1a1d2d;color:white}
 .account-summary button:first-of-type {grid-column:2}
 .account-summary button:last-of-type {grid-column:3}
 @media(max-width:780px){.account-settings .account-summary{display:block}.account-summary button{margin:12px 8px 0 0}}
+
+/* Public court index, separate from the case material search. */
+.law-library .find-list{max-height:59vh;overflow:auto;scrollbar-width:thin}
+.law-library .find-list strong,.law-library .reading h2,.law-library .reading p{overflow-wrap:anywhere}
+.law-library .reading h2{font-size:18px;line-height:1.35;margin:18px 0 8px}
+.law-library .reference{font-size:13px;margin:20px 0 16px}
+.law-library .reading .row{justify-content:flex-start;gap:10px}
+.law-library .reading .row+p{margin-top:16px}
+.law-library .law-bench{margin:18px 0;font-size:14px}
+.law-library .law-bench em{display:block;font-size:12px;color:#aaaeb8;margin-bottom:5px}
+.law-library [hidden]{display:none!important}
+.law-library #law-meta{margin-bottom:16px}
+#law-coverage{padding:12px 18px;background:#17191e;border-radius:12px;margin-bottom:18px}
+#law-coverage p{font-size:13px;margin:6px 0}
+.law-filters,.law-saves,.law-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}
+.law-library :is(.law-filters,.law-saves) :is(input,select,button),.law-library .law-nav button{font-size:13px;padding:8px 10px;min-height:36px;width:auto;max-width:100%}
+.law-library .law-saves select{max-width:min(300px,100%)}
+.law-filters label{display:flex;gap:6px;align-items:center;font-size:13px}
+.law-nav{justify-content:space-between;font-size:13px}
+#law-count{font-size:13px;margin:8px 0 14px}
+dialog.law-pdf[open]{width:min(94vw,1080px);max-width:94vw;max-height:92vh;overflow:auto;padding:0 16px 16px;background:#15161a;color:#eee}
+.law-pdf .row{position:sticky;top:0;background:#15161a;padding:14px 0;flex-wrap:wrap}
+.law-pdf img{display:block;width:100%}
+.law-pdf img[hidden]{display:none}
+.law-pdf p{font-size:13px;margin-bottom:12px}
+@media(max-width:780px){.law-library .find-list{max-height:320px}.law-library .research-find input{min-width:0}}
+.law-credits{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}

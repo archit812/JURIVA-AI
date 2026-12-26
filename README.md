@@ -119,6 +119,29 @@ Open **Drafting → New draft** in an active case, or use the pencil on a saved 
 
 **Export** offers a clean or tracked copy. Word documents contain editable text and native revision markup in tracked mode. For PDF, use **Preview PDF / Print → Print / Save PDF**. Both formats exclude review comments, chat and version history. Visible highlights and any notes written into the document body remain in the document. Read the [Phase 5 verification report](Phase%205%20verification.md) for test coverage and limits.
 
+### Indian court research · Phase 6A and 6B pilot
+
+Open **Research → Search Indian courts** in a case or from the desktop research tool. Search by party, keyword, reported citation, neutral citation or CNR. Smart search expands selected legal phrases into topic hints. Related records share topic hints or less common words in party titles. Listed judge names may be incomplete. A count of listed names is not a verified bench size.
+
+The local index contains 90,051 public metadata records linked to PDFs in the provider's archive. **Coverage & sources** shows dates, counts and gaps by court. The index is a snapshot. It does not establish current law, subsequent treatment, citation accuracy or coverage of every decision in a period.
+
+| Court | Documents | Earliest and latest listed decision dates |
+| --- | ---: | --- |
+| Supreme Court of India | 38,147 | 1950-03-14 to 2025-12-12 |
+| Delhi High Court | 50,327 | 2024-01-02 to 2024-12-30 |
+| High Court of Meghalaya | 1,446 | 2024-01-11 to 2024-12-27 |
+| High Court of Sikkim | 131 | 2024-02-20 to 2024-12-12 |
+
+Search runs on the device. **Save search** stores a query and filters in the chosen case, up to 50 per case. **Save to case** stores the selected metadata, source URL and optional note in Research. **View court record** returns to that entry. **Open PDF** contacts the archive for the selected document. The Mac app renders pages locally and limits each download to 25 MB. The browser preview opens the archive link in a separate tab.
+
+#### Sources and refresh
+
+Dattam Labs' [Indian Supreme Court Judgments](https://registry.opendata.aws/indian-supreme-court-judgments/) and [Indian High Court Judgments](https://registry.opendata.aws/indian-high-court-judgments/) were accessed on 2026-12-26 and adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The builder normalizes metadata, checks PDF listings, deduplicates filenames and derives topic hints from titles and available descriptions. PDFs and raw descriptions stay out of the index.
+
+For a new snapshot install DuckDB 1.4.4 in a Python environment and run `python3 scripts/build-india.py "$(mktemp -d)"` with curl available. The builder selects Supreme Court partitions for 1950–2025 and the three listed High Court benches for 2024. Check the dates and counts before distributing the resulting pack. Run `python3 -m unittest discover -s tests -p 'test_*.py'` and `node tests/law-library.cjs` with the preview running. The native smoke test stays offline by default. Set `JURIVA_TEST_COURT_PDF=1` to also fetch and render one public Delhi High Court PDF.
+
+Still planned for 6A and 6B are broader coverage, tribunal and legislative sources, regular updates and full-text semantic search. Citation verification is a separate phase.
+
 ### Case Agent
 
 Open a case and select **Case Agent**. Add files in **Documents**. Choose a skill or write an instruction. Select the relevant notes, research, drafts or file sections. **Build template** copies records into a local outline. It does not interpret instructions. **Review AI task** previews the material before sending it.
