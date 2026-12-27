@@ -1,3 +1,4 @@
+import {outcomeActions} from './hearing-outcome.js'
 import {esc,top} from './desk.js'
 import {icon} from './icons.js'
 import {dateLabel,matches} from './model.js'
@@ -53,6 +54,7 @@ function row(c,key,r){
     </div>
     ${r.detail?`<div class="copy">${esc(r.detail)}</div>`:''}
     ${more?`<dl>${more}</dl>`:''}
+    ${key==='hearings'?outcomeActions(c,r):''}
     ${key==='people'&&!c.archived?tool('client','Updates & receipts',c,r):''}
     ${key==='exhibits'?(r.responses||[]).map(x=>`<div class="file-response">${esc(responseText(x))}
        ${x.pleading?jump(x.pleading,1,'View pleading'):''}
@@ -121,6 +123,7 @@ export function handle(button,c,modal,save){
   if(act==='edit'||act==='add')return editEntry(c,key,id,modal,save)
   if(!record||key==='closures')return
   if(act==='toggle')return save(change(c,key,{...record,done:!record.done,updated:Date.now()}))
+  if(act==='remove'&&key==='hearings'&&c.invoices?.some(r=>r.hearingId===id))throw Error('A linked invoice must keep its hearing. Edit the hearing instead.')
   if(act==='remove')return modal('Remove '+groups[key][1]+'?',`<p>${esc(record.title)} will be removed from this case. Linked documents will stay in the folder.</p>`,'Remove',()=>save(change(c,key,record,true)))
 }
 

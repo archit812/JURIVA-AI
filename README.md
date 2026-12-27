@@ -199,6 +199,16 @@ Preparation entries remain in the case and its encrypted desktop backup. They ar
 
 See [Phase 7 verification](Phase%207%20verification.md) for tests, boundaries and limits.
 
+### Court automation, clients and finance · Phase 8 in progress
+
+**Case file → Hearings → Record hearing** shows the effect on the next listing. Keep the current listing when logging an earlier event. Leave the next date blank to clear the listing. The optional fee creates one linked unpaid invoice with the outcome in the same case save. Edit a saved hearing to add a fee later, or edit an existing unpaid fee in Billing. A billed hearing cannot be removed. Re-entering the same date and normalized title at the same time (or without a distinguishing time) is rejected. Use distinct times or outcomes for separate hearings.
+
+Use **Update [client]** on the saved hearing to review the client message. It uses the outcome title and current listing. Check the title for sensitive information. Saving an outcome does not send anything. In the desktop app the provider request is scoped to the account, case, recipient and hearing. A confirmed delivery cannot be submitted a second time through that action. External mail drafts, copied text and separately composed updates are outside that protection. A restored case is a new case and does not inherit the delivery journal.
+
+**Court diary → Calculate deadline** saves a limitation task after review. Enter the starting day, period and basis, then decide whether to adjust a closed final day using weekends or dates you supply. These are calendar-day calculations. Check the applicable rules and actual court calendar independently. **Add limitation** remains available for manual entry. Reminders currently run in the open workspace.
+
+Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
+
 ### Case Agent
 
 Open a case and select **Case Agent**. Add files in **Documents**. Choose a skill or write an instruction. Select the relevant notes, research, drafts or file sections. **Build template** copies records into a local outline. It does not interpret instructions. **Review AI task** previews the material before sending it.

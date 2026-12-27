@@ -1,3 +1,4 @@
+import {invoicePaise} from './hearing-outcome.js'
 import {esc,top} from './desk.js'
 import {dateLabel,today} from './model.js'
 import {native,invoke} from './native.js'
@@ -80,8 +81,7 @@ export function handle(key,id,cases,caseId,modal,update,notify){
     <div class="pair"><label>Amount (₹)<input name="amount" type="number" min=".01" max="999999999" step=".01" value="${row?(row.paise/100).toFixed(2):''}" required></label>
     <label>Due date<input name="due" type="date" value="${esc(row?.due||today(7))}" required></label></div>`,'Save invoice',data=>{
     if(!data.title)throw Error('Enter an invoice description.')
-    const paise=Math.round(Number(data.amount)*100)
-    if(!Number.isSafeInteger(paise)||paise<1||paise>99999999900||Number(data.amount)!==paise/100)throw Error('Enter an amount with up to two decimal places.')
+    const paise=invoicePaise(data.amount)
     const fields={title:data.title,due:data.due,paise}
     if(row)return replace({...row,...fields})
     const c=cases.find(c=>c.id===data.caseId&&!c.archived)

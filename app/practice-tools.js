@@ -1,3 +1,5 @@
+import {deadline} from './deadline.js'
+import {clientMessage} from './hearing-outcome.js'
 import {linkPerson} from './client-link.js'
 import {parseStatus,verifyMatch} from './ecourts.js'
 import {mailSettings,watchMail} from './delivery.js'
@@ -29,7 +31,7 @@ export function daily(live){
   const limits=tasksFor(live).filter(({t})=>t.category==='Limitation date')
   const due=live.filter(needsOutcome)
   return `<section class="block day-tools">
-    <div class="row"><h2>Daily review</h2><div class="day-actions">${live.length?tool('limit','Add limitation')+tool('scan','Scan document'):''}<a href="#tools">All tools →</a></div></div>
+    <div class="row"><h2>Daily review</h2><div class="day-actions">${live.length?tool('limit','Add limitation')+tool('calculate','Calculate deadline')+tool('scan','Scan document'):''}<a href="#tools">All tools →</a></div></div>
     ${due.map(c=>`<div class="row"><a href="${link(c,'hearings')}">${esc(c.title)} · ${dateLabel(c.date)}</a>${tool('outcome','Update hearing',c)}</div>`).join('')}
     <h3>Limitation dates</h3>
     ${limits.map(({c,t})=>`<a href="${link(c,'tasks')}">${esc(c.title)} · ${esc(t.title)} · ${dateLabel(t.date)}</a>`).join('')||'<p>No open limitation dates.</p>'}
@@ -38,26 +40,29 @@ export function daily(live){
   </section>`
 }
 export function remind(getCases,notify){
-  const seen=new Set()
+  let seen=new Set()
   function check(){
     if(document.hidden||$('dialog[open]')||$('#status')?.textContent)return
     const now=Date.now(),rows=getCases().filter(c=>!c.archived)
-    const pending=[]
+    const pending=[],current=new Set()
     function add(key,label){
+      current.add(key)
       if(!seen.has(key)){seen.add(key);pending.push(label)}
     }
     for(const c of rows){
       if(!c.date)continue
       const delta=Date.parse(c.date+'T'+(c.time||'09:00'))-now
-      const id=c.id+c.date+c.time
+      const id=JSON.stringify(['listing',c.id,c.date,c.time])
       if(c.date===today()&&(!c.time||delta>0&&delta<=1800000))add(id,'Hearing · '+c.title+' · '+(c.time||'All day'))
       if(needsOutcome(c)&&c.date>=today(-7))add('post'+id,'Record hearing outcome · '+c.title)
     }
     for(const {c,t} of tasksFor(rows)){
       if(t.date!==today())continue
       const minutes=t.time?(Date.parse(t.date+'T'+t.time)-now)/60000:0
-      if(minutes<=30)add(c.id+t.id+t.date+t.time,(t.time?'Due '+t.time:'Due today')+' · '+t.title)
+      if(minutes<=30)add(JSON.stringify(['task',c.id,t.id,t.date,t.time]),(t.time?'Due '+t.time:'Due today')+' · '+t.title)
     }
+    // Keep only currently due alerts. Reinstating a cancelled slot can alert again.
+    seen=current
     if(pending.length)notify(pending.length===1?pending[0]:pending.length+' reminders · Open Court diary')
   }
   setTimeout(check,1500)
@@ -145,12 +150,12 @@ function response(c,r,modal,commit,id){
       return commit(change(c,'exhibits',{...r,responses,updated:Date.now()}))
     })
 }
-function client(c,r,modal,commit){
+function client(c,r,modal,commit,hearing){
   const receipts=(c.invoices||[]).filter(i=>i.paid)
   const maxDate=`max="${today()}"`
   const money=i=>(i.paise/100).toLocaleString('en-IN',{style:'currency',currency:'INR'})
-  const message=`Dear ${r.title},\n\nCase: ${c.title}\nCourt: ${c.court||'Pending'}\nNext hearing: ${c.date?scheduleText(c):'Pending'}\n\nPlease confirm receipt.`
-  modal('Updates & receipts',`<p>${esc(r.title)} · ${esc(c.title)}</p>
+  const message=hearing?clientMessage(c,hearing,r):`Dear ${r.title},\n\nCase: ${c.title}\nCourt: ${c.court||'Pending'}\nNext hearing: ${c.date?scheduleText(c):'Pending'}\n\nPlease confirm receipt.`
+  modal(hearing?'Review hearing update':'Updates & receipts',`<p>${esc(r.title)} · ${esc(c.title)}</p>
     ${field('message','Hearing update',message,'textarea')}
     <div class="row">${native?tool('compose','Open email draft',c,r):''}${tool('copy','Copy update')}</div>
     ${identity&&!demoMode?'<section class="delivery" id="delivery" aria-live="polite"></section>':''}
@@ -164,7 +169,7 @@ function client(c,r,modal,commit){
       if(ack&&(!sent||ack<sent))throw Error('Check the sent and acknowledgement dates.')
       return commit(change(c,'people',{...r,sent,ack,updated:Date.now()}))
     })
-  if($('#delivery'))watchMail($('#delivery'),c,r)
+  if($('#delivery'))watchMail($('#delivery'),c,r,hearing)
 }
 
 export async function handle(b,cases,current,{modal,commit,saveFiles,notify}){
@@ -213,6 +218,7 @@ export async function handle(b,cases,current,{modal,commit,saveFiles,notify}){
         return saveFiles(target,Array.from($('#phone-scan').files),true)
       })
   }
+  if(key==='calculate')return deadline(live,modal,commit)
   if(key==='limit'){
     editEntry(live[0],'tasks','',modal,commit,live)
     $('dialog [name=category]').value='Limitation date'
@@ -227,6 +233,11 @@ export async function handle(b,cases,current,{modal,commit,saveFiles,notify}){
   if(!c||c.archived)return
   if(key==='outcome')return editEntry(c,'hearings','',modal,commit)
   if(key==='response')return response(c,items(c,'exhibits').find(x=>x.id===row),modal,commit,b.dataset.response)
+  if(key==='hearing-client'){
+    const hearing=items(c,'hearings').find(h=>h.id===b.dataset.hearing)
+    if(!hearing||!['Client','Represented party'].includes(person?.role))throw Error('Reopen the saved hearing.')
+    return client(c,person,modal,commit,hearing)
+  }
   if(key==='client')return client(c,person,modal,commit)
   if(key==='compose'){
     if(!person.email)throw Error('Add an email in Parties or copy the update.')

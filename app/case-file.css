@@ -180,3 +180,22 @@ dialog:has(.prep-choices),dialog:has([data-page-preview]) {width:min(680px,94vw)
 @media(min-width:1161px) and (max-width:1480px){
   .desk .case-tabs a {padding-inline:7px;gap:6px;font-size:13px}
 }
+.outcome-review {display:grid;gap:12px;min-width:0}
+.outcome-review [hidden] {display:none!important}
+.outcome-review [data-listing],.outcome-review [data-message] {white-space:pre-wrap;overflow-wrap:anywhere}
+.outcome-review summary {cursor:pointer;font-size:14px}
+.outcome-review [data-message] {margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:8px}
+.outcome-actions {flex-wrap:wrap;gap:10px;font-size:13px}
+.outcome-actions button {white-space:normal;overflow-wrap:anywhere}
+dialog:has(.outcome-review) {width:min(660px,94vw)}
+.deadline-preview {white-space:pre-wrap;font-size:13px;color:var(--muted);padding:12px 14px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+.deadline-preview::first-line {font-size:16px;font-weight:600;color:var(--text)}
+.date-options:not([hidden]) {display:grid;gap:12px}
+.hearing-fields,.hearing-next,.deadline-fields,.deadline-check{display:grid;gap:14px;min-width:0;align-content:start}
+.deadline-check h3{font-size:16px}
+@media(min-width:920px){
+  .desk dialog:has(.deadline-fields),.desk dialog:has(.hearing-fields){width:min(910px,94vw);max-width:94vw}
+  dialog .fields:has(.deadline-fields),dialog .fields:has(.hearing-fields){grid-template-columns:1fr 1fr;gap:26px}
+  .hearing-next,.deadline-check{border-left:1px solid var(--line);padding-left:24px}
+  .hearing-next .record-more{border-top:0;padding-top:0}
+}

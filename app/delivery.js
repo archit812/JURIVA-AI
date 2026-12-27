@@ -30,9 +30,10 @@ const labels={accepted:'Accepted by provider',sent:'Sent · awaiting delivery',d
   suppressed:'Suppressed',delivery_delayed:'Delayed',unconfirmed:'Delivery unconfirmed',queued:'Queued',
   rejected:'Rejected · check sender and recipient',complained:'Complaint received',canceled:'Cancelled',scheduled:'Scheduled'}
 
-export function watchMail(root,c,person){
+export function watchMail(root,c,person,hearing){
   const dialog=root.closest('dialog')
   const params={cid:c.id,pid:person.id}
+  if(hearing)Object.assign(params,{hearing:hearing.id,revision:c.revision})
   const input=dialog.querySelector('[name=message]')
   const recipient=(person.email||'').trim().toLowerCase()
   const active=()=>dialog.open&&root.isConnected
@@ -52,6 +53,8 @@ export function watchMail(root,c,person){
         <p>Send this text and the addresses to Resend? No attachments are included.</p>
         <button type="button" class="primary" data-mail="send">Confirm and send</button>
         <button type="button" data-mail="cancel">Back</button></div>`:
+      hearing&&messages.length?`<p>This hearing already has a delivery record for this client. Use Updates &amp; receipts for a separate correction.</p>
+        ${oldest?'<button type="button" data-mail="retry">Review unconfirmed retry</button>':''}`:
       `<button type="button" data-mail="review">Review email</button>
         ${oldest?'<button type="button" data-mail="retry">Review unconfirmed retry</button>':''}`}
       ${messages.length?`<p>Provider delivery and client acknowledgement are recorded separately.</p>
@@ -88,11 +91,11 @@ export function watchMail(root,c,person){
     if(act==='cancel')draft=null
     if(act==='review'){
       if(!input.value.trim())return render('Write a message first.')
-      draft={to:recipient,from:sender,subject:'Hearing update · '+(c.number||c.title),body:input.value.trim(),request:crypto.randomUUID()}
+      draft={to:recipient,from:sender,subject:'Hearing update · '+(c.number||c.title),body:input.value.trim(),request:hearing?undefined:crypto.randomUUID()}
     }
     if(act==='retry'){
       const m=messages.find(m=>m.status==='unconfirmed'&&m.to===recipient&&m.from===sender)
-      if(m)draft={to:m.to,from:m.from,subject:m.subject,body:m.body,request:m.request}
+      if(m)draft={retry:true,to:m.to,from:m.from,subject:m.subject,body:m.body,request:m.request}
     }
     input.readOnly=!!draft
     render()

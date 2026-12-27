@@ -1,6 +1,7 @@
 import {esc} from './desk.js'
+import {outcomeFields,bindOutcome,recordOutcome} from './hearing-outcome.js'
 import {today} from './model.js'
-import {groups,items,change,normalize,listing,listingKeys,pending,scheduleText} from './matter-data.js'
+import {groups,items,change,normalize,listing,pending,scheduleText} from './matter-data.js'
 
 export function field(name,label,value='',type='text',attrs=''){
   const input=type==='textarea'
@@ -53,9 +54,9 @@ function recordFields(c,key,r,editing,choose){
       f('respondent','Party taking this position')+f('reason','Reason','textarea')+f('issue','Relevant issues')+doc('pleading','Linked pleading'),!!r.respondent)
   if(key==='tasks')return choose+title('Task')+pair(day('date','Due date'),sel('category','Category',['Preparation','Client response','Court deadline','Limitation date','Document to carry','Question','Argument','Follow-up']))+
     pair(f('owner','Assigned to'),f('time','Due time','time'))+note+source('Related document')+check('bundle','Include in hearing checklist',r.bundle)
-  if(key==='hearings')return title('Hearing outcome')+pair(date,f('time','Time','time'))+
-    pair(f('room','Courtroom'),f('bench','Bench'))+f('purpose','Purpose')+note+source('Order')+
-    (editing?'':extra('Next hearing · leave blank if pending',scheduleFields({},'next_'),true))
+  if(key==='hearings')return '<div class="hearing-fields">'+title('Hearing outcome')+pair(date,f('time','Time','time'))+
+    pair(f('room','Courtroom'),f('bench','Bench'))+f('purpose','Purpose')+note+source('Order')+'</div><div class="hearing-next">'+
+    (editing?'':extra('Next hearing · leave blank if pending',scheduleFields({},'next_'),true))+outcomeFields(c,r)+'</div>'
   if(key==='closures')return title('Outcome')+date+note+source('Final order')+
     doc('certifiedFile','Certified copy')+sel('originals','Return of originals',['Pending','Returned','Not applicable'])+
     check('informed','Client informed',r.informed)+
@@ -84,12 +85,7 @@ export function editEntry(c,key,id,modal,save,choices=[]){
     if(key==='tasks'||key==='exhibits')data.bundle=!!data.bundle
     if(key==='closures')data.informed=!!data.informed
     let next=target
-    if(key==='hearings'&&!editing){
-      if(!data.next_date&&[data.next_time,data.next_bench,data.next_room,data.next_purpose].some(Boolean))throw Error('Enter the next hearing date or clear the next listing.')
-      if(data.next_date&&data.next_date<data.date)throw Error('The next hearing cannot precede this hearing.')
-      next={...target}
-      for(const k of listingKeys){next[k]=data['next_'+k];delete data['next_'+k]}
-    }
+    if(key==='hearings')return save(recordOutcome(target,row,data))
     const entry={...row,...data,id:row.id||crypto.randomUUID(),updated:Date.now()}
     if(key==='people'){
       if(entry.unlink||target.confidential)delete entry.contactId
@@ -103,6 +99,7 @@ export function editEntry(c,key,id,modal,save,choices=[]){
     return save(next)
   })
   const form=document.querySelector('dialog form')
+  if(key==='hearings')bindOutcome(c,row,form)
   if(choices.length){
     const picker=form.elements.namedItem('caseId')
     const source=form.elements.namedItem('source')

@@ -188,6 +188,25 @@ fn validate_preparation(v: &Value) -> Result<()> {
 // document identifiers may be referenced, including on a portable import.
 pub(super) fn validate_register(v: &Value) -> Result<()> {
     validate_preparation(v)?;
+    // Invoice IDs change on restore. Link fees by the case-local hearing ID.
+    let mut charged = HashSet::new();
+    if let Some(invoices) = v.get("invoices") {
+        for invoice in records(invoices)? {
+            if let Some(link) = invoice.get("hearingId") {
+                let id = checked_id(link.as_str().ok_or(INVALID_RECORD)?)?;
+                if !charged.insert(id)
+                    || !v["register"]["hearings"]
+                        .as_array()
+                        .is_some_and(|rows| rows.iter().any(|h| h["id"] == id))
+                    || !matches!(invoice["paise"].as_u64(), Some(1..=99_999_999_900))
+                {
+                    return Err(
+                        "Check the hearing fee. Each hearing can have one linked invoice.".into(),
+                    );
+                }
+            }
+        }
+    }
     if let Some(title) = v.get("mainTitle") {
         if title.as_str().is_none_or(|s| s.trim().is_empty()) {
             return Err(INVALID_RECORD.into());
@@ -853,6 +872,14 @@ mod tests {
         item["record"]["register"]["exhibits"][0]["source"] = json!("missing");
         assert!(st.dispatch("save", &item, T).is_err());
         item["record"]["register"] = reg.clone();
+        let fee = json!({"id":"one-fee","hearingId":"e","title":"Hearing fee","due":"2026-02-11","paise":100});
+        item["record"]["invoices"] = json!([fee, fee]);
+        item["record"]["invoices"][1]["id"] = json!("second-fee");
+        assert!(st.dispatch("save", &item, T).is_err());
+        item["record"]["invoices"] = json!([fee]);
+        item["record"]["invoices"][0]["hearingId"] = json!("missing");
+        assert!(st.dispatch("save", &item, T).is_err());
+        item["record"]["invoices"] = json!([fee]);
         st.dispatch("save", &item, T).unwrap();
         let s = st.session.as_ref().unwrap();
         let path = dir.path().join("case.juriva");
@@ -863,6 +890,7 @@ mod tests {
         for row in list.as_array().unwrap() {
             assert_eq!(row["register"], reg);
             assert_eq!(row["preparation"], prep);
+            assert_eq!(row["invoices"][0]["hearingId"], "e");
         }
     }
 

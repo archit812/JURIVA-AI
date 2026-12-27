@@ -99,7 +99,7 @@
       await see('.desk-side')
       const storage=await import('./store.js')
       const {sample}=await import('./model.js')
-      const {vault}=await import('./session.js')
+      const {vault,identity}=await import('./session.js')
       const [record,files]=sample()
       record.register={people:[{id:'fictional',title:'Fictional client',role:'Client',email:'client@example.test'}]}
       await storage.save(record,files)
@@ -234,7 +234,21 @@
       document.querySelector('dialog [name=apiKey]').value='re_local_fixture'
       document.querySelector('dialog button[type=submit]').click()
       for(let k=0;k<50&&document.querySelector('dialog[open]');k++)await pause()
-      ;(await see('[data-practice=client][data-cid="'+record.id+'"]')).click()
+      location.hash='case/'+record.id+'/file/hearings'
+      ;(await see('[data-group=hearings][data-entry=add]')).click()
+      ;(await see('dialog[open] [name=title]')).value='Fictional hearing outcome'
+      document.querySelector('dialog [name=detail]').value='Internal note never sent'
+      document.querySelector('dialog [name=next_date]').value='2032-03-08'
+      document.querySelector('dialog [name=charge]').click()
+      document.querySelector('dialog [name=fee]').value='2850.25'
+      document.querySelector('dialog button[type=submit]').click()
+      ;(await see('[data-practice=hearing-client]')).click()
+      const outcome=(await storage.allCases()).find(c=>c.id===record.id)
+      const hearing=outcome.register.hearings[0]
+      const linked=outcome.invoices.filter(r=>r.hearingId===hearing.id)
+      if(linked.length!==1||linked[0].paise!==285025||outcome.date!=='2032-03-08')throw Error('Hearing and fee were not saved together')
+      const body=document.querySelector('dialog [name=message]').value
+      if(!body.includes(hearing.title)||body.includes('Internal note')||body.includes('2850'))throw Error('Hearing draft scope failed')
       ;(await see('dialog[open] [name=message]')).value='Fictional hearing update for local verification.'
       ;(await see('button[data-mail=review]')).click()
       const confirmSend=await see('button[data-mail=send]')
@@ -246,6 +260,15 @@
       if(log.length!==1||log[0].status!=='delivered')throw Error('Local delivery test failed: '+document.querySelector('.delivery-feedback')?.textContent)
       if(document.querySelector('dialog [name=ack]').value)throw Error('Provider delivery set a client acknowledgement')
       document.querySelector('dialog').close()
+      document.querySelector('[data-practice=hearing-client]').click()
+      await see('.delivery-item')
+      if(document.querySelector('[data-mail=review]'))throw Error('Duplicate outcome send offered')
+      document.querySelector('dialog').close()
+      const repeat={...query,hearing:hearing.id,revision:outcome.revision,action:'send',confirmed:true,body:log[0].body,subject:log[0].subject,to:log[0].to,from:log[0].from}
+      let blocked=false
+      try{await invoke('hearing_mail',{token:identity.token,data:repeat})}catch(e){blocked=String(e).includes('cannot be retried')}
+      if(!blocked)throw Error('Duplicate hearing mail was not blocked')
+      await progress('hearing fee, draft scope and repeat delivery protection passed')
       await vault('mail_remove')
       location.hash='case/'+record.id
       ;(await see('[data-action=archive]')).click()

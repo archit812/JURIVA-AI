@@ -28,6 +28,17 @@ fn keys(data: &Value) -> Result<(&str, &str)> {
         checked_id(field(data, "pid")?)?,
     ))
 }
+// One durable provider request per outcome and recipient, scoped to this vault.
+fn outcome_request(s: &Session, cid: &str, pid: &str, data: &Value) -> Result<Option<String>> {
+    if data.get("hearing").is_none() {
+        return Ok(None);
+    }
+    let hid = checked_id(field(data, "hearing")?)?;
+    let scope = format!("outcome/{}/{cid}/{pid}/{hid}", s.uid);
+    Ok(Some(
+        URL_SAFE_NO_PAD.encode(Sha256::digest(scope.as_bytes())),
+    ))
+}
 fn read(
     db: &Connection,
     s: &Session,
@@ -99,6 +110,11 @@ pub(super) fn manage(db: &Connection, s: &Session, action: &str, data: &Value) -
             if !exists(db, s, cid)? {
                 return Ok(json!([]));
             }
+            if let Some(id) = outcome_request(s, cid, pid, data)? {
+                return Ok(Value::Array(
+                    read(db, s, cid, pid, &id)?.into_iter().collect(),
+                ));
+            }
             let mut q=db.prepare("SELECT request FROM mail_log WHERE uid=? AND cid=? AND pid=? ORDER BY rowid DESC LIMIT 20").map_err(err)?;
             let mut rows = q.query(params![s.uid, cid, pid]).map_err(err)?;
             let mut result = Vec::new();
@@ -126,7 +142,7 @@ fn exists(db: &Connection, s: &Session, cid: &str) -> Result<bool> {
     )
     .map_err(err)
 }
-fn recipient(db: &Connection, s: &Session, cid: &str, pid: &str) -> Result<String> {
+fn recipient(db: &Connection, s: &Session, cid: &str, pid: &str, data: &Value) -> Result<String> {
     let raw: Vec<u8> = db
         .query_row(
             "SELECT sealed FROM records WHERE uid=? AND space='personal' AND cid=?",
@@ -147,11 +163,25 @@ fn recipient(db: &Connection, s: &Session, cid: &str, pid: &str) -> Result<Strin
         .as_array()
         .and_then(|rows| rows.iter().find(|p| p["id"] == pid))
         .ok_or(STALE)?;
+    if let Some(hid) = data.get("hearing") {
+        if data["revision"] != c["revision"]
+            || !matches!(p["role"].as_str(), Some("Client" | "Represented party"))
+            || !c["register"]["hearings"]
+                .as_array()
+                .is_some_and(|rows| rows.iter().any(|h| &h["id"] == hid))
+        {
+            return Err(STALE.into());
+        }
+    }
     address(field(p, "email")?)
 }
 fn prepare(db: &Connection, s: &Session, data: &Value) -> Result<(Value, Zeroizing<String>, bool)> {
     let (cid, pid) = keys(data)?;
-    let request = checked_id(field(data, "request")?)?;
+    let outcome = outcome_request(s, cid, pid, data)?;
+    let request = match outcome.as_deref() {
+        Some(key) => key,
+        None => checked_id(field(data, "request")?)?,
+    };
     let cfg = config(db, s)?.ok_or("Set up a sender in Contacts first.")?;
     let key = Zeroizing::new(field(&cfg, "key")?.to_owned());
     let old = read(db, s, cid, pid, request)?;
@@ -169,7 +199,7 @@ fn prepare(db: &Connection, s: &Session, data: &Value) -> Result<(Value, Zeroizi
     if data["action"] != "send" || data["confirmed"] != true {
         return Err("Review the update first.".into());
     }
-    let to = recipient(db, s, cid, pid)?;
+    let to = recipient(db, s, cid, pid, data)?;
     if data["to"] != to || data["from"] != cfg["sender"] {
         return Err("Sender or recipient changed. Reopen the update.".into());
     }
@@ -184,7 +214,8 @@ fn prepare(db: &Connection, s: &Session, data: &Value) -> Result<(Value, Zeroizi
         return Err("Check the subject and message.".into());
     }
     let msg = if let Some(existing) = old {
-        if existing["status"] != "unconfirmed"
+        if (outcome.is_some() && data["retry"] != true)
+            || existing["status"] != "unconfirmed"
             || existing["body"] != body
             || existing["subject"] != subject
             || existing["to"] != to
