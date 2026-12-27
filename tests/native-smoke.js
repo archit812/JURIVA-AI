@@ -319,6 +319,75 @@
       const savedVoice=(await storage.allCases()).find(x=>x.id===record.id)
       if(!savedVoice.drafts[0].text.includes('Reviewed voice fixture'))throw Error('Missing reviewed voice draft')
       await progress('Reviewed voice draft and idle microphone bridge passed')
+      {
+      location.hash='voice/'+record.id
+      ;(await see('[data-mode=meeting]')).click()
+      const consent=await see('[data-consent]')
+      if(!document.querySelector('[data-listen]').disabled)throw Error('Meeting without consent')
+      consent.click()
+      document.querySelector('[aria-label=Transcript]').value='We agreed to meet in June. Please collect the exhibits.'
+      document.querySelector('[data-review]').click()
+      ;(await see('.meeting-items input')).click()
+      document.querySelector('.voice-result .primary').click()
+      await see('a[href="#firm/'+record.id+'"]')
+      for(let k=0;k<60&&!location.hash.endsWith('/file/tasks');k++)await pause()
+      const minutes=(await storage.allCases()).find(c=>c.id===record.id)
+      if(!minutes.notes[0].text.includes('June')||!minutes.register.tasks.some(x=>x.title==='Please collect the exhibits.'))throw Error('Meeting was not saved with selected task')
+      location.hash='firm/'+record.id
+      const create=await see('form[data-op=create]')
+      create.closest('details').open=true
+      create.elements.firm.value='Fictional firm'
+      create.elements.namedItem('name').value='Fictional folder'
+      create.elements.confirmed.checked=true
+      create.requestSubmit()
+      const publish=await see('form[data-op=publish]')
+      publish.closest('details').open=true
+      publish.querySelector('[data-source]').value=savedVoice.drafts[0].id
+      publish.querySelector('[data-source]').dispatchEvent(new Event('change'))
+      if(!publish.elements.title.value||!publish.elements.text.value.includes('Reviewed voice fixture'))throw Error('Shared draft preview mismatch')
+      publish.elements.confirmed.checked=true
+      publish.requestSubmit()
+      const edit=await see('form[data-op=edit]')
+      edit.closest('details').open=true
+      edit.elements.text.value='A new shared revision'
+      edit.requestSubmit()
+      await see('.firm-body pre')
+      if(!(await storage.allCases()).find(c=>c.id===record.id).drafts[0].text.includes('Reviewed voice fixture'))throw Error('Shared edit altered private copy')
+      const folders=await vault('firm',{op:'list'})
+      if(folders.length!==1)throw Error('Unexpected shared folder count')
+      const shared=await vault('firm',{op:'read',fid:folders[0].fid})
+      if(shared.documents[0].text!=='A new shared revision'||shared.audit.length!==3)throw Error('Missing shared edit or audit')
+      let blocked=false
+      try{await vault('trash_case',{cid:record.id,space:'personal',confirmed:true,revision:minutes.revision})}catch(e){blocked=e.message.includes('shared folders')}
+      if(!blocked)throw Error('Expected active folder protection')
+      const close=await see('form[data-op=close]')
+      close.closest('details').open=true
+      close.elements.namedItem('name').value='Fictional folder'
+      close.elements.confirmed.checked=true
+      close.requestSubmit()
+      await see('form[data-op=create]')
+      if((await vault('firm',{op:'list'})).length)throw Error('Folder close failed')
+      location.hash='connections/'+record.id
+      await see('form[data-op=word]')
+      const select=document.querySelector('[data-service]')
+      select.value='gmail'
+      select.dispatchEvent(new Event('change'))
+      const connect=await see('form[data-op=connect]')
+      connect.elements.label.value='Fixture'
+      connect.elements.accessToken.value='fictional-only-credential'
+      connect.elements.confirmed.checked=true
+      connect.requestSubmit()
+      await see('form[data-op=draft]')
+      const links=await vault('connections',{op:'list'})
+      if(!links.gmail||JSON.stringify(links).includes('fictional-only-credential'))throw Error('Connector credential exposure')
+      const revoke=await see('form[data-op=disconnect]')
+      revoke.closest('details').open=true
+      revoke.elements.confirmed.checked=true
+      revoke.requestSubmit()
+      await see('form[data-op=connect]')
+      if((await vault('connections',{op:'list'})).gmail)throw Error('Connection removal failed')
+      await progress('Reviewed meeting, shared revision, audit, deletion guard and connector removal passed')
+      }
       location.hash='case/'+record.id
       ;(await see('[data-action=archive]')).click()
       ;(await see('[data-practice=offline-copy]')).click()
@@ -385,6 +454,7 @@
     if(!(await file.text()).includes('Delivery register'))throw Error('Document check failed')
     if(status.model!=='openai/gpt-6.3-astra'||!status.enabled)throw Error('Missing test backend')
     if(status.mac){
+      await progress('Preparing native PDF and scan fixtures')
       const pdf=new Uint8Array(await invoke('sample_pdf'))
       const pages=await invoke('read_pdf',pdf)
       const extract=await invoke('case_pages',pdf,{headers:{'x-format':'pdf'}})
@@ -555,6 +625,7 @@
       toggle.click()
     }
     if(status.mac){
+      await progress('Preparing native PDF and scan fixtures')
       const pdf=new Uint8Array(await invoke('sample_pdf'))
       const png=await invoke('page_image',pdf,{headers:{'x-page':'1'}})
       const files=new DataTransfer()
@@ -564,6 +635,7 @@
       input.files=files.files
       input.dispatchEvent(new Event('change'))
       await see('#docs .entry:nth-child(3)')
+      await progress('Imported PDF and scan fixtures')
       const {mountPacket}=await import('./court-packet.js')
       const folder=(await allCases()).find(c=>c.id===demo.id)
       const exhibitPages=folder.docs.filter(d=>/\.(pdf|png)$/i.test(d.name)).map((d,i)=>({

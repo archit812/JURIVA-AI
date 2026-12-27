@@ -5,7 +5,7 @@ const clean=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{
   .replace(/\b(?:versus|vs|v)\b|बनाम/g,'v')
 const examples='Try “Open Sharma versus Kapoor” or “Prepare a brief for Sharma versus Kapoor”.'
 const destinations=new Map([
-  ['dashboard','dashboard'],['moot court','moot'],['all tools','tools'],['archived cases','archive'],
+  ['firm workspace','firm'],['connections','connections'],['dashboard','dashboard'],['moot court','moot'],['all tools','tools'],['archived cases','archive'],
   ['cases','cases'],['case folders','cases'],['my cases','cases'],['court diary','diary'],['calendar','diary'],
   ['tasks','tasks'],['my tasks','tasks'],['contacts','contacts'],['billing','billing'],['general chat','assistant'],
   ['बिलिंग','billing'],['कोर्ट डायरी','diary'],['केस','cases']

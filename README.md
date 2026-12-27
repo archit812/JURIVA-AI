@@ -211,15 +211,21 @@ Open a case and choose **Practice**. Court & filing checks cause lists, retrieve
 
 Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
 
-### Voice assistant · Phase 9A in progress
+### Voice assistant · Phase 9A
 
 Open **Voice assistant** in the desktop sidebar. From a case it starts with that matter selected. From the workspace it can find active cases by title, client, case number or CNR. Open an excluded case first to work on it. If several folders match, check the court and number before choosing.
 
 Type or dictate **Open Sharma versus Kapoor and prepare a printable brief** in the demo workspace. Other examples include **Open court diary**, **Find Sharma**, **Last hearing**, **अगली सुनवाई** and **Prepare tomorrow’s arguments**. Briefs assemble saved material. Check any missing entries or mismatched dates. Edit the preview, save it to Drafting and review before printing or exporting. Choose **Private note** or **Draft** to dictate literal text instead of commands.
 
-**Start listening** requests Speech and Microphone permissions in the Mac app. Each capture lasts up to 45 seconds. Use **Stop listening** to finish or **Discard audio** to cancel. The app requires on-device recognition for the selected language. Type instead when unavailable. No recording is stored. Commands cannot send client messages or change a case without review. Meeting recording is still pending.
+**Start listening** requests Speech and Microphone permissions in the Mac app. Each capture lasts up to 45 seconds. Use **Stop listening** to finish or **Discard audio** to cancel. The app requires on-device recognition for the selected language. Type instead when unavailable. No recording is stored. Commands cannot send client messages or change a case without review. Select **Meeting** for consented transcription and review. Juriva keeps no audio recording.
 
 **Local case commands** can open documents, drafts, research, exhibits, the hearing history, client portal and ledger. Try **Show outstanding balance**, **Draft a client update**, **Open research for Sharma versus Kapoor** or **Add task Review witness list for case Sharma versus Kapoor**. Check the case and edit the proposed task and optional due date before saving. **Open Sharma versus Kapoor, summarise the last hearing, prepare tomorrow’s arguments and draft a client update** produces separate internal and client drafts for review. No message is sent.
+
+#### Meetings
+
+Confirm permission from everyone before transcribing. Start listening in **Meeting**, or paste a transcript that you have permission to use. On Mac the assistant restarts on-device recognition in short segments for up to an hour. Words can be missed between segments. Check the transcript before relying on it. The assistant extracts sentences and suggests follow-up tasks in English and Hindi using local rules. It does not identify speakers.
+
+Check the date and edit the summary. Select only the tasks you want, or add your own. The private note excludes the raw transcript unless you opt in. One save writes the note and selected tasks together. The saved note is limited to 20,000 characters, including any transcript. Dated tasks follow existing Calendar preferences.
 
 #### GPT Live on the owner Mac
 
@@ -229,7 +235,38 @@ Starting a call requires consent each time. Microphone audio goes to OpenAI thro
 
 **End & review my command** brings the latest user transcript into the local command editor. The model cannot execute a workspace command, send a message or write case records. Check the target and transcript. Ending the call, changing tabs within the assistant, leaving the page or locking the workspace disconnects the peer and clears live captions. The Live conversation is independent of the on-device dictation timer.
 
-Run `node tests/phase9-voice.cjs` and `node tests/phase9-live.cjs` with the preview server running. The latter uses real local WebRTC peers with synthetic silence and a simulated provider. The Mac smoke test checks WebKit offer generation, consent, the private socket and a reviewed draft in a disposable account. These checks do not exercise paid access, real microphone capture, speaker playback quality, recognition accuracy or live latency.
+Run `node tests/phase9-work.cjs`, `node tests/phase9-voice.cjs` and `node tests/phase9-live.cjs` with the preview server running. The latter uses real local WebRTC peers with synthetic silence and a simulated provider. The Mac smoke test checks WebKit offer generation, consent, the private socket and a reviewed draft in a disposable account. These checks do not exercise paid access, real microphone capture, speaker playback quality, recognition accuracy or live latency.
+
+### Firm workspace · Phase 9B
+
+Sign in to the personal Mac workspace. Select **Firm workspace → New shared folder**, choose the private matter and give the shared folder a name that every invited user may see. Staff receive only the shared copies. Open **Members**, choose a role and generate a one-time invitation for an existing Juriva account on this Mac. Give the code privately to that person. The code expires after 24 hours. The recipient signs in separately and uses **Join a folder**. Cancel a lost invitation with **Revoke**.
+
+Owners manage members. Partners can assign tasks and request approval. Associates and partners can publish and revise shared text. Clerks can read the shared materials and complete assigned tasks. A designated reviewer can approve a version or request changes. Clients see only current documents addressed to them, the folder name and firm name. Editing a reviewed document withdraws its review and requires a new request.
+
+Use **Refresh** to see changes. If two people edit a document, the second save is refused. Copy pending edits before refreshing, compare versions and reconcile manually. An owner can save shared text as a new private draft. Closing a shared folder permanently removes the shared versions and activity. Shared folders are separate from personal backups. Save the revisions you need before closing a folder or deleting the owner's account.
+
+### Connections · Phase 9C
+
+Open **Connections** in the personal desktop workspace. For an external service, use an authorized access token from the provider and a local account label. The Mac stores this credential encrypted under the Juriva account. **Manage → Check account** requests the account identity without a document. Check the returned address or phone before sending data. An identity check alone does not establish permission to write. Tokens are supplied manually. When they expire, disconnect and reconnect. **Disconnect** removes the local token and associated cloud file list. Revoke the provider grant separately in its own account settings.
+
+| Service | Confirmed operation available | Token permission | Optional identity check |
+| --- | --- | --- | --- |
+| Gmail | Save a draft in the mailbox | `gmail.compose` | `openid email` |
+| Outlook | Save a draft in the mailbox | `Mail.ReadWrite` | `User.Read` |
+| Google Calendar | Add an event to the primary calendar | `calendar.events` | `openid email` |
+| Zoom | Schedule a meeting and return a join link | `meeting:write:meeting` | `user:read:user` |
+| Microsoft Teams | Create an online meeting and return a join link | `OnlineMeetings.ReadWrite` | `User.Read` |
+| WhatsApp Business | Send a text to an eligible recipient | `whatsapp_business_messaging` and phone number ID | `whatsapp_business_management` |
+| Google Drive | Upload and compare text copies | `drive.file` | `openid email` |
+| OneDrive | Upload and compare text copies | `Files.ReadWrite` | `User.Read` |
+
+For Google API scopes such as `drive.file` use the provider's full scope URI, for example `https://www.googleapis.com/auth/drive.file`. Check provider access and policy before using any integration. Calendar and meeting actions do not invite attendees. Never retry an unconfirmed operation without checking the provider first.
+
+Cloud sync runs on request for selected UTF-8 text. Upload creates a separate file with a random name. Compare by provider file ID. Juriva keeps hashes for the last 100 uploads per connection. If both copies changed, compare the two versions, edit the proposed text and save a new private draft. No background mirror or automatic overwrite runs. Remote files are readable by the provider and anyone with access there.
+
+**Word and digital signatures** works without a provider. Save a DOCX copy or sign the exact bytes of a chosen file up to 25 MB. Keep the resulting signature file separate. Verification checks the signature and file digest. Independently compare the displayed key fingerprint with the signer. These local signatures have no third-party certificate or trusted timestamp. The signing key and connected credentials stay outside portable case backups.
+
+See [Phase 9 verification](Phase%209%20verification.md) for test coverage and remaining live checks.
 
 ### Case Agent
 

@@ -1,6 +1,8 @@
 //! Local Mac accounts. Only the native process holds the unlocked workspace key.
 //! SQLite stores authenticated ciphertext for case records and file bodies.
 pub mod backup;
+mod firm;
+pub mod links;
 pub mod mail;
 mod recovery;
 mod trash;
@@ -241,6 +243,8 @@ impl Vault {
             tx.commit().map_err(err)?;
         }
         mail::init(&db)?;
+        firm::init(&db)?;
+        links::init(&db)?;
         Ok(Vault(Mutex::new(State {
             db,
             challenge: None,
@@ -487,6 +491,8 @@ impl State {
             "mail_config" | "mail_remove" | "mail_settings" | "mail_history" => {
                 return mail::manage(&self.db, session, action, data)
             }
+            "connections" => return links::manage(&self.db, session, data, t),
+            "firm" => return firm::manage(&mut self.db, session, data, t),
             "backup_status" => return backup::summary(&self.db, session),
             "auto_backup" => return backup::automatic(&self.db, session, t),
             "check_local" | "restore_local" => {
@@ -868,7 +874,16 @@ pub async fn account(
     let vault = vault.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let response = vault.call(&action, &data);
-        for key in ["password", "next", "recovery", "code", "token", "apiKey"] {
+        for key in [
+            "password",
+            "next",
+            "recovery",
+            "code",
+            "token",
+            "apiKey",
+            "invite",
+            "accessToken",
+        ] {
             if let Some(Value::String(text)) = data.get_mut(key) {
                 text.zeroize()
             }
@@ -882,6 +897,7 @@ pub async fn account(
 #[cfg(test)]
 mod tests {
     use super::*;
+    include!("vault/phase9_tests.rs");
     const T: u64 = 1800000000;
     fn fixture() -> Vault {
         Vault::new(Connection::open_in_memory().unwrap()).unwrap()

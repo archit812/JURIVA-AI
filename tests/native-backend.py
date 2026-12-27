@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
         live_api.urlopen=Mock(side_effect=live_fixture)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
-            subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=360 if os.getenv('JURIVA_TEST_COURT_PDF') else 85,check=True)
+            subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=360 if os.getenv('JURIVA_TEST_COURT_PDF') else 150,check=True)
             assert upstream.call_count==7 and mailbox.checked and live_api.urlopen.call_count==1
             from zipfile import ZipFile
             with ZipFile(Path(d) / "Revised fictional draft.docx") as archive:

@@ -15,6 +15,7 @@ rusqlite = { version = "0.41.1", features = ["bundled", "fallible_uint"] }
 argon2 = "0.5"
 aes-gcm = "0.10"
 rand = "0.8"
+ring = "0.17.14"
 totp-rs = { version = "5.7", features = ["otpauth", "qr", "zeroize"] }
 zeroize = "1"
 sha2 = "0.10"

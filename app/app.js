@@ -1,6 +1,8 @@
 import {indexFiles} from './document-engine.js'
 import {openReview,citationLinks} from './document-review.js'
 import {syncCalendar,monitorLists} from './practice-court.js'
+import {mountFirm} from './firm.js'
+import {mountConnections} from './connections.js'
 import {mountVoice} from './voice.js'
 import {mountPractice} from './practice-hub.js'
 import * as billing from './billing.js'
@@ -423,6 +425,22 @@ function renderView(invoiceFilter) {
     }).catch(e=>{host.textContent=e.message})
     return
   }
+  if(desk.desktop&&personal()&&['firm','connections'].includes(page)){
+    view=page
+    const focused=cases.find(c=>c.id===id&&!c.archived),path=location.hash
+    const title=page==='firm'?'Firm workspace':'Connections'
+    document.title='Juriva · '+title
+    $('#app').innerHTML=sidebar(null,focused?'/'+id:'')+'<main class="practice no-print team-workspace">'+desk.top(title)+'<div class="team-page"></div></main>'
+    const host=$('.team-page')
+    const copy=async(c,title,text)=>{
+      if(!host.isConnected||path!==location.hash||!cases.includes(c)||c.archived)throw Error('Reopen this case before saving.')
+      await save({...c,drafts:[{id:crypto.randomUUID(),title:title.slice(0,180),text},...c.drafts]})
+      cases=await allCases()
+      if(host.isConnected)location.hash='#case/'+c.id+'/drafts'
+      notify('Saved a new private draft')
+    }
+    return (page==='firm'?mountFirm:mountConnections)(host,cases.filter(c=>!c.archived),focused,copy)
+  }
   if(desk.desktop&&page==='voice'){
     view='voice'
     const focused=cases.find(c=>c.id===id&&!c.archived)
@@ -431,6 +449,14 @@ function renderView(invoiceFilter) {
     const host=$('main')
     return mountVoice(host,cases,focused,{run,save:async(c,key,entry,extra)=>{
       if(!host.isConnected||!cases.includes(c)||c.archived)throw Error('Reopen the active case before saving.')
+      if(key==='meeting'){
+        const next=extra.reduce((item,task)=>changeMatter(item,'tasks',task),{...c,notes:[entry,...c.notes]})
+        await save(next)
+        cases=await allCases()
+        if(host.isConnected)location.hash='#case/'+c.id+(extra.length?'/file/tasks':'')
+        notify('Private meeting note saved · '+extra.length+' tasks added')
+        return
+      }
       const entries=extra?[entry,extra]:[entry]
       await save(key==='tasks'?changeMatter(c,'tasks',entry):{...c,[key]:[...entries,...(c[key]||[])]})
       cases=await allCases()

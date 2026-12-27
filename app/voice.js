@@ -2,18 +2,21 @@ import {esc,top} from './desk.js'
 import {money,report} from './ledger.js'
 import {pending} from './matter-data.js'
 import {icon} from './icons.js'
+import {reviewMeeting} from './meeting.js'
+import {personal} from './recovery.js'
 import {mountLive} from './live.js'
 import {native,invoke} from './native.js'
 import {command,findMatters,outline} from './voice-commands.js'
 
 export function mountVoice(host,cases,focused,{run,save}){
-  const modeLabels={command:'Command',note:'Private note',draft:'Draft',...(native?{live:'GPT Live'}:{})}
+  const modeLabels={command:'Command',note:'Private note',draft:'Draft',meeting:'Meeting',...(native?{live:'GPT Live'}:{})}
   const sample=focused?'Prepare a hearing brief for this case':'Open Sharma versus Kapoor and prepare a printable brief'
   host.innerHTML=top('Voice assistant',`<a href="${focused?'#case/'+esc(focused.id):'#cases'}">${focused?'Back to case':'Case folders'}</a>`)+`
     <div class="voice-page">
       <h1>${focused?esc(focused.title):'What would you like to do?'}</h1>
       <div class="voice-modes" role="group" aria-label="Input mode">${Object.entries(modeLabels).map(([key,label])=>`<button data-mode="${key}" aria-pressed="${key==='command'}">${label}</button>`).join('')}</div>
       <div class="voice-local"><div class="voice-input">
+        <label class="voice-consent" hidden><input type="checkbox" data-consent> Everyone has consented to this transcription and review.</label>
         <textarea rows="4" aria-label="Transcript" maxlength="4000" placeholder="${esc(sample)}" autocomplete="off"></textarea>
         <div class="voice-bar">
           ${native?`<select aria-label="Speech language"><option value="en-IN">English (India)</option><option value="hi-IN">हिन्दी</option><option value="en-GB">English (UK)</option><option value="en-US">English (US)</option></select>
@@ -31,9 +34,18 @@ export function mountVoice(host,cases,focused,{run,save}){
   const input=$('textarea'),listen=$('[data-listen]'),discard=$('[data-discard]'),review=$('[data-review]')
   const status=$('.voice-status'),result=$('.voice-result'),examples=$('.voice-examples')
   const modes=[...host.querySelectorAll('[data-mode]')]
+  const consent=$('[data-consent]'),hint=$('.voice-hint'),originalHint=hint.textContent,buffer={}
+  function permission(){
+    const blocked=mode==='meeting'&&!consent.checked
+    review.disabled=input.readOnly=blocked
+    if(listen)listen.disabled=blocked
+    consent.parentElement.hidden=mode!=='meeting'
+    hint.textContent=mode==='meeting'?'Transcription stays on this device. Speech restarts in short segments for up to 60 minutes and can miss words. Stop to check the transcript. No audio is saved.':originalHint
+  }
+  consent.onchange=()=>{if(active)cancel();clear();permission()}
   let mode='command',active,disposed=false
   const clear=()=>{result.replaceChildren();status.textContent=''}
-  const modeText=()=>mode==='command'?'Review command':mode==='note'?'Review note':'Review draft'
+  const modeText=()=>mode==='command'?'Review command':mode==='meeting'?'Review meeting':mode==='note'?'Review note':'Review draft'
   const live=native?mountLive($('.voice-live'),focused,text=>{
     changeMode('command')
     input.value=text
@@ -42,13 +54,17 @@ export function mountVoice(host,cases,focused,{run,save}){
   function changeMode(next){
     if(active||next===mode)return
     if(mode==='live')live.leave()
+    buffer[mode]=input.value
+    input.value=buffer[next]||''
+    consent.checked=false
     mode=next
+    permission()
     $('.voice-local').hidden=mode==='live'
     $('.voice-live').hidden=mode!=='live'
     if(mode!=='live')clear()
     for(const btn of modes)btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode))
     if(mode==='live'){live.check();return}
-    input.placeholder=mode==='command'?sample:mode==='note'?'Dictate a private note…':'Dictate a document…'
+    input.placeholder=mode==='command'?sample:mode==='note'?'Dictate a private note…':mode==='meeting'?'Start listening or paste a consented transcript…':'Dictate a document…'
     input.maxLength=mode==='command'?4000:mode==='note'?20000:100000
     examples.hidden=mode!=='command'
     review.textContent=modeText()
@@ -66,6 +82,11 @@ export function mountVoice(host,cases,focused,{run,save}){
   function show(c,plan){
     clear()
     const target=`<a href="#case/${esc(c.id)}">${esc(c.title)} →</a><p>${esc([c.number,c.court,c.client].filter(Boolean).join(' · '))}</p>`
+    if(plan.kind==='meeting'){
+      return reviewMeeting(result,status,target,c,input.value.trim(),(note,tasks)=>{
+        if(consent.checked&&!active)run(()=>save(c,'meeting',note,tasks))
+      })
+    }
     if(plan.kind==='open'){
       result.innerHTML=`<h2>Open case</h2>${target}`
       return
@@ -129,11 +150,13 @@ export function mountVoice(host,cases,focused,{run,save}){
   function planAction(){
     clear()
     try{
+      if(mode==='meeting'&&!consent.checked)throw Error('Confirm consent first.')
       if(!input.value.trim())throw Error('Speak or type some text first.')
       if(input.value.length>input.maxLength)throw Error('Shorten the text for this mode.')
       const plan=mode==='command'?command(input.value):{kind:mode}
       if(plan.route){
-        const names={dashboard:'Dashboard',archive:'Archived cases',moot:'Moot court',tools:'All tools',cases:'Case folders',diary:'Court diary',tasks:'My tasks',contacts:'Contacts',billing:'Billing',assistant:'General chat'}
+        if(['firm','connections'].includes(plan.route)&&!personal())throw Error('Sign in to your personal desktop workspace first.')
+        const names={firm:'Firm workspace',connections:'Connections',dashboard:'Dashboard',archive:'Archived cases',moot:'Moot court',tools:'All tools',cases:'Case folders',diary:'Court diary',tasks:'My tasks',contacts:'Contacts',billing:'Billing',assistant:'General chat'}
         result.innerHTML=`<a href="#${plan.route}">Open ${names[plan.route]} →</a>`
         return
       }
@@ -156,6 +179,7 @@ export function mountVoice(host,cases,focused,{run,save}){
     for(const btn of modes)btn.disabled=!!phase
     examples.hidden=!!phase||mode!=='command'
     $('select').disabled=!!phase
+    consent.disabled=!!phase
     discard.hidden=!phase
     listen.disabled=!!phase&&phase!=='listening'
     listen.dataset.live=String(phase==='listening')
@@ -167,7 +191,7 @@ export function mountVoice(host,cases,focused,{run,save}){
     if(!s)return
     active=null
     clearTimeout(s.timer)
-    input.value=s.prefix
+    input.value=s.original
     controls(null)
     status.textContent='Dictation cancelled.'
     request(s,'cancel').catch(()=>{})
@@ -179,7 +203,15 @@ export function mountVoice(host,cases,focused,{run,save}){
         if(op==='start')request(s,'cancel').catch(()=>{})
         return
       }
-      input.value=[s.prefix,r.text].filter(Boolean).join(' ')
+      input.value=[s.prefix,r.text].filter(Boolean).join(s.meeting?'\n':' ')
+      if(s.meeting&&r.phase==='done'&&!s.stop&&r.text&&performance.now()-s.start<3600000&&input.value.length<99000){
+        s.prefix=input.value
+        s.id=crypto.randomUUID()
+        controls('listening')
+        status.textContent='Continuing meeting transcription…'
+        s.timer=setTimeout(()=>step(s,'start'),150)
+        return
+      }
       if(r.phase==='done'||r.phase==='error'){
         active=null
         controls(null)
@@ -203,15 +235,19 @@ export function mountVoice(host,cases,focused,{run,save}){
     listen.onclick=()=>{
       if(active){active.stop=true;controls('finishing');return}
       clear()
-      active={id:crypto.randomUUID(),language:$('select').value,prefix:input.value.trimEnd()}
+      if(mode==='meeting'&&!consent.checked)return
+      active={original:input.value,meeting:mode==='meeting',start:performance.now(),id:crypto.randomUUID(),language:$('select').value,prefix:input.value.trimEnd()}
       controls('permission')
       step(active,'start')
     }
   }
   const visibility=()=>{if(document.hidden)cancel()}
+  const lock=new MutationObserver(()=>{if(document.documentElement.hidden)cancel()})
+  lock.observe(document.documentElement,{attributeFilter:['hidden']})
   document.addEventListener('visibilitychange',visibility)
   window.addEventListener('pagehide',cancel)
   host.dispose=()=>{
+    lock.disconnect()
     live?.dispose()
     disposed=true
     cancel()

@@ -110,7 +110,7 @@ export function mountSecurity(root,{cases,modal,notify,refresh,recover,run}){
         case 'restore_local':return modal('Restore local snapshot',warning,'Restore as copies',go)
         case 'legacy':return modal('Import earlier cases',`<p>Only continue if these pre-account cases on this Mac belong to you. After Mac verification, they will be copied into ${esc(identity.email)}. Existing case IDs are skipped. The old workspace remains unchanged.</p>`,'Verify with macOS',go)
         case 'export':return modal('Export readable files','<p>Anyone with access to the export folder can read these cases and attachments. A new folder will contain a JSON file per case and the originals named by document ID.</p>','Choose folder',go)
-        case 'delete':return modal('Delete account permanently',`<p>This removes your cases, attachments, unsaved drafts, local snapshots and history. External backups and earlier app copies remain.</p>
+        case 'delete':return modal('Delete account permanently',`<p>This removes your cases, attachments, unsaved drafts, local snapshots, owned shared folders, connected credentials, signing key and history. External backups and earlier app copies remain.</p>
           <label>Type ${esc(identity.email)} to confirm<input name="confirm" required autocomplete="off"></label>
           ${password('password','Current account password')}
           <label>Fresh authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></label>`,'Delete permanently',go)

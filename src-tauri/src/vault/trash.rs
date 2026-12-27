@@ -70,6 +70,20 @@ pub(super) fn manage(
         tx.commit().map_err(err)?;
         return Err("This case expired or was already recovered. Refresh Recently deleted.".into());
     }
+    if deleting
+        && space == "personal"
+        && tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM folders WHERE owner=? AND cid=?)",
+                params![uid, cid],
+                |r| r.get::<_, bool>(0),
+            )
+            .map_err(err)?
+    {
+        return Err(
+            "Close this case’s shared folders in Firm workspace before deleting it.".into(),
+        );
+    }
     let (from, to) = if deleting {
         (space, bin.as_str())
     } else {

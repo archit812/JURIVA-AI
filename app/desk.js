@@ -35,7 +35,7 @@ export function sidebar(cases,view,origin,tab) {
   const focused=cases.find(c=>origin==='/'+c.id)
   const shortcut=/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'
   const voice=nav('voice','mic','Voice assistant','',focused&&!focused.archived?origin:'')
-  const finder=`<button type="button" data-find-workspace title="Search workspace (${shortcut})" aria-label="Search workspace" aria-haspopup="dialog">${i('search')}<span>Search</span><kbd>${shortcut}</kbd></button>${voice}`
+  const finder=`<button type="button" data-find-workspace title="Search workspace (${shortcut})" aria-label="Search workspace" aria-haspopup="dialog">${i('search')}<span>Search</span><kbd>${shortcut}</kbd></button>${voice}${identity&&!demoMode?nav('firm','users','Firm workspace','',focused?origin:'')+nav('connections','device','Connections','',focused?origin:''):''}`
   if(graphite)return hearing.sidebar({logo,cases,focused,finder,active,pinned,recent,nav,links,expanded:!narrow.matches&&!collapsed})
   return `<aside class="desk-side"><div class="desk-brand"><a class="juriva-brand" href="#cases">${logo}JURIVA</a>
     <button type="button" class="icon" id="collapse" aria-label="Toggle sidebar" title="Toggle sidebar" aria-expanded="${!narrow.matches&&!collapsed}">${i('sidebar')}<span>Menu</span></button></div>
