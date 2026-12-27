@@ -8,7 +8,7 @@ import {clientFields,bindClient} from './client-link.js'
 import * as court from './court-file.js'
 import * as practiceTools from './practice-tools.js'
 import * as fileRegister from './case-file.js'
-import {kinds,duplicate,references,pending,scheduleText,items} from './matter-data.js'
+import {change as changeMatter,kinds,duplicate,references,pending,scheduleText,items} from './matter-data.js'
 import {select,pair} from './matter-forms.js'
 import {mountSecurity} from './security.js'
 import {autoBackup,workingCopy,workingCopies,personal,flushDrafts} from './recovery.js'
@@ -429,12 +429,13 @@ function renderView(invoiceFilter) {
     document.title='Juriva · Voice assistant'
     $('#app').innerHTML=sidebar(null,focused?'/'+id:'')+'<main class="practice voice-workspace no-print"></main>'
     const host=$('main')
-    return mountVoice(host,cases,focused,{run,save:async(c,key,entry)=>{
+    return mountVoice(host,cases,focused,{run,save:async(c,key,entry,extra)=>{
       if(!host.isConnected||!cases.includes(c)||c.archived)throw Error('Reopen the active case before saving.')
-      await save({...c,[key]:[entry,...(c[key]||[])]})
+      const entries=extra?[entry,extra]:[entry]
+      await save(key==='tasks'?changeMatter(c,'tasks',entry):{...c,[key]:[...entries,...(c[key]||[])]})
       cases=await allCases()
-      if(host.isConnected)location.hash='#case/'+c.id+(key==='drafts'?'/drafts':'')
-      notify(key==='drafts'?'Draft saved locally':'Private note saved locally')
+      if(host.isConnected)location.hash='#case/'+c.id+(key==='drafts'?'/drafts':key==='tasks'?'/file/tasks':'')
+      notify(extra?'Two separate drafts saved locally':key==='drafts'?'Draft saved locally':key==='tasks'?'Task saved locally':'Private note saved locally')
     }})
   }
   if(page==='practice'&&cases.some(c=>c.id===id)){

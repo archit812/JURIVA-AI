@@ -5,10 +5,46 @@ const clean=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{
   .replace(/\b(?:versus|vs|v)\b|बनाम/g,'v')
 const examples='Try “Open Sharma versus Kapoor” or “Prepare a brief for Sharma versus Kapoor”.'
 const destinations=new Map([
+  ['dashboard','dashboard'],['moot court','moot'],['all tools','tools'],['archived cases','archive'],
   ['cases','cases'],['case folders','cases'],['my cases','cases'],['court diary','diary'],['calendar','diary'],
   ['tasks','tasks'],['my tasks','tasks'],['contacts','contacts'],['billing','billing'],['general chat','assistant'],
   ['बिलिंग','billing'],['कोर्ट डायरी','diary'],['केस','cases']
 ])
+
+const sections=[
+  ['Documents','documents',['documents','files','दस्तावेज','डॉक्यूमेंट्स']],
+  ['Research','research',['research','saved research','रिसर्च']],
+  ['Drafting','drafts',['drafts','drafting','ड्राफ्ट']],
+  ['Case chat','chat',['case chat','chat']],
+  ['Hearing history','file/hearings',['hearings','hearing history','सुनवाई']],
+  ['Parties','file/people',['parties','people']],
+  ['Exhibits','file/exhibits',['exhibits','evidence','सबूत']],
+  ['Chronology','file/events',['chronology','timeline']],
+  ['Tasks','file/tasks',['case tasks','tasks','टास्क']],
+  ['Preparation','prepare',['preparation','case preparation']],
+  ['Arguments','prepare/argument',['saved arguments']],
+  ['Time & fees','finance',['fees','ledger','invoices','billing','balance','outstanding balance','बकाया']],
+  ['Court & filing','court',['filing','court filing','court holidays']],
+  ['Clients','clients',['appointments','clients']],
+  ['Client portal','exchange',['client portal']]
+]
+function scopedCommand(input,raw){
+  const task=raw.trim().match(/^(?:please\s+)?(?:add|create)\s+(?:a\s+)?task[\s:]+(.+?)(?:\s+for case\s+(.+))?$/i)
+  if(task){
+    const title=task[1].trim()
+    if(!title||title.length>240)throw Error('Use a task title of up to 240 characters.')
+    return {kind:'task',title,query:clean(task[2])}
+  }
+  const action=input.replace(/^(?:open|show|view|go to|check) (?:the )?/,'').replace(/ (?:खोलो|खोलें|दिखाओ|kholo|dikhao)$/,'')
+  const [name,query]=action.split(/ (?:for|in|of) (?:case )?(.+)/)
+  const match=sections.find(([,path,aliases])=>aliases.includes(name))
+  if(match){
+    const [label,section]=match
+    return {kind:'section',section,label,query:['this case','current case'].includes(query)?'':query||''}
+  }
+  const update=action.match(/^(?:(?:prepare|create|draft|write) (?:a )?)?client update(?: for (?:case )?(.+))?$/)
+  if(update)return {kind:'update',query:update[1]==='this case'?'':update[1]||''}
+}
 
 // The recognizer supplies text only. All destinations and operations come from
 // this allowlist. Never interpret case data or dictated text as instructions.
@@ -19,7 +55,10 @@ export function command(text){
     throw Error('Voice cannot send, delete or submit anything. Review the case and use the separate action there.')
   const target=destinations.get(input.replace(/^(?:open|show|go to) /,'').replace(/ (?:खोलो|खोलें)$/,''))
   if(target)return {route:target}
-  const kind=/\bbrief\b|ब्रीफ/.test(input)?'brief':
+  const scoped=scopedCommand(input,text)
+  if(scoped)return scoped
+  const combine=/\b(?:last|previous) hearing\b/.test(input)&&/\barguments?\b/.test(input)
+  const kind=combine||/\bbrief\b|ब्रीफ/.test(input)?'brief':
     /\barguments?\b|दलील/.test(input)?'arguments':
     /\b(last|previous) hearing\b|पिछली सुनवाई/.test(input)?'last':
     /\bnext (?:hearing|date)\b|अगली (?:सुनवाई|तारीख)/.test(input)?'next':'open'
@@ -39,13 +78,14 @@ export function command(text){
   // Only known case-neutral wording can inherit the open matter. An unparsed
   // case name must never silently fall back to another client's folder.
   if(!query){
-    const rest=input.replace(/\b(?:summari[sz]e|prepare|create|make|show|give|review|draft|print|a|an|the|this|my|current|case|next|last|previous|hearing|date|tomorrow|s|arguments?|printable|brief|and|then|please)\b/g,'')
+    const rest=input.replace(/\b(?:summari[sz]e|prepare|create|make|show|give|review|draft|print|a|an|the|this|my|current|case|next|last|previous|hearing|date|tomorrow|s|arguments?|printable|brief|and|then|please|client|update|write)\b/g,'')
       .replace(/अगली|पिछली|सुनवाई|तारीख|ब्रीफ|दलील|बनाओ|दिखाओ|बताओ|का|सारांश/g,'').trim()
     if(rest)throw Error(examples)
   }
   if(/^(?:this|current|the current|this case|current case|the current case)$/.test(query))query=''
   if(!query&&kind==='open'&&!/ (?:this|current) case$/.test(input))throw Error(examples)
-  return {kind,query,tomorrow:/\btomorrow\b/.test(input)}
+  const withUpdate=kind==='brief'&&/\b(?:and |then )?(?:draft|prepare|write|create) (?:a )?client update$/.test(input)
+  return {kind,query,withUpdate,tomorrow:/\btomorrow\b/.test(input)}
 }
 
 export function findMatters(cases,plan,focused){
@@ -63,6 +103,13 @@ export function outline(c,plan){
   const last=ordered(c,'hearings').filter(h=>h.date<=today()).sort((a,b)=>b.date.localeCompare(a.date)||(b.time||'').localeCompare(a.time||''))[0]
   const hearing=last?[scheduleText(last),last.title,last.detail,last.source&&(sourceLabel(c,last)||'Check missing order')].filter(Boolean).join('\n'):
     notes('Last hearing')||'No past hearing recorded.'
+  if(plan.kind==='update'){
+    const greeting=c.client?'Dear '+c.client+',':'Hello,'
+    return {title:('Client update · '+c.title).slice(0,180),text:[
+      greeting,c.title,last?'Hearing on '+dateLabel(last.date)+' · '+last.title:'No prior hearing outcome recorded.',
+      c.date?'Next hearing · '+scheduleText(c):'The next hearing date is pending.','Please confirm receipt.'
+    ].join('\n\n')}
+  }
   const argumentsList=(c.preparation||[]).filter(r=>r.kind==='argument').map(r=>
     [r.title,r.position,r.oral,r.counter&&'Counterargument · '+r.counter,r.reply&&'Reply · '+r.reply].filter(Boolean).join('\n'))
   const points=[...argumentsList,notes('Arguments'),...pending(c).filter(t=>t.category==='Argument').map(t=>t.title)].filter(Boolean)

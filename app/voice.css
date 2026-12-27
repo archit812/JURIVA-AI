@@ -25,3 +25,19 @@
 .voice-page :focus-visible{outline:1px solid #aaa;outline-offset:2px}
 .voice-page :is(input,select,textarea):focus{outline:none}
 .voice-input:focus-within{border-color:#aaa8}
+
+.voice-live{border-radius:16px;border:1px solid #8884;padding:clamp(14px,3vw,24px);background:#8881}
+.voice-live .live-consent{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.55;margin:20px 0}
+.voice-live .live-consent input{width:auto;flex:none;margin-top:4px}
+.voice-live .voice-bar strong{flex:1;font-size:15px;min-width:155px}
+.voice-live [data-lines]{max-height:34vh;overflow:auto;white-space:pre-wrap;margin:16px 0}
+.voice-live [data-lines] p{opacity:1;color:inherit}
+.voice-live [data-lines] strong{display:block;font-weight:600;font-size:12px;opacity:.8;margin-bottom:3px}
+.voice-update{padding-top:14px;border-top:1px solid #8884}
+.voice-live [data-lines] span{font-size:15px;opacity:1}
+.voice-live [data-lines]:empty::before{content:"Live captions appear here.";opacity:.65;font-size:14px}
+.voice-live summary{cursor:pointer;font-size:14px}
+.voice-live details{margin-top:18px;border-top:1px solid #8883;padding-top:16px}
+.voice-live textarea{width:100%;margin:8px 0}
+.voice-live [data-end]{color:#ffaba7}
+.voice-live .voice-hint{margin-top:22px}

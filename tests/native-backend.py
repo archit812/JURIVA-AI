@@ -53,10 +53,21 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
     with Backend(str(folder/'service.sock'),PrivateAPI) as server, inbox(d) as mailbox:
         threading.Thread(target=mailbox.serve_forever,daemon=True).start()
         server.credential="fictional-test"
+        server.live_key="test-live-credential"
+        def live_fixture(req,timeout):
+            assert req.full_url=="https://api.openai.com/v1/live/sessions"
+            assert req.get_header("Authorization")=="Bearer test-live-credential"
+            payload=json.loads(req.data)
+            assert payload["session"]["model"]=="gpt-live-1.2"
+            assert "m=audio" in payload["transport"]["sdp"]
+            return io.BytesIO(json.dumps({"transport":{"sdp":payload["transport"]["sdp"]}}).encode())
+        from unittest.mock import Mock
+        import live_api
+        live_api.urlopen=Mock(side_effect=live_fixture)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=360 if os.getenv('JURIVA_TEST_COURT_PDF') else 85,check=True)
-            assert upstream.call_count==7 and mailbox.checked
+            assert upstream.call_count==7 and mailbox.checked and live_api.urlopen.call_count==1
             from zipfile import ZipFile
             with ZipFile(Path(d) / "Revised fictional draft.docx") as archive:
                 assert archive.testzip() is None
@@ -76,7 +87,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
             for name in ("Invoice", "Payment receipt"):
                 pdf = PdfReader(Path(d) / (name + ".pdf"))
                 text = " ".join(pdf.pages[0].extract_text().split())
-                assert "Hearing fee" in text and "32000.00" in text and name in text, text
+                assert "Sharma v. Kapoor" in text and "Hearing fee" in text and "32000.00" in text and name in text, text
             print("Indexed PDF, bookmarks, exhibit contents, private exclusions, invoice and receipt passed")
             vault = Path(d) / "juriva-test-local"
             database = vault / "accounts.sqlite3"

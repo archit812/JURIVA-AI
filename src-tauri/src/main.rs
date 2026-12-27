@@ -176,6 +176,8 @@ fn main() {
             documents::court_portal,
             documents::client_email,
             documents::export_pdf,
+            agent::live_status,
+            agent::live_session,
             voice::voice_capture,
             zoom::set_page_zoom
         ]);
@@ -206,6 +208,8 @@ fn main() {
         documents::court_portal,
         documents::client_email,
         documents::export_pdf,
+        agent::live_status,
+        agent::live_session,
         voice::voice_capture,
         zoom::set_page_zoom
     ]);

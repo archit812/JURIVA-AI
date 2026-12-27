@@ -288,6 +288,20 @@
       if(!document.querySelector('#status')?.textContent.includes('Client page saved'))throw Error('Encrypted portal export failed')
       await progress('Encrypted portal export and partial receipt passed')
       location.hash='voice/'+record.id
+      if(!navigator.mediaDevices?.getUserMedia||!await invoke('live_status'))throw Error('Live unavailable in Mac test build')
+      // Generate an actual WebKit offer without capturing any microphone input.
+      const livePeer=new RTCPeerConnection()
+      try{
+        livePeer.addTransceiver('audio',{direction:'sendrecv'})
+        livePeer.createDataChannel('oai-events')
+        const {sdp}=await livePeer.createOffer()
+        let rejected=false
+        try{await invoke('live_session',{sdp,consent:false})}catch{rejected=true}
+        if(!rejected)throw Error('Live consent was not enforced')
+        const answer=await invoke('live_session',{sdp,consent:true})
+        if(answer!==sdp)throw Error('Unexpected Live test service response')
+      }finally{livePeer.close()}
+      await progress('WebKit Live offer and private socket negotiation passed')
       const transcript=await see('.voice-page [aria-label=Transcript]')
       await see('[data-listen]')
       // Verify the real native bridge without requesting microphone access.
@@ -620,11 +634,20 @@
     }
     await progress('billing')
     location.hash='billing/demo-0'
-    ;(await see('.invoice [data-action=invoice-pdf]')).click()
+    const billRow='.invoice[data-invoice-case="demo-0"]'
+    const invoiceId=demo.invoices[0].id
+    async function invoiceAction(label){
+      const btn=await see(billRow+' [aria-label="'+label+'"]')
+      const rows=[...document.querySelectorAll('.invoice')].map(x=>x.dataset.invoiceCase)
+      if(location.hash!=='#billing/demo-0'||rows.length!==1||btn.dataset.id!==invoiceId)
+        throw Error('Unexpected billing scope '+location.hash+' for '+label+' with rows '+rows.join(','))
+      btn.click()
+    }
+    await invoiceAction('Save invoice')
     for(let k=0;k<70&&document.querySelector('#status')?.textContent!=='Invoice saved';k++)await pause()
     if(document.querySelector('#status')?.textContent!=='Invoice saved')throw Error('Expected Invoice saved')
-    ;(await see('.invoice [data-action=settle]')).click()
-    ;(await see('.invoice [aria-label="Save receipt"]')).click()
+    await invoiceAction('Mark paid')
+    await invoiceAction('Save receipt')
     for(let k=0;k<70&&document.querySelector('#status')?.textContent!=='Receipt saved';k++)await pause()
     if(document.querySelector('#status')?.textContent!=='Receipt saved')throw Error('Expected Receipt saved')
     for(const name of ['Intake A','Intake B']){

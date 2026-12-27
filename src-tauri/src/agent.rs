@@ -33,6 +33,7 @@ pub fn launch(app: &tauri::App) {
         let Ok(mut child) = Command::new("/usr/bin/python3")
             .args(["-I","-S","-B","-u","-c","import runpy, sys; sys.path.insert(0, sys.argv[1]); runpy.run_module('owner_server', run_name='__main__')"])
             .arg(folder)
+            .env_remove("OPENAI_API_KEY")
             .env_remove("OPENROUTER_API_KEY")
             .env_remove("JURIVA_MODEL")
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
@@ -143,6 +144,39 @@ pub async fn agent_step(
 ) -> Result<Value, String> {
     vault.require()?;
     request("agent", Some(task_payload(&stage, &task, &records)?)).await
+}
+
+#[tauri::command]
+pub async fn live_status(vault: tauri::State<'_, crate::vault::Managed>) -> Result<bool, String> {
+    vault.require()?;
+    Ok(request("live-status", None)
+        .await
+        .is_ok_and(|r| r["enabled"] == true))
+}
+
+#[tauri::command]
+pub async fn live_session(
+    vault: tauri::State<'_, crate::vault::Managed>,
+    sdp: String,
+    consent: bool,
+) -> Result<String, String> {
+    let session = vault.export_session()?;
+    if !consent
+        || !sdp.starts_with("v=0")
+        || sdp.len() > 65536
+        || sdp.lines().any(|s| s.starts_with("m=video"))
+    {
+        return Err("Confirm audio access before connecting.".into());
+    }
+    let response = request("live", Some(json!({"sdp":sdp,"consent":true}))).await?;
+    if vault.export_session()? != session {
+        return Err("Voice session expired.".into());
+    }
+    response["sdp"]
+        .as_str()
+        .filter(|s| s.starts_with("v=0") && s.len() <= 65536)
+        .map(String::from)
+        .ok_or_else(|| "Invalid Live session answer.".into())
 }
 
 #[cfg(test)]
