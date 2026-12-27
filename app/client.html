@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Juriva · Client portal</title>
+<style>body{max-width:620px;margin:8vh auto;padding:24px;font:16px/1.55 system-ui;color:#eee;background:#18181a;overflow-wrap:anywhere}input,select,textarea,button{font:inherit;padding:10px;border:1px solid #555;border-radius:8px;color:inherit;background:#29292d;margin:8px 0 18px;box-sizing:border-box;width:100%}button,a{background:#d0e4ff;color:#172030;cursor:pointer}a{padding:8px}p{white-space:pre-wrap}</style>
+<h1>Juriva · Client portal</h1>
+<p>This file works offline. Verify the sender before opening an attachment. Keep the access key separate from the file.</p>
+<section id="login"><label>Access key<input type="password" id="key" autocomplete="off"></label><button id="unlock">Open update</button></section>
+<section hidden id="content"><h2 id="heading"></h2><p id="message"></p><a id="document" hidden>Download attachment</a>
+<label>Response<select id="decision"><option>Acknowledged</option><option>Approved</option><option>Changes requested</option></select></label>
+<label>Note<textarea id="note" maxlength="4000"></textarea></label>
+<label>Optional document · up to 5 MB<input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.txt"></label>
+<button id="reply">Save encrypted response</button>
+<p>Return the saved text file to your lawyer. No response is sent automatically.</p></section>
+<p role="alert" id="error"></p>
+<script type="module">
+/*EXCHANGE*/
+const el=id=>document.getElementById(id)
+let key,request
+el('unlock').onclick=async()=>{
+  try{
+    key=el('key').value.trim()
+    request=await unseal(key,'request','PAYLOAD')
+    el('key').value=''
+    el('login').hidden=true
+    el('content').hidden=false
+    el('heading').textContent=request.kind+' · '+request.recipient
+    el('message').textContent=request.message
+    if(request.kind!=='Approval')el('decision').options[1].remove()
+    if(request.file){
+      const link=el('document')
+      link.href=URL.createObjectURL(new Blob([decode(request.file.data)],{type:'application/octet-stream'}))
+      link.download=request.file.name
+      link.hidden=false
+    }
+    el('error').textContent=''
+  }catch(e){el('error').textContent=e.message}
+}
+el('reply').onclick=async()=>{
+  try{
+    const data=await seal(key,'reply/'+request.id,{decision:el('decision').value,note:el('note').value,file:await attachment(el('file').files[0])})
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}))
+    link.download='Juriva response.txt'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+    el('error').textContent='Return the saved file to your lawyer.'
+  }catch(e){el('error').textContent=e.message}
+}
+</script></html>

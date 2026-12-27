@@ -251,6 +251,16 @@ impl Vault {
         self.0.lock().map_err(err)?.dispatch(action, data, now())
     }
     // A native save panel can outlive the session that opened it.
+    pub fn calendar_scope(&self, cid: &str) -> Result<String> {
+        use sha2::{Digest, Sha256};
+        let mut st = self.0.lock().map_err(err)?;
+        st.expire(now())?;
+        let uid = &st.session.as_ref().ok_or(LOCKED)?.uid;
+        Ok(format!(
+            "{:x}",
+            Sha256::digest(format!("{uid}/{}", checked_id(cid)?))
+        ))
+    }
     pub fn export_session(&self) -> Result<String> {
         let mut st = self.0.lock().map_err(err)?;
         st.expire(now())?;

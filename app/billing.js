@@ -1,3 +1,4 @@
+import {balance,received,locked,statement} from './ledger.js'
 import {invoicePaise} from './hearing-outcome.js'
 import {esc,top} from './desk.js'
 import {dateLabel,today} from './model.js'
@@ -5,15 +6,15 @@ import {native,invoke} from './native.js'
 
 const money=n=>(n/100).toLocaleString('en-IN',{style:'currency',currency:'INR',minimumFractionDigits:n%100?2:0})
 const flows=rows=>rows.flatMap(c=>(c.invoices||[]).map(r=>({...r,c}))).sort((a,b)=>a.due.localeCompare(b.due))
-const total=rows=>money(rows.reduce((n,r)=>n+r.paise,0))
+const total=rows=>money(rows.reduce((n,r)=>n+(r.paid?r.paise:balance(r)),0))
 const status=r=>r.paid?'paid':r.due<today()?'overdue':'pending'
-const labels={all:'All invoices',outstanding:'Outstanding',overdue:'Overdue',pending:'Pending',paid:'Paid'}
-const accepts=(state,r)=>state==='all'||(state==='outstanding'?!r.paid:status(r)===state)
+const labels={all:'All invoices',outstanding:'Outstanding',received:'Received',overdue:'Overdue',pending:'Pending',paid:'Paid'}
+const accepts=(state,r)=>state==='all'||(state==='received'?received(r)>0:state==='outstanding'?!r.paid:status(r)===state)
 
 export function totals(cases,scope='all'){
   const rows=flows(cases)
-  return `<div class="totals">${['outstanding','overdue','paid'].map(key=>
-    `<a href="#billing/${scope}/${key}"><span>${labels[key]}</span><strong>${total(rows.filter(r=>accepts(key,r)))}</strong></a>`).join('')}</div>`
+  return `<div class="totals">${['outstanding','overdue','received'].map(key=>
+    `<a href="#billing/${scope}/${key}"><span>${labels[key]}</span><strong>${key==='received'?money(rows.reduce((n,r)=>n+received(r),0)):total(rows.filter(r=>accepts(key,r)))}</strong></a>`).join('')}</div>`
 }
 
 export function page(cases,action,id){
@@ -28,7 +29,7 @@ export function page(cases,action,id){
       <output id="invoice-count"></output>
     </div>
     <section class="block invoices"></section>
-    <p>Payments are recorded manually. Outstanding includes overdue invoices.</p></div>`
+    <p>Open a case ledger to bill time, record partial payments and review receipts. Outstanding includes overdue invoices.</p></div>`
 }
 
 export function bind(cases,action,id,state,query=''){
@@ -41,17 +42,17 @@ export function bind(cases,action,id,state,query=''){
     const q=find.value.toLowerCase().trim()
     const visible=rows.filter(r=>accepts(filter.value,r)&&(!q||((focus||!r.c.confidential)&&
       [r.title,r.id,r.c.title,r.c.number,r.c.client].some(v=>v?.toLowerCase().includes(q)))))
-    document.querySelector('#invoice-count').textContent=visible.length+' · '+total(visible)
+    document.querySelector('#invoice-count').textContent=visible.length+' · '+(filter.value==='received'?money(visible.reduce((n,r)=>n+received(r),0)):total(visible))
     document.querySelector('.invoices').innerHTML=visible.map(r=>{
       const state=status(r)
       const stamp=r.paid&&r.paidAt?new Date(r.paidAt).toLocaleDateString('en-IN'):''
-      const edit=!r.c.archived&&!r.paid?action('edit-invoice','pen','Edit invoice','icon',r.id):''
+      const edit=!r.c.archived&&!r.paid&&!locked(r)?action('edit-invoice','pen','Edit invoice','icon',r.id):''
       const pdf=native?action('invoice-pdf','doc',r.paid?'Save receipt':'Save invoice','icon',r.id):''
       return `<div class="invoice" data-invoice-case="${esc(r.c.id)}">
         <a href="#case/${r.c.id}">${esc(r.c.title)}<em>${esc(r.title)}</em></a>
-        <span>${esc(r.c.client)}</span><span>Due ${dateLabel(r.due)}</span><strong>${money(r.paise)}</strong>
+        <span>${esc(r.c.client)}</span><span>Due ${dateLabel(r.due)}</span><strong>${money(filter.value==='received'?received(r):r.paid?r.paise:balance(r))}${!r.paid&&received(r)?`<em>of ${money(r.paise)}</em>`:""}</strong>
         <span><span class="stage-dot" data-stage="${state==='pending'?'Open':labels[state]}">${labels[state]}</span>${stamp?`<em>${stamp}</em>`:''}</span>
-        <div class="invoice-actions">${edit}${pdf}${r.c.archived?'Archived':action('settle',r.paid?'history':'check',r.paid?'Mark unpaid':'Mark paid','',r.id)}</div></div>`
+        <div class="invoice-actions"><a href="#practice/${esc(r.c.id)}/finance">Ledger</a>${edit}${pdf}${locked(r)?"":r.c.archived?'Archived':action('settle',r.paid?'history':'check',r.paid?'Mark unpaid':'Mark paid','',r.id)}</div></div>`
     }).join('')||`<p>${rows.length?'No matching invoices.':'No invoices yet. Add an invoice to an active case to get started.'}</p>`
   }
   find.oninput=draw
@@ -67,11 +68,12 @@ export function handle(key,id,cases,caseId,modal,update,notify){
   const row=current?.invoices?.find(r=>r.id===id)
   if(key!=='invoice'&&!row)throw Error('Invoice unavailable. Reopen Billing.')
   if(key==='invoice-pdf'){
-    const body=[current.title,current.number,current.client,row.title,'INR '+(row.paise/100).toFixed(2),
+    const body=[current.title,current.number,current.client,row.title,statement(row),
       'Reference '+row.id,'Due '+dateLabel(row.due),row.paid?(row.paidAt?'Paid on '+new Date(row.paidAt).toLocaleDateString('en-IN'):'Paid · date not recorded'):'Outstanding']
     return invoke('export_pdf',{title:row.paid?'Payment receipt':'Invoice',body:body.filter(Boolean).join('\n')})
       .then(saved=>{if(saved)notify(row.paid?'Receipt saved':'Invoice saved')})
   }
+  if(row&&locked(row))throw Error('Manage this invoice in the ledger.')
   if(current?.archived)throw Error('Restore this case before editing invoices.')
   const replace=edited=>update({...current,invoices:current.invoices.map(r=>r.id===id?edited:r)})
   if(key==='settle')return replace({...row,paid:!row.paid,paidAt:row.paid?null:Date.now()})

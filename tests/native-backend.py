@@ -71,6 +71,8 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
             assert "supplier seeks payment" in pages[1] and "60 rolls received" in pages[2]
             assert [hearing.get_destination_page_number(b) for b in hearing.outline] == [1, 2]
             assert not any("Call the client" in page or "client@example.test" in page for page in pages)
+            portal = (Path(d) / "Juriva client.html").read_text()
+            assert "async function unseal" in portal and "Isolated approval request" not in portal and "PAYLOAD" not in portal
             for name in ("Invoice", "Payment receipt"):
                 pdf = PdfReader(Path(d) / (name + ".pdf"))
                 text = " ".join(pdf.pages[0].extract_text().split())

@@ -1,0 +1,16 @@
+.case-practice .practice-body {max-width:1080px;margin:0 auto;width:100%;min-width:0;overflow-wrap:anywhere}
+.case-practice nav,.work-controls,.work-line,.work-line>div:last-child {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.case-practice nav {margin:20px 0;border-bottom:1px solid #8884}
+.case-practice nav a {padding:10px 12px;color:inherit;opacity:.7}
+.case-practice nav [aria-current] {border-bottom:2px solid currentColor;opacity:1}
+.work-group {border:1px solid #8884;border-radius:14px;padding:20px;margin-bottom:16px;background:#8881}
+.work-group h2 {font-size:17px;margin:0 0 14px}
+.work-group p,.work-preview {font:inherit;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0;opacity:.82;line-height:1.55}
+.work-line {justify-content:space-between;border-top:1px solid #8883;padding:12px 0;margin-top:10px}
+.work-line>div {min-width:0;max-width:100%}
+.work-group button {margin:3px}
+.work-figures {display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin:18px 0}
+.work-figures div {font-size:13px}
+.work-figures strong {display:block;font-size:19px;margin:4px 0}
+.work-preview {max-height:36vh;overflow:auto;user-select:text}
+.work-group summary {cursor:pointer}

@@ -184,10 +184,81 @@ fn validate_preparation(v: &Value) -> Result<()> {
     Ok(())
 }
 
+// Recheck the financial relationships on both normal writes and portable imports.
+// Older invoices without detailed entries retain their single paid flag.
+fn validate_finances(v: &Value) -> Result<()> {
+    const INVALID: &str = "Review invoice lines, payments and retainer balance.";
+    let amount = |r: &Value| {
+        r["paise"]
+            .as_u64()
+            .filter(|n| (1..=99_999_999_900).contains(n))
+            .ok_or(INVALID)
+    };
+    let mut entries = std::collections::HashMap::new();
+    let mut credit = 0u64;
+    let mut ids = HashSet::new();
+    if let Some(rows) = v.get("ledger") {
+        for e in records(rows)? {
+            let id = checked_id(field(e, "id")?)?;
+            let paise = amount(e)?;
+            if !ids.insert(id) {
+                return Err(INVALID.into());
+            }
+            match field(e, "kind")? {
+                "Retainer" => credit += paise,
+                "Expense" if e["internal"] == true => (),
+                "Hourly" | "Expense" | "Fixed fee" => {
+                    entries.insert(id, paise);
+                }
+                _ => return Err(INVALID.into()),
+            }
+        }
+    }
+    let mut references = HashSet::new();
+    if let Some(rows) = v.get("invoices") {
+        for r in records(rows)? {
+            if let Some(lines) = r.get("lines") {
+                let mut base = 0;
+                for id in records(lines)? {
+                    base += entries.remove(id.as_str().ok_or(INVALID)?).ok_or(INVALID)?;
+                }
+                let tax = r["tax"].as_u64().filter(|n| *n <= base).ok_or(INVALID)?;
+                if base == 0
+                    || r["base"] != base
+                    || base + tax != amount(r)?
+                    || records(&r["details"])?.len() != records(lines)?.len()
+                {
+                    return Err(INVALID.into());
+                }
+            }
+            if let Some(payments) = r.get("payments") {
+                let mut paid = 0;
+                for p in records(payments)? {
+                    let reference = field(p, "reference")?.trim().to_lowercase();
+                    if reference.is_empty() || !references.insert(reference) {
+                        return Err(INVALID.into());
+                    }
+                    let paise = amount(p)?;
+                    paid += paise;
+                    if p["kind"] == "Retainer" {
+                        credit = credit.checked_sub(paise).ok_or(INVALID)?;
+                    }
+                }
+                let total = amount(r)?;
+                if paid > total || r["paid"] != (paid == total) {
+                    return Err(INVALID.into());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 // Records introduced by 0.6 are optional on old vaults. Only case-local
 // document identifiers may be referenced, including on a portable import.
 pub(super) fn validate_register(v: &Value) -> Result<()> {
     validate_preparation(v)?;
+    validate_finances(v)?;
     // Invoice IDs change on restore. Link fees by the case-local hearing ID.
     let mut charged = HashSet::new();
     if let Some(invoices) = v.get("invoices") {
@@ -483,6 +554,8 @@ fn inspect(
                     row["id"] = json!(URL_SAFE_NO_PAD.encode(bytes::<18>()));
                 }
             }
+            v["calendarEnabled"] = json!(false);
+            v["watchUrl"] = json!("");
             v["revision"] = json!(1);
             v["updated"] = json!(now() * 1000);
             let sealed = seal(
@@ -779,6 +852,27 @@ pub async fn transfer(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ledger_requires_balanced_receipts_and_distinct_lines() {
+        let valid = json!({"ledger":[{"id":"time","kind":"Hourly","paise":500},{"id":"deposit","kind":"Retainer","paise":200}],
+            "invoices":[{"lines":["time"],"details":["Work"],"base":500,"tax":90,"paise":590,"paid":false,
+                "payments":[{"reference":"First","kind":"Retainer","paise":200},{"reference":"Second","kind":"Bank","paise":300}]}]});
+        validate_finances(&valid).unwrap();
+        for (path, value) in [
+            ("/invoices/0/base", json!(501)),
+            ("/invoices/0/paid", json!(true)),
+            ("/invoices/0/payments/0/paise", json!(201)),
+            ("/invoices/0/payments/1/paise", json!(391)),
+            ("/invoices/0/payments/1/reference", json!("first")),
+            ("/invoices/0/lines", json!(["deposit"])),
+            ("/invoices/0/lines", json!(["time", "time"])),
+        ] {
+            let mut bad = valid.clone();
+            *bad.pointer_mut(path).unwrap() = value;
+            assert!(validate_finances(&bad).is_err(), "{path}");
+        }
+    }
+
     use super::*;
     const T: u64 = 1800000000;
     const P: &str = "a fictional password";

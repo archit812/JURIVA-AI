@@ -2,6 +2,7 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rerun-if-changed=src/documents.m");
         println!("cargo:rerun-if-changed=src/court.m");
+        println!("cargo:rerun-if-changed=src/calendar.m");
         println!("cargo:rerun-if-changed=src/research.m");
         let mut build = cc::Build::new();
         if std::env::var_os("CARGO_FEATURE_SMOKE_TEST").is_some() {
@@ -10,6 +11,7 @@ fn main() {
         build
             .file("src/documents.m")
             .file("src/court.m")
+            .file("src/calendar.m")
             .file("src/research.m")
             .flag("-fobjc-arc")
             .flag("-fblocks")
@@ -23,6 +25,7 @@ fn main() {
             "CoreText",
             "CoreGraphics",
             "PDFKit",
+            "EventKit",
             "LocalAuthentication",
         ] {
             println!("cargo:rustc-link-lib=framework={framework}");

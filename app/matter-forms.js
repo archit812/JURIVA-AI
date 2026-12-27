@@ -52,7 +52,7 @@ function recordFields(c,key,r,editing,choose){
       pair(day('certified','Certified'),sel('status','Paper copy',['Not recorded','Outstanding','On file','Returned','Not required'])),!!r.received)+
     extra('Admission & denial',pair(sel('position','Position',['Not recorded','Admitted','Denied','Partly admitted','Disputed']),day('decision','Recorded on'))+
       f('respondent','Party taking this position')+f('reason','Reason','textarea')+f('issue','Relevant issues')+doc('pleading','Linked pleading'),!!r.respondent)
-  if(key==='tasks')return choose+title('Task')+pair(day('date','Due date'),sel('category','Category',['Preparation','Client response','Court deadline','Limitation date','Document to carry','Question','Argument','Follow-up']))+
+  if(key==='tasks')return choose+title('Task')+pair(day('date','Due date'),sel('category','Category',['Preparation','Appointment','Client response','Court deadline','Limitation date','Document to carry','Question','Argument','Follow-up']))+
     pair(f('owner','Assigned to'),f('time','Due time','time'))+note+source('Related document')+check('bundle','Include in hearing checklist',r.bundle)
   if(key==='hearings')return '<div class="hearing-fields">'+title('Hearing outcome')+pair(date,f('time','Time','time'))+
     pair(f('room','Courtroom'),f('bench','Bench'))+f('purpose','Purpose')+note+source('Order')+'</div><div class="hearing-next">'+

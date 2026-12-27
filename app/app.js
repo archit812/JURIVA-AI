@@ -1,5 +1,7 @@
 import {indexFiles} from './document-engine.js'
 import {openReview,citationLinks} from './document-review.js'
+import {syncCalendar,monitorLists} from './practice-court.js'
+import {mountPractice} from './practice-hub.js'
 import * as billing from './billing.js'
 import {clientFields,bindClient} from './client-link.js'
 import * as court from './court-file.js'
@@ -46,6 +48,7 @@ let cases = [], current, view, timeout, busy = false
 async function moveCase(c,deleting){
   await flushDrafts()
   await recycle(deleting?'trash_case':'recover_case',c)
+  if(c.calendarEnabled)await syncCalendar(deleting?{...c,archived:true}:c,c,notify)
   for(const t of threads.options(c))pendingMessages.delete(threads.key(c,t.id))
   cases=await allCases()
   dialog.close()
@@ -54,7 +57,7 @@ async function moveCase(c,deleting){
 }
 function save(c,additions,removals,completed,linked=[]){
   const previous=cases.find(x=>x.id===c.id)
-  const areas={docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing',preparation:'Court preparation'}
+  const areas={ledger:'Time and fees',communications:'Communications',exchanges:'Client portal',docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing',preparation:'Court preparation'}
   let label='Case details updated'
   if(!previous)label='Case created'
   else if(previous.archived!==c.archived)label=c.closed?'Case closed':c.archived?'Case archived':'Case restored'
@@ -70,7 +73,10 @@ function save(c,additions,removals,completed,linked=[]){
     linked=linked.concat(practiceTools.linkedEdits(c,previous,cases))
   }
   const record={...c,activity:[{label,at:Date.now()},...(c.activity||[])].slice(0,50)}
-  return persist(record,additions,removals,completed,linked).then(()=>record)
+  return persist(record,additions,removals,completed,linked).then(async()=>{
+    await syncCalendar(record,previous,notify)
+    return record
+  })
 }
 function notify(message) {
   if (dialog.open) { $('#error').textContent = message; return }
@@ -313,6 +319,7 @@ function matter(c) {
     ${practiceTools.prompt(c)}
     <div class="case-tabs">${tabs.filter(([key])=>edit||key!=='agent').map(([key,icon,name])=>`<a href="#case/${c.id}/${key}" ${panel===key?'aria-current="page"':''}>${i(icon)}${name}</a>`).join('')}
       ${desk.desktop?`<a href="#billing/${c.id}">${i('bill')}Billing</a>`:''}
+      <a href="#practice/${c.id}/court">${i("cal")}Practice</a>
       <a href="#tools/${c.id}">${i('chev-down')}Case tools</a></div>
     ${panel==='prepare'?preparation(c,route()[3]):`<div class="case-grid ${panel==='chat'?'expanded':panel}">
       ${panel==='chat'?'':`<div class="stack">${search(overview?'Search this case':panel==='file'?'Search case file':'Search '+panel)}
@@ -413,6 +420,18 @@ function renderView(invoiceFilter) {
       bindChat(c)
     }).catch(e=>{host.textContent=e.message})
     return
+  }
+  if(page==='practice'&&cases.some(c=>c.id===id)){
+    view='practice'
+    const path=location.hash,nextCase=cases.find(c=>c.id===id)
+    document.title='Juriva · Practice'
+    $('#app').innerHTML=sidebar(null,'/'+id)+'<main class="practice case-practice"></main>'
+    return mountPractice($('main'),cases,id,source,{modal,notify,run,save:async(next,additions)=>{
+      if(path!==location.hash||!cases.includes(nextCase))throw Error('Reopen this case before saving.')
+      await save(next,additions)
+      cases=await allCases()
+      if(path===location.hash){render();notify('Saved locally')}
+    }})
   }
   if(page==='moot'){
     view='moot'
@@ -1011,6 +1030,7 @@ try {
   render()
   practiceTools.remind(()=>cases,notify)
   if(personal()){
+    monitorLists(()=>cases,notify)
     window.addEventListener('juriva:saved',autoBackup)
     window.addEventListener('blur',flushDrafts)
     document.addEventListener('focusout',flushDrafts)

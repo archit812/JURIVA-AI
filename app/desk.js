@@ -4,6 +4,7 @@ import { icon as i } from './icons.js'
 import { matches, sortByDate, dateLabel, today } from './model.js'
 import { demoMode } from './store.js'
 
+import {balance,received} from './ledger.js'
 import {esc,amount} from './desk-text.js'
 import * as hearing from './hearing-home.js'
 export {esc,amount}
@@ -254,7 +255,7 @@ function layout({all,recent,heading,cards,table,practice}){
     case 8:return split(shelf(3)+full,`<section class="block calendar-tile">${rowHeading('Court diary','#diary','Open')}<h3>${dateLabel(today())}</h3>${ribbon}</section>`+practice.agenda(hearings.slice(0,6)))
     case 9:return split(heading('Recent',recent.length)+cards(recent),full)
     case 10:return rowHeading('Case billing','#billing','All invoices')+practice.totals(all)+shelf()+heading('Cases and fees',all.length)+`<div class="case-table ledger-table"><div class="case-line table-label"><span>Case name</span><span>Client</span><span>Paid</span><span>Outstanding</span><span></span></div>${all.map(item=>{
-      const due=paid=>'₹'+((item.invoices||[]).filter(r=>r.paid===paid).reduce((sum,r)=>sum+r.paise,0)/100).toLocaleString('en-IN')
+      const due=paid=>'₹'+((item.invoices||[]).reduce((sum,r)=>sum+(paid?received(r):balance(r)),0)/100).toLocaleString('en-IN')
       return `<div class="case-line"><a class="line-title" href="#case/${item.id}">${i('doc-text')}${esc(item.title)}</a>${avatar(item)}<span>${due(true)}</span><span>${due(false)}</span><a title="Open billing" href="#billing/${item.id}">${i('bill')}</a></div>`
     }).join('')}</div>`
     case 11:return `<section class="chat-call">${logo}<h2>What would you like to work on?</h2><a href="#case/${c.id}/chat">Ask about ${esc(c.title)}… ${i('send')}</a></section>`+cards(recent)+full

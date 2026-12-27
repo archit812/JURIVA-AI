@@ -86,6 +86,9 @@ export function deadline(cases,modal,save){
     }catch(e){preview.textContent=e.message}
     reviewed.disabled=!shown
   }
+  const loadHolidays=()=>{form.elements.holidays.value=live.find(c=>c.id===form.elements.caseId.value)?.holidays||''}
+  loadHolidays()
+  form.elements.caseId.addEventListener('change',()=>{loadHolidays();refresh()})
   form.addEventListener('input',e=>{if(e.target.name!=='reviewed')refresh()})
   refresh()
 }

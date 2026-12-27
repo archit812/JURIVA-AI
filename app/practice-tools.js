@@ -76,7 +76,7 @@ export function directory(cases){
     <input id="find-contact" type="search" placeholder="Find by name, role or case" aria-label="Find contact">
     <section class="block">${rows.map(({c,p})=>`<article class="contact-line" data-match="${esc([p.title,p.role,c.title].join(' '))}">
       <div><strong>${esc(p.title)}</strong><p>${esc(p.role)}${p.contactId?' · Linked':''} · <a href="${link(c,'people')}">${esc(c.title)}</a></p></div>
-      <div>${tool('client','Updates & receipts',c,p)}${tool('reuse','Link to case',c,p)}</div></article>`).join('')}
+      <div><a href="#practice/${esc(c.id)}/clients">Client history</a> ${tool('client','Updates & receipts',c,p)}${tool('reuse','Link to case',c,p)}</div></article>`).join('')}
       <p id="empty-contacts" ${rows.length?'hidden':''}>No matching contacts. Add parties inside a case.</p></section>
       <p>Private and archived folders stay out of this directory.</p></div>`
 }

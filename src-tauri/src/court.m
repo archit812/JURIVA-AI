@@ -370,3 +370,10 @@ char *juriva_page_image(const unsigned char *bytes,size_t size,size_t index) {
         return png?strdup([png base64EncodedStringWithOptions:0].UTF8String):NULL;
     }
 }
+
+int juriva_whatsapp(const char *value) {
+    @autoreleasepool {
+        NSURL *url = [NSURL URLWithString:[NSString stringWithUTF8String:value]];
+        return [url.scheme isEqual:@"whatsapp"] && [NSWorkspace.sharedWorkspace openURL:url];
+    }
+}

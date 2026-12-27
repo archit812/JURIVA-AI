@@ -5,6 +5,7 @@ mod zoom;
 use tauri::Manager;
 mod agent;
 mod documents;
+mod practice;
 mod research;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -33,6 +34,9 @@ async fn save_copy(
         .and_then(|v| String::from_utf8(v).ok())
         .unwrap_or_else(|| "Juriva.txt".into())
         .replace(['/', '\\', ':', '\0'], "_");
+    if name.to_ascii_lowercase().ends_with(".html") {
+        return Err("Use the client portal export.".into());
+    }
     save_document(&vault, &session, window, name, bytes)
 }
 
@@ -46,7 +50,7 @@ fn save_document(
     let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
     if !matches!(
         ext.as_str(),
-        "pdf" | "txt" | "docx" | "png" | "jpg" | "jpeg"
+        "pdf" | "txt" | "docx" | "png" | "jpg" | "jpeg" | "html"
     ) {
         return Err("Unsupported document type.".into());
     }
@@ -56,6 +60,7 @@ fn save_document(
     if matches!(
         name.as_str(),
         "Hearing file.pdf"
+            | "Juriva client.html"
             | "Invoice.pdf"
             | "Payment receipt.pdf"
             | "Revised fictional draft.docx"
@@ -156,6 +161,11 @@ fn main() {
             documents::read_pdf,
             documents::case_pages,
             documents::page_image,
+            practice::sync_calendar,
+            practice::court_pdf,
+            practice::verify_receipt,
+            practice::whatsapp_draft,
+            practice::portal_page,
             research::research_pdf,
             research::research_data,
             research::research_web,
@@ -180,6 +190,11 @@ fn main() {
         documents::read_pdf,
         documents::case_pages,
         documents::page_image,
+        practice::sync_calendar,
+        practice::court_pdf,
+        practice::verify_receipt,
+        practice::whatsapp_draft,
+        practice::portal_page,
         research::research_pdf,
         research::research_data,
         research::research_web,

@@ -162,7 +162,7 @@ pub async fn research_data(
     }
 }
 
-async fn fetch(
+pub(crate) async fn fetch(
     vault: &crate::vault::Managed,
     url: String,
     limit: usize,

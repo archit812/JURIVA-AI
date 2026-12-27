@@ -270,6 +270,23 @@
       if(!blocked)throw Error('Duplicate hearing mail was not blocked')
       await progress('hearing fee, draft scope and repeat delivery protection passed')
       await vault('mail_remove')
+      location.hash='practice/'+record.id+'/finance'
+      ;(await see('[data-work=collect]')).click()
+      ;(await see('dialog[open] [name=amount]')).value='850.25'
+      document.querySelector('dialog [name=reference]').value='QA-bank'
+      document.querySelector('dialog button[type=submit]').click()
+      await see('[data-work=remind]')
+      for(let k=0;k<50&&document.querySelector('dialog[open]');k++)await pause()
+      const partial=(await storage.allCases()).find(c=>c.id===record.id)
+      if(partial.invoices.find(r=>r.hearingId===hearing.id)?.payments?.[0]?.paise!==85025)throw Error('Partial payment missing')
+      location.hash='practice/'+record.id+'/exchange'
+      ;(await see('[data-work=create]')).click()
+      ;(await see('dialog[open] [name=message]')).value='Isolated approval request'
+      document.querySelector('dialog button[type=submit]').click()
+      ;(await see('[data-work=export]')).click()
+      for(let k=0;k<50&&!document.querySelector('#status')?.textContent.includes('Client page saved');k++)await pause()
+      if(!document.querySelector('#status')?.textContent.includes('Client page saved'))throw Error('Encrypted portal export failed')
+      await progress('Encrypted portal export and partial receipt passed')
       location.hash='case/'+record.id
       ;(await see('[data-action=archive]')).click()
       ;(await see('[data-practice=offline-copy]')).click()
