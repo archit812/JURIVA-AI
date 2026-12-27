@@ -22,6 +22,8 @@ import { icon as i } from './icons.js'
 import * as threads from './threads.js'
 import {listDeleted,confirmDelete} from './trash.js'
 import { demoMode, generalChat, saveGeneral, recycle, save as persist, allCases, getFile } from './store.js'
+import {mountMoot} from './moot.js'
+import {mountPacket} from './court-packet.js'
 import {preparation,checkPassages,handlePreparation} from './preparation.js'
 import { sample, newCase, describe, sections, dateLabel, today, briefSections, sourceLabel, sortByDate, matches } from './model.js'
 
@@ -360,7 +362,8 @@ function brief(c) {
   const index = fileRegister.brief(c)
   return `<div class="row no-print"><a class="back" href="#case/${c.id}">${i('arrow-left')}Back to case</a>
     ${blocks.length||index?action('print','doc-check','Print / Save PDF','primary'):''}</div>
-    <a class="back no-print" href="#case/${c.id}/prepare">Review case analysis and arguments →</a>
+    <div class="row no-print"><a class="back" href="#case/${c.id}/prepare">Review case analysis and arguments →</a>
+      <a class="btn" href="#packet/${c.id}">Build numbered bundle</a></div>
     <p class="notice no-print">Review before printing. Private notes and original files are excluded. Source references are entered manually.</p>
     ${court.courtTools(c)}
     <div class="paper"><div class="row"><small>Juriva · Hearing brief ${c.sample?'· Fictional sample':''}</small>${dateLabel(today())}</div>
@@ -382,6 +385,7 @@ function render(invoiceFilter) {
 }
 
 function renderView(invoiceFilter) {
+  $('.moot')?.dispose?.()
   court.resetIndex(route()[1])
   $('.research-workspace')?.closeSearch?.()
   $('.chat-panel')?.cancelChat?.()
@@ -391,7 +395,7 @@ function renderView(invoiceFilter) {
   document.querySelector('.workspace-search[open]')?.close()
   document.querySelector('.document-review[open]')?.close()
   const [page,id,source] = route()
-  current = ['case','brief'].includes(page) && cases.find(c=>c.id===id)
+  current = ['case','brief','packet'].includes(page) && cases.find(c=>c.id===id)
   panel = page==='case' && tabs.some(([key])=>key===source) ? source : 'overview'
   if(panel==='agent' && current?.archived)panel='overview'
   const selected = (page==='tool'||(page==='example'&&id==='research')) && tools.find(t=>t.key===id)
@@ -409,6 +413,19 @@ function renderView(invoiceFilter) {
       bindChat(c)
     }).catch(e=>{host.textContent=e.message})
     return
+  }
+  if(page==='moot'){
+    view='moot'
+    document.title='Juriva · Moot court'
+    $('#app').innerHTML=sidebar(null,'')+'<main class="practice moot no-print"></main>'
+    mountMoot($('main'),modal,notify).catch(e=>notify(e.message))
+    return
+  }
+  if(page==='packet'&&current){
+    view='packet'
+    document.title='Juriva · Court bundle'
+    $('#app').innerHTML=sidebar(null,origin)+'<main class="packet"></main>'
+    return mountPacket($('main'),current)
   }
   if(page==='trash'){
     view='archive'

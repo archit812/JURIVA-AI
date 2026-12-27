@@ -2,6 +2,7 @@ import {esc} from './desk-text.js'
 import {dateLabel,sourceLabel} from './model.js'
 import {items,ordered,link,late} from './matter-data.js'
 import {field,select,pair} from './matter-forms.js'
+import {assist,assistFields} from './prep-assistant.js'
 import {jump,pages} from './court-file.js'
 
 const sections={record:'Case analysis',passage:'Evidence',assessment:'Assessment',argument:'Arguments',witness:'Witnesses'}
@@ -132,13 +133,13 @@ export function preparation(c,tab){
     argument:'Build each issue from case evidence and checked passages saved in Research.',
     witness:'Compare accounts side by side and prepare questions for each witness.'
   }
-  const head=`<div class="row"><nav class="register-tabs">${nav}</nav>
+  const head=`<div class="row"><nav class="register-tabs">${nav}</nav><a class="btn" href="#packet/${esc(c.id)}">Court bundle</a>
     ${key!=='record'&&!c.archived?action(key,'Add '+names[key]):''}</div>`
   const issues=key==='argument'&&!c.archived?suggestions(c):[]
   const suggested=issues.length?`<details><summary>Potential issues from disputed events and exhibits · ${issues.length}</summary>
     ${issues.map((title,i)=>action('suggest',title,String(i))).join('')}</details>`:''
   return `<div class="prep no-print">${head}
-    <p>${messages[key]||'Review recorded facts and open questions.'} Preparation entries stay out of chat and the hearing brief.</p>
+    <p>${messages[key]||'Review recorded facts and open questions.'} Only selected issues and passages enter the numbered bundle.</p>
     ${suggested}${key==='record'?overview(c):rows(c,key).map(r=>card(c,r)).join('')||empty('No '+sections[key].toLowerCase()+' entries yet.')}</div>`
 }
 
@@ -222,6 +223,7 @@ export function handlePreparation(btn,c,modal,commit){
     if(kind==='argument')fields+=choose('Legal authorities','law',authorities,row?.authorities,
       r=>r.title+' · PDF p. '+r.evidence.page+' · '+r.evidence.excerpt.slice(0,100),'Save checked passages in Research first.')
   }
+  if(kind!=='passage')fields+=assistFields(kind)
   const path=location.hash
   modal((row?'Edit ':'Add ')+name,fields,'Save '+name,async data=>{
     if(!data.title)throw Error('Complete the first field before saving.')
@@ -246,4 +248,5 @@ export function handlePreparation(btn,c,modal,commit){
   })
   const activeForm=document.querySelector('dialog[open] form')
   if(kind==='passage')loadPage(c)
+  else assist(activeForm,c,kind,facts,authorities)
 }

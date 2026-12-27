@@ -32,6 +32,7 @@ export function sidebar({logo,cases,focused,finder,active,pinned,recent,nav,link
       ${nav('tasks','check-c','My tasks',active.reduce((n,c)=>n+pending(c).length,0))}
       ${nav('contacts','users','Contacts',visible.reduce((n,c)=>n+items(c,'people').length,0))}
       ${nav('billing','bill','Billing')}
+      ${nav('moot','gavel','Moot court')}
       <small>Library</small>
       ${resources.map(([key,label,glyph])=>`<button type="button" data-library="${key}" title="${label}" aria-haspopup="dialog">${i(glyph)}<span>${label}</span><em>${total(key)}</em></button>`).join('')}
       ${nav('archive','history','Archived',cases.length-active.length)}

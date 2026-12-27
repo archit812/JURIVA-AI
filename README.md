@@ -183,7 +183,7 @@ For a new snapshot install DuckDB 1.4.4 in a Python environment and run `python3
 
 The live readers supplement the dated snapshot. Rebuilding and publishing a new bundled snapshot remains a maintainer task. No source supplies exhaustive treatment history. A lawyer must review subsequent authorities before relying on a judgment. Run the additional browser checks with node tests/research-updates.cjs. Live Mac verification also exercises publication dates, a Sikkim partition, SEBI and NCLAT listings, and selected full-text indexing.
 
-### Case intelligence and court preparation · Phase 7 in progress
+### Case intelligence and court preparation · Phase 7
 
 Open **Case → Preparation**. Case analysis combines events and hearings in date order and maps exhibits to documents, proof witnesses and related entries. Review points flag recorded gaps such as missing pages, incomplete service, opposing exhibit positions and overdue tasks. Empty registers and other omissions still require manual review.
 
@@ -191,7 +191,13 @@ In **Evidence**, select a document and page, highlight a passage, then choose **
 
 Use **Assessment** for strengths, weaknesses and gaps. **Arguments** can start from a disputed event or exhibit issue. Keep both positions, counterargument, rebuttal, fallback and oral submissions together. Link record passages separately from legal passages saved with **Save checked passage** in Research. **Witnesses** compares selected passages, highlights differing figures and English negatives, and offers question prompts. Counsel determines relevance and whether statements actually conflict.
 
-Preparation entries remain in the case and its encrypted desktop backup. They are excluded from automatic Case Agent context and the existing hearing brief. Underlying attachments and research retain their own inclusion rules. Archived cases are read-only. Run `node tests/preparation.cjs` with the preview running to exercise the workflow. The new page-numbered court bundle and separate moot practice file are still pending.
+Preparation entries remain in the case and its encrypted desktop backup. They are excluded from automatic Case Agent context and the existing hearing brief. Underlying attachments and research retain their own inclusion rules. Archived cases are read-only. In assessment, argument and witness forms, **Draft from selected passages with AI** offers an optional, explicit preview. Only **Send to AI** sends the displayed instruction and context. Use fictional material. Check any suggestion before appending it and saving the form.
+
+**Preparation → Court bundle** or **Prepare for court → Build numbered bundle** creates an A4 packet. Choose the material to include, enter today's objectives, and specify exhibit pages such as `1, 3-5`. Review the assembled argument note, evidence index and five-minute outline. Linked record and authority excerpts follow each selected issue automatically. The index points to the first printed page of each passage. Private notes, assessments, witness entries and chats are excluded. Check the contents of the selected attachments themselves, including any annotations. **Print / Save PDF** uses the system print dialog. Print the full preview on A4 at normal scale. A selection change invalidates the preview. The original indexed full-file export remains available in the hearing brief.
+
+**Moot court** opens an independent practice workspace. Save the memorial and optional bench questions before leaving. **Save & start round** simulates questions locally. Pause or resume, write answers and finish to save the timing and self-review. The desktop memorial PDF omits bench questions and round history. Practice files are account-local and outside case backups.
+
+See [Phase 7 verification](Phase%207%20verification.md) for tests, boundaries and limits.
 
 ### Case Agent
 

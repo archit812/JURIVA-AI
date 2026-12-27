@@ -1,0 +1,64 @@
+.packet [hidden],.moot [hidden]{display:none!important}
+.packet h1,.moot h1{margin-top:18px}
+.packet-layout,.moot-grid{display:grid;grid-template-columns:minmax(245px,28%) minmax(0,1fr);gap:24px;margin-top:22px}
+.packet form,.moot form,.moot-fields{display:grid;align-content:start;gap:16px;min-width:0}
+.packet fieldset,.moot fieldset{min-width:0;border:0;margin:0;padding:10px 0;border-top:1px solid var(--line)}
+.packet legend,.moot legend{padding-right:10px;font-size:14px;font-weight:600}
+.packet label:has(input){display:flex;align-items:flex-start;gap:9px;padding:6px 0;font-size:13px;overflow-wrap:anywhere}
+.packet [type=checkbox]{flex:none;width:16px;height:16px}
+.packet-output{min-width:0}
+.packet-output .row{justify-content:space-between;margin-bottom:12px}
+.packet-output .row[hidden]+.packet-pages:empty:before{content:"Choose the material to include, then preview the numbered pages.";display:block;text-align:center;padding:50px 20px;border:1px dashed var(--line);border-radius:10px;color:var(--muted)}
+.packet-pages{overflow:auto}
+.packet-building{visibility:hidden}
+.packet-sheet{display:grid;grid-template-rows:12mm minmax(0,1fr) 12mm;padding:6mm 9mm;width:172mm;height:256mm;color:#17202c;background:white;overflow-wrap:anywhere;letter-spacing:normal;word-spacing:normal;font:16px/23px Georgia,serif;margin:0 auto 16px}
+.packet-head,.packet-foot{font:600 10pt/10mm system-ui;color:#3b4c61;border-bottom:1px solid #c3c9cd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.packet-foot{border-bottom:none;border-top:1px solid #c3c9cd;text-align:right}
+.packet-copy{position:relative;overflow:visible;min-height:0;min-width:0}
+.packet .packet-sheet h2{font:600 17pt/1.25 Georgia,serif;margin:5mm 0 3mm;color:#17202c}
+.packet .packet-sheet h3{font:600 11pt/1.3 system-ui;margin:4mm 0 2mm;color:#17202c}
+.packet .packet-sheet p{white-space:pre-wrap;color:#17202c;margin:0 0 2mm;font:inherit}
+.packet-copy img{display:block;width:100%;height:185mm;object-fit:contain}
+.packet-link{display:flex;gap:4mm;padding:2mm 0;border-bottom:1px solid #ddd;font:10pt/1.45 system-ui}
+.packet-link b{flex:0 0 14mm}
+@media screen and (max-width:1020px){
+  .packet-layout,.moot-grid{grid-template-columns:minmax(0,1fr)}
+}
+@media print{
+  body:has(.packet) #app,main.packet,.packet-layout,.packet-pages,.packet-output,.packet-ready{display:block!important;overflow:visible!important;height:auto!important;margin:0!important;padding:0!important}
+  .packet .no-print,.packet .packet-building,body:has(.packet) #app>aside{display:none!important}
+  .packet-sheet{break-inside:avoid;margin:0}
+  .packet-sheet+.packet-sheet{break-before:page}
+}
+.moot .row{flex-wrap:wrap;gap:12px}
+.moot .row>:first-child{margin-right:auto}
+.moot-grid section{min-width:0}
+.moot-list{display:flex;flex-direction:column;gap:6px}
+.moot-list button[data-moot]{justify-content:space-between;white-space:normal;text-align:left;overflow-wrap:anywhere;background:transparent;border:1px solid transparent}
+.moot-list button[data-moot][aria-pressed=true]{background:#ffffff0c;border-color:var(--line)}
+.moot-list span{color:var(--muted);white-space:nowrap;font-size:12px}
+.moot form .row:has(#start-round){padding-top:14px;border-top:1px solid var(--line)}
+.moot [name=minutes]{width:88px}
+.moot-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.moot-fields label:nth-child(5){grid-column:1/-1}
+.moot-fields [name=arguments]{min-height:170px}
+.moot summary{cursor:pointer}
+.moot-log,.moot-round{margin:22px auto;padding-block:18px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.moot-log p,.moot-round details div{white-space:pre-wrap}
+.moot-log h3,.moot-round details div{margin:15px 0}
+.moot-round{display:grid;gap:18px;max-width:740px}
+.moot-round output{font-size:30px;font-variant-numeric:tabular-nums}
+.moot-round fieldset{display:flex;gap:15px;flex-wrap:wrap}
+.moot-round fieldset label{display:flex;align-items:center;gap:8px}
+@media(max-width:720px){.moot-fields{grid-template-columns:minmax(0,1fr)}}
+.prep-assist summary{cursor:pointer}
+.prep-assist :is(button,label,p){margin-top:10px}
+.prep-assist [data-preview]>div{white-space:pre-wrap;max-height:250px;overflow:auto;padding:12px;overflow-wrap:anywhere}
+.prep-assist [data-preview] button{display:inline-flex;margin-right:8px}
+@media screen{
+  .desk main.packet,.desk main.moot{padding:24px var(--pad,24px)}
+  .packet label.packet-range {align-items:center}
+  .packet-range input{flex:1}
+  .packet label:has(input:not(:checked))+.packet-range{display:none}
+  .packet [role=alert]:not(:empty){color:#ffc794}
+}

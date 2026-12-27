@@ -45,6 +45,7 @@ export function sidebar(cases,view,origin,tab) {
       ${nav('tasks','check','My tasks',active.reduce((n,c)=>n+pending(c).length,0))}
       ${nav('contacts','users','Contacts')}
       ${nav('billing','bill','Billing')}
+      ${nav('moot','gavel','Moot court')}
       ${nav('tools','book','All tools')}
       ${nav('archive','history','Archived',cases.length-active.length)}
     </nav>

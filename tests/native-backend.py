@@ -38,7 +38,11 @@ def fixture(req, timeout):
         call={"type":"function","function":{"name":name,"arguments":json.dumps(args)}}
         choice={"finish_reason":"tool_calls","message":{"tool_calls":[call]}}
     else:
-        assert json.loads(body["messages"][1]["content"])=={"record":"","question":"Hi"}
+        payload = json.loads(body["messages"][1]["content"])
+        if payload["question"].startswith("Draft only this section"):
+            assert payload["record"] == "Topic · Receipt issue\n\nRecord · Delivery register.txt · p. 1\nDelivery register", payload
+        else:
+            assert payload == {"record":"","question":"Hi"}
         choice={"finish_reason":"stop","message":{"content":"Mock answer"}}
     return io.BytesIO(json.dumps({"choices":[choice]}).encode())
 
@@ -52,11 +56,15 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=360 if os.getenv('JURIVA_TEST_COURT_PDF') else 85,check=True)
-            assert upstream.call_count==6 and mailbox.checked
+            assert upstream.call_count==7 and mailbox.checked
             from zipfile import ZipFile
             with ZipFile(Path(d) / "Revised fictional draft.docx") as archive:
                 assert archive.testzip() is None
                 assert b"A fictional unsaved draft" in archive.read("word/document.xml")
+            memorial = PdfReader(Path(d) / "Fictional practice.pdf")
+            written = " ".join(" ".join(p.extract_text().split()) for p in memorial.pages)
+            assert "Fictional issue" in written and "Excluded bench question" not in written
+            print("Moot memorial PDF and selected preparation request passed")
             hearing = PdfReader(Path(d) / "Hearing file.pdf")
             pages = [" ".join(page.extract_text().split()) for page in hearing.pages]
             assert len(pages) == 3 and "P-1" in pages[0] and "Delivery evidence" in pages[0], pages[0]
@@ -80,7 +88,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
             assert len(list(vault.glob("snapshots-*/*.juriva"))) == 1
             for path in [database, *vault.glob("snapshots-*/*.juriva")]:
                 raw = path.read_bytes()
-                for marker in [b"fixture@example.test", b"fictional only 123!", b"Sharma Textiles",
+                for marker in [b"fixture@example.test", b"fictional only 123!", b"Sharma Textiles", b"Private submission", b"Fictional practice",
                                b"Delivery register", b"A fictional unsaved draft", b"Temporary account only", b"Fictional local template"]:
                     assert marker not in raw, "Unexpected plaintext in fixture storage"
             print("Two-account isolation, scoped deletion, SQLite integrity and storage markers passed")

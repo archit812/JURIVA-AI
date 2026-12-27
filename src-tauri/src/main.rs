@@ -55,7 +55,11 @@ fn save_document(
     #[cfg(feature = "smoke-test")]
     if matches!(
         name.as_str(),
-        "Hearing file.pdf" | "Invoice.pdf" | "Payment receipt.pdf" | "Revised fictional draft.docx"
+        "Hearing file.pdf"
+            | "Invoice.pdf"
+            | "Payment receipt.pdf"
+            | "Revised fictional draft.docx"
+            | "Fictional practice.pdf"
     ) {
         let root = std::env::var_os("JURIVA_TEST_OUTPUT").ok_or("Missing test folder.")?;
         vault.publish_document(session, &std::path::PathBuf::from(root).join(name), &bytes)?;

@@ -175,12 +175,37 @@
       ;(await see('dialog[open] [name="title"]')).value='Receipt issue'
       document.querySelector('dialog [name="facts-0"]').checked=true
       document.querySelector('dialog [name="oral"]').value='Private submission'
+      document.querySelector('.prep-assist summary').click()
+      document.querySelector('[data-review]').click()
+      ;(await see('[data-preview] button')).click()
+      await see('[data-preview] p')
+      document.querySelector('[data-preview] button').click()
+      if(!document.querySelector('dialog [name="position"]').value.includes('Mock answer'))throw Error('AI prep draft not applied')
       document.querySelector('dialog button[type=submit]').click()
       await see('.prep-ref')
       const preparation=(await storage.allCases()).find(c=>c.id===record.id).preparation
       if(preparation[0].facts[0]!==preparation[1].id||preparation[1].source!==record.docs[0].id)throw Error('Native preparation links lost')
       location.hash='brief/'+record.id
       if((await see('.paper')).textContent.includes('Private submission'))throw Error('Private argument in brief')
+      ;(await see('a[href^="#packet/"]')).click()
+      ;(await see('.packet form input[name=oral]')).checked=false
+      const issue=[...document.querySelectorAll('.packet label')].find(n=>n.textContent.includes('Receipt issue'))
+      issue.querySelector('input').checked=true
+      document.querySelector('.packet form button.primary').click()
+      const preview=await see('.packet-ready')
+      if(!preview.textContent.includes('Private submission')||preview.textContent.includes('Call the client'))throw Error('Selected argument preview failed')
+      const at=Number(preview.querySelector('.packet-link b').textContent.split(' ')[1])
+      if(!preview.children[at-1].textContent.includes('Delivery register'))throw Error('Missing paper target')
+      location.hash='moot'
+      ;(await see('.moot [name=title]')).value='Fictional practice'
+      document.querySelector('.moot [name=issues]').value='Fictional issue'
+      document.querySelector('.moot [name=bench]').value='Excluded bench question'
+      document.querySelector('#export-memorial').click()
+      await pause()
+      document.querySelector('#start-round').click()
+      ;(await see('#finish')).click()
+      await see('.moot-log')
+      if((await storage.practiceFiles()).items[0].rounds.length!==1)throw Error('Native moot round missing')
       location.hash='case/'+record.id+'/file/exhibits'
       ;(await see('[data-entry="add"]')).click()
       ;(await see('dialog[open] [name="number"]')).value='P-1'
@@ -467,6 +492,21 @@
       input.files=files.files
       input.dispatchEvent(new Event('change'))
       await see('#docs .entry:nth-child(3)')
+      const {mountPacket}=await import('./court-packet.js')
+      const folder=(await allCases()).find(c=>c.id===demo.id)
+      const exhibitPages=folder.docs.filter(d=>/\.(pdf|png)$/i.test(d.name)).map((d,i)=>({
+        id:'ex-'+i,number:'T-'+i,title:d.name,source:d.id,page:'1',bundle:true
+      }))
+      const packet=document.createElement('div')
+      packet.className='packet'
+      document.body.append(packet)
+      mountPacket(packet,{...folder,register:{exhibits:exhibitPages}})
+      packet.querySelector('form button.primary').click()
+      await see('.packet-ready')
+      const images=packet.querySelectorAll('.packet-ready img')
+      if(images.length!==2||![...images].every(img=>img.naturalWidth>0))throw Error('PDF and scan exhibit previews failed')
+      packet.remove()
+      await progress('numbered PDF and image exhibits passed')
       ;(await see('[data-action=document-review]')).click()
       for(const field of document.querySelectorAll('.review-files input'))field.click()
       ;(await see('#review-dates')).click()

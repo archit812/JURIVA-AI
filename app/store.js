@@ -148,6 +148,8 @@ export async function recycle(action,record){
 // A string key in the browser cannot collide with a [caseId, fileId] key.
 export const generalChat=()=>readWorkspace('chat','general-conversations',{chat:[],threads:[]})
 export const saveGeneral=record=>saveWorkspace('chat','general-conversations',record,generalChat)
+export const practiceFiles=()=>readWorkspace('moot','moot-files',{items:[]})
+export const savePracticeFiles=record=>saveWorkspace('moot','moot-files',record,practiceFiles)
 export const library=()=>readWorkspace('studio','draft-library',{items:[]})
 export const saveLibrary=record=>saveWorkspace('studio','draft-library',record,library)
 async function readWorkspace(kind,key,empty){
@@ -171,6 +173,6 @@ async function saveWorkspace(kind,key,record,reload){
       store.put(next,key)
     }
     tx.oncomplete=()=>resolve(next)
-    tx.onabort=()=>reject(tx.error||Error((kind==='chat'?'Conversations':'Library')+' changed. Reload before saving.'))
+    tx.onabort=()=>reject(tx.error||Error((kind==='chat'?'Conversations':kind==='moot'?'Practice files':'Library')+' changed. Reload before saving.'))
   })
 }

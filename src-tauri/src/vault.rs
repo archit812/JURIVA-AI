@@ -492,7 +492,8 @@ impl State {
             "demo" => "demo",
             "desk-demo" => "desk-demo",
             name @ ("chat-personal" | "chat-demo" | "chat-desk-demo" | "studio-personal"
-            | "studio-demo" | "studio-desk-demo")
+            | "studio-demo" | "studio-desk-demo" | "moot-personal" | "moot-demo"
+            | "moot-desk-demo")
                 if matches!(action, "list" | "save") =>
             {
                 name
@@ -1288,6 +1289,36 @@ mod tests {
         st.dispatch("logout", &Value::Null, T).unwrap();
         data["token"] = json!(signup(&mut st, "other"));
         data["space"] = json!("studio-personal");
+        assert_eq!(st.dispatch("list", &data, T).unwrap(), json!([]))
+    }
+    #[test]
+    fn moot_files_are_distinct_from_all_case_and_demo_data() {
+        let vault = fixture();
+        let mut st = vault.0.lock().unwrap();
+        let mut data = doc(&signup(&mut st, "speaker"));
+        data["space"] = json!("moot-personal");
+        data["additions"] = json!([]);
+        data["record"] = json!({"id":"moot-files","archived":false,
+           "items":[{"title":"Simulation","rounds":[]}]});
+        st.dispatch("save", &data, T).unwrap();
+        assert_eq!(st.dispatch("save", &data, T).unwrap_err(), STALE);
+        assert_eq!(
+            st.dispatch("list", &data, T).unwrap()[0]["items"][0]["title"],
+            "Simulation"
+        );
+        for space in [
+            "personal",
+            "moot-demo",
+            "moot-desk-demo",
+            "studio-personal",
+            "chat-personal",
+        ] {
+            data["space"] = json!(space);
+            assert_eq!(st.dispatch("list", &data, T).unwrap(), json!([]))
+        }
+        st.dispatch("logout", &Value::Null, T).unwrap();
+        data["token"] = json!(signup(&mut st, "another"));
+        data["space"] = json!("moot-personal");
         assert_eq!(st.dispatch("list", &data, T).unwrap(), json!([]))
     }
     #[test]
