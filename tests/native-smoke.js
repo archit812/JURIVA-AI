@@ -102,6 +102,12 @@
       const {vault,identity}=await import('./session.js')
       const [record,files]=sample()
       record.register={people:[{id:'fictional',title:'Fictional client',role:'Client',email:'client@example.test'}]}
+      record.practiceArea='civil'
+      const reviewQuote='12 March — 60 rolls received.'
+      const offset=(await files[0][1].text()).indexOf(reviewQuote)
+      if(offset<0)throw Error('Specialist fixture source missing')
+      record.specialistReviews=[{area:'civil',issue:'proof',state:'Follow up',finding:'Verify signed register',
+        clips:{left:{source:record.docs[0].id,offset,page:1,quote:reviewQuote}}}]
       await storage.save(record,files)
       await vault('auto_backup')
       location.hash='tool/security'
@@ -116,6 +122,23 @@
       const copy=restored.find(c=>c.id!==record.id)
       const attachment=await storage.getFile(copy.id,copy.docs[0].id)
       if(!attachment || await attachment.text()!==await files[0][1].text())throw Error('Restored attachment mismatch')
+      if(copy.practiceArea!=='civil'||copy.specialistReviews[0].clips.left.source!==copy.docs[0].id)throw Error('Restored specialist links missing')
+      location.hash='case/'+copy.id+'/specialist'
+      ;(await see('.specialist nav button:nth-child(3)')).click()
+      if((await see('.area-clip blockquote')).textContent!==reviewQuote)throw Error('Restored excerpt mismatch')
+      ;(await see('.area-clip button')).click()
+      if((await see('dialog[open] #source-copy mark')).textContent!==reviewQuote)throw Error('Restored excerpt does not open')
+      document.querySelector('dialog[open] [data-action=close]').click()
+      await pause()
+      const finding=await see('.specialist [name=finding]')
+      finding.value='Checked restored copy'
+      finding.dispatchEvent(new Event('input',{bubbles:true}))
+      document.querySelector('.specialist [data-save]').click()
+      for(let k=0;k<80&&finding.isConnected;k++)await pause()
+      const checkReviews=await storage.allCases()
+      if(checkReviews.find(x=>x.id===copy.id).specialistReviews[0].finding!=='Checked restored copy'||
+        checkReviews.find(x=>x.id===record.id).specialistReviews[0].finding!=='Verify signed register')throw Error('Specialist copy isolation failed · '+document.querySelector('#status')?.textContent)
+      await progress('Restored specialist review, source highlight and separate save passed')
       const events=(await vault('backup_status')).events.map(v=>v.event)
       for(const label of ['Signed out','Signed in','Automatic backup verified','Backup restored as copies']){
         if(!events.includes(label))throw Error('Missing activity '+label)

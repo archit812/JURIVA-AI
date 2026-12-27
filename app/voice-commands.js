@@ -12,6 +12,7 @@ const destinations=new Map([
 ])
 
 const sections=[
+  ['Specialist review','specialist',['specialist','specialist review','practice area']],
   ['Documents','documents',['documents','files','दस्तावेज','डॉक्यूमेंट्स']],
   ['Research','research',['research','saved research','रिसर्च']],
   ['Drafting','drafts',['drafts','drafting','ड्राफ्ट']],

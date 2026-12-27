@@ -256,7 +256,85 @@ fn validate_finances(v: &Value) -> Result<()> {
 
 // Records introduced by 0.6 are optional on old vaults. Only case-local
 // document identifiers may be referenced, including on a portable import.
+// Reviews are case-bound, including those retained after changing a preset.
+// The reader checks offsets against current OCR before reusing an excerpt.
+fn validate_reviews(v: &Value) -> Result<()> {
+    for k in ["practiceArea", "lastReview"] {
+        if let Some(raw) = v.get(k) {
+            let name = raw.as_str().ok_or(INVALID_RECORD)?;
+            if !name.is_empty() {
+                checked_id(name)?;
+            }
+        }
+    }
+    let Some(raw) = v.get("specialistReviews") else {
+        return Ok(());
+    };
+    let rows = records(raw)?;
+    if rows.len() > 256 {
+        return Err(INVALID_RECORD.into());
+    }
+    let docs: HashSet<_> = records(&v["docs"])?
+        .iter()
+        .filter_map(|d| d["id"].as_str())
+        .collect();
+    let mut seen = HashSet::new();
+    for row in rows {
+        let area = checked_id(field(row, "area")?)?;
+        let issue = checked_id(field(row, "issue")?)?;
+        let state = field(row, "state")?;
+        let finding = field(row, "finding")?;
+        if !seen.insert((area, issue))
+            || !matches!(state, "Open" | "Reviewed" | "Follow up")
+            || finding.chars().count() > 6000
+            || (state != "Open" && finding.trim().is_empty())
+        {
+            return Err(INVALID_RECORD.into());
+        }
+        for (side, clip) in row["clips"].as_object().ok_or(INVALID_RECORD)? {
+            let quote = field(clip, "quote")?;
+            if !matches!(side.as_str(), "left" | "right")
+                || !docs.contains(field(clip, "source")?)
+                || !matches!(clip["page"].as_u64(), Some(1..=99999))
+                || !matches!(clip["offset"].as_u64(), Some(0..=100_000_000))
+                || quote.trim().is_empty()
+                || quote.chars().count() > 400
+            {
+                return Err(INVALID_RECORD.into());
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn specialist_links_cannot_leave_the_case() {
+    let row = json!({"area":"civil","issue":"facts","finding":"Check the receipt","state":"Reviewed","clips":{"left":{"source":"document1","page":1,"offset":0,"quote":"Received"}}});
+    let case =
+        json!({"docs":[{"id":"document1"}],"specialistReviews":[row],"practiceArea":"criminal"});
+    validate_reviews(&case).unwrap();
+    validate_reviews(&json!({"id":"old"})).unwrap();
+    for (pointer, value) in [
+        ("/practiceArea", json!({})),
+        ("/specialistReviews/0/state", json!("approved")),
+        ("/specialistReviews/0/finding", json!(" ")),
+        ("/specialistReviews/0/clips/left/source", json!("elsewhere")),
+        ("/specialistReviews/0/clips/left/page", json!(0)),
+        ("/specialistReviews/0/clips/left/offset", json!(-1)),
+        (
+            "/specialistReviews/0/clips/left/quote",
+            json!("a".repeat(401)),
+        ),
+        ("/specialistReviews", json!([row, row])),
+    ] {
+        let mut invalid = case.clone();
+        *invalid.pointer_mut(pointer).unwrap() = value;
+        assert!(validate_reviews(&invalid).is_err(), "{pointer}");
+    }
+}
+
 pub(super) fn validate_register(v: &Value) -> Result<()> {
+    validate_reviews(v)?;
     validate_preparation(v)?;
     validate_finances(v)?;
     // Invoice IDs change on restore. Link fees by the case-local hearing ID.
@@ -438,6 +516,19 @@ pub(super) fn validate(v: &Value) -> Result<()> {
     Ok(())
 }
 
+// Older restores used mutable indexing on an absent invoice list. That
+// inserted JSON null and prevented subsequent edits and new backups.
+pub(super) fn normalize_restored(v: &mut Value) -> bool {
+    if v.get("invoices") == Some(&Value::Null)
+        && v.get("calendarEnabled").is_some()
+        && v.get("watchUrl").is_some()
+    {
+        v["invoices"] = json!([]);
+        return true;
+    }
+    false
+}
+
 fn walk(
     db: &Connection,
     s: &Session,
@@ -456,8 +547,11 @@ fn walk(
             continue;
         }
         let raw: Vec<u8> = row.get(1).map_err(err)?;
-        let data = open(&s.key, &format!("case/{uid}/personal/{cid}"), &raw)?;
-        let v: Value = serde_json::from_slice(&data).map_err(bad)?;
+        let mut data = open(&s.key, &format!("case/{uid}/personal/{cid}"), &raw)?;
+        let mut v: Value = serde_json::from_slice(&data).map_err(bad)?;
+        if normalize_restored(&mut v) {
+            data = Zeroizing::new(serde_json::to_vec(&v).map_err(bad)?);
+        }
         validate(&v)?;
         if v["id"] != cid {
             return Err(INVALID_RECORD.into());
@@ -549,7 +643,7 @@ fn inspect(
                     }
                 }
             }
-            if let Some(rows) = v["invoices"].as_array_mut() {
+            if let Some(rows) = v.get_mut("invoices").and_then(Value::as_array_mut) {
                 for row in rows {
                     row["id"] = json!(URL_SAFE_NO_PAD.encode(bytes::<18>()));
                 }
@@ -558,6 +652,7 @@ fn inspect(
             v["watchUrl"] = json!("");
             v["revision"] = json!(1);
             v["updated"] = json!(now() * 1000);
+            validate(&v)?;
             let sealed = seal(
                 &s.key,
                 &format!("case/{uid}/personal/{cid}"),
@@ -986,6 +1081,58 @@ mod tests {
             assert_eq!(row["preparation"], prep);
             assert_eq!(row["invoices"][0]["hearingId"], "e");
         }
+    }
+
+    #[test]
+    fn restored_cases_without_invoices_can_be_edited_and_backed_up_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::init(dir.path()).unwrap();
+        let mut st = vault.0.lock().unwrap();
+        let mut item = case(&login(&mut st, "one").0);
+        item["record"].as_object_mut().unwrap().remove("invoices");
+        st.dispatch("save", &item, T).unwrap();
+        let path = dir.path().join("first.juriva");
+        let s = st.session.as_ref().unwrap();
+        create(&st.db, s, &path, None).unwrap();
+        restore(&st.db, s, &path, None, true).unwrap();
+        let mut copies = st.dispatch("list", &item, T).unwrap();
+        let restored = copies
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|x| x["id"] != "one")
+            .unwrap();
+        assert!(restored.get("invoices").is_none());
+        let s = st.session.as_ref().unwrap();
+        let cid = restored["id"].as_str().unwrap().to_owned();
+        restored["invoices"] = Value::Null;
+        let blob = seal(
+            &s.key,
+            &format!("case/{}/personal/{cid}", s.uid),
+            &serde_json::to_vec(restored).unwrap(),
+        )
+        .unwrap();
+        st.db
+            .execute(
+                "UPDATE records SET sealed=? WHERE uid=? AND space='personal' AND cid=?",
+                params![blob, s.uid, cid],
+            )
+            .unwrap();
+        let second = dir.path().join("second.juriva");
+        create(&st.db, s, &second, None).unwrap();
+        restore(&st.db, s, &second, None, false).unwrap();
+        let copies = st.dispatch("list", &item, T).unwrap();
+        let row = copies
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["id"] == cid)
+            .unwrap();
+        assert_eq!(row["invoices"], json!([]));
+        item["record"] = row.clone();
+        item["record"]["title"] = json!("New title");
+        item["additions"] = json!([]);
+        st.dispatch("save", &item, T).unwrap();
     }
 
     #[test]

@@ -730,7 +730,11 @@ fn store(
             let cid: String = row.get(0).map_err(err)?;
             let raw: Vec<u8> = row.get(1).map_err(err)?;
             let bytes = open(key, &format!("case/{uid}/{space}/{cid}"), &raw)?;
-            items.push(serde_json::from_slice::<Value>(&bytes).map_err(err)?);
+            let mut item = serde_json::from_slice::<Value>(&bytes).map_err(err)?;
+            if space == "personal" {
+                backup::normalize_restored(&mut item);
+            }
+            items.push(item);
         }
         return Ok(Value::Array(items));
     }

@@ -3,6 +3,7 @@ import {openReview,citationLinks} from './document-review.js'
 import {syncCalendar,monitorLists} from './practice-court.js'
 import {mountFirm} from './firm.js'
 import {mountConnections} from './connections.js'
+import {areaField,mountSpecialist,summary as areaSummary} from './specialist.js'
 import {mountVoice} from './voice.js'
 import {mountPractice} from './practice-hub.js'
 import * as billing from './billing.js'
@@ -60,7 +61,7 @@ async function moveCase(c,deleting){
 }
 function save(c,additions,removals,completed,linked=[]){
   const previous=cases.find(x=>x.id===c.id)
-  const areas={ledger:'Time and fees',communications:'Communications',exchanges:'Client portal',docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing',preparation:'Court preparation'}
+  const areas={practiceArea:'Practice area',specialistReviews:'Specialist review',ledger:'Time and fees',communications:'Communications',exchanges:'Client portal',docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing',preparation:'Court preparation'}
   let label='Case details updated'
   if(!previous)label='Case created'
   else if(previous.archived!==c.archived)label=c.closed?'Case closed':c.archived?'Case archived':'Case restored'
@@ -155,7 +156,7 @@ function list() {
 
 const tabs = [
   ['overview','layout','Overview'],['file','book','Case file'],['chat','chat','Chat'],...(desk.desktop?[['agent','spark','Case Agent']]:[]),['documents','files','Documents'],
-  ['research','book','Research'],['drafts','pen','Drafting'],['prepare','doc-check','Preparation']
+  ['research','book','Research'],['drafts','pen','Drafting'],['prepare','doc-check','Preparation'],...(desk.desktop?[['specialist','layout','Specialist']]:[])
 ]
 let panel = 'overview'
 const pendingMessages = new Map()
@@ -324,9 +325,10 @@ function matter(c) {
       ${desk.desktop?`<a href="#billing/${c.id}">${i('bill')}Billing</a>`:''}
       <a href="#practice/${c.id}/court">${i("cal")}Practice</a>
       <a href="#tools/${c.id}">${i('chev-down')}Case tools</a></div>
-    ${panel==='prepare'?preparation(c,route()[3]):`<div class="case-grid ${panel==='chat'?'expanded':panel}">
+    ${panel==='specialist'?'<section class="specialist"></section>':panel==='prepare'?preparation(c,route()[3]):`<div class="case-grid ${panel==='chat'?'expanded':panel}">
       ${panel==='chat'?'':`<div class="stack">${search(overview?'Search this case':panel==='file'?'Search case file':'Search '+panel)}
       ${panel==='file'?fileRegister.navigation(c):''}
+      ${overview&&desk.desktop?areaSummary(c):''}
       ${overview||panel==='file'?'<div id="register"></div>':''}
       ${showDocs?`<section class="card"><div class="row"><h2>Documents</h2>${c.docs.length?action('file-index','doc','Index','flat')+action('document-review','search','Ask documents','flat'):''}${edit?action('upload','upload','Add files'):''}</div>
         <input type="file" multiple hidden id="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.txt">
@@ -608,6 +610,7 @@ function renderView(invoiceFilter) {
     $('#sort').onchange = list
     $('#search').oninput = list
   } else if (view === 'case') {
+    if(panel==='specialist')return mountSpecialist($('.specialist'),current,{commit,modal,run})
     if(panel==='prepare')return checkPassages(current,$('.prep'))
     bindChat(current)
     if ($('#search')) {
@@ -648,6 +651,7 @@ function caseForm(c) {
     ${clientFields}
     <div class="pair">${field('court','Court')}${field('stage','Stage')}</div>
     ${pair(select('kind','Matter type',c?.kind||'',['',...kinds]),field('cnr','CNR'))}
+    ${desk.desktop?areaField(c):''}
     <div class="pair">${field('date','Next hearing','date')}${field('time','Hearing time','time')}</div>
     <details class="record-more" ${c?.team||c?.bench||c?.owner||c?.room||c?.purpose?'open':''}><summary>Courtroom, bench, lead &amp; team</summary>
       ${practiceTools.team(c,cases)}

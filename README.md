@@ -211,6 +211,17 @@ Open a case and choose **Practice**. Court & filing checks cause lists, retrieve
 
 Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
 
+### Specialist review · Phase 10 in progress
+
+Choose a **Practice area** when creating or editing a case. **Match matter type** uses the Civil, Criminal, Commercial, Writ or Family preset when applicable. Other types start with no preset. Choose **General** to disable defaults or select any of the 22 practice areas. This leaves the matter type, documents and common tools unchanged.
+
+1. Open the case’s **Specialist** tab. Choose a topic. For example, in **Criminal → Incident and reporting**, compare the FIR with the charge sheet. Civil litigation pairs pleadings with evidence, and Corporate and commercial pairs agreements with diligence records.
+2. Select files from this case and edit the comma-separated search terms as needed. **Find** shows up to 40 matching excerpts per side. Open the original page before using an excerpt. Text recognition and literal figure comparisons can miss details. They do not establish a contradiction or a legal conclusion.
+3. Record the finding and select **Open**, **Follow up** or **Reviewed**. Save before leaving. Saved reviews are stored per case and per practice area. Switching back brings them back. Archived cases are read-only. To delete a linked document, remove the associated excerpts and save first.
+4. Optionally create a task or prepare a separate editable review draft. If a saved excerpt no longer matches the current page, reselect or remove it before creating the draft. Existing drafts are independent snapshots.
+
+The first Phase 10 release covers practice-area defaults, linked review, follow-up tasks and drafting. Specialist calculators, external registry searches and automated statutory schedules are still pending. Run `node tests/phase10-specialist.cjs` with the local preview running for the preset and document workflow tests.
+
 ### Voice assistant · Phase 9A
 
 Open **Voice assistant** in the desktop sidebar. From a case it starts with that matter selected. From the workspace it can find active cases by title, client, case number or CNR. Open an excluded case first to work on it. If several folders match, check the court and number before choosing.

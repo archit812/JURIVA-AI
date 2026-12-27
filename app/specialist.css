@@ -1,0 +1,54 @@
+.area-summary,.specialist .area-head,.specialist .area-controls,.specialist .area-head>div:last-child{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.area-summary{color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.area-summary span,.specialist p,.specialist nav span{color:var(--muted);font-size:13px;line-height:1.55}
+.specialist{margin:16px 0 64px;min-width:0;overflow-wrap:anywhere}
+.specialist .area-head{padding:4px 0 18px;border-bottom:1px solid var(--line)}
+.specialist h2,.specialist h3,.specialist p{margin:0}
+.specialist h2{font-size:17px;letter-spacing:-.02em}
+.specialist h3{font-size:14px;font-weight:550}
+.specialist h2+p{margin-top:5px}
+.area-columns{display:grid;grid-template-columns:minmax(180px,22%) minmax(0,1fr);gap:clamp(18px,2vw,36px);margin-top:22px}
+.specialist nav{display:flex;flex-direction:column;gap:4px;align-self:start}
+.specialist nav button{display:grid;justify-content:start;text-align:left;padding:13px;gap:3px;color:var(--text);background:transparent;box-shadow:none;white-space:normal;border:1px solid transparent;height:auto}
+.specialist nav button[aria-pressed=true],.specialist nav button:hover{background:var(--panel);border-color:#8883;opacity:1}
+.specialist nav strong{font-weight:550}
+.specialist nav span{font-size:12px}
+.area-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:18px 0 10px}
+.area-source{min-width:0;border:1px solid #8883;background:var(--panel);border-radius:13px;padding:16px}
+.area-source h3,.area-clip:not(:empty){margin-bottom:12px}
+.area-source select+div{display:flex;gap:7px;margin-top:9px}
+.specialist :is(input,select,textarea){width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+.specialist textarea{resize:vertical;min-height:96px;max-height:none;line-height:1.6}
+.specialist form{margin-top:20px;display:grid;gap:14px}
+.specialist label{display:grid;gap:8px;font-size:13px}
+.specialist .area-controls{justify-content:end;align-items:end}
+.specialist .area-controls label{margin-right:auto}
+.specialist button{max-width:100%;height:auto;white-space:normal}
+.specialist a,.specialist p[role=status]:not(:empty){color:var(--blue)}
+.specialist .area-matches:not(:empty){max-height:290px;overflow:auto;border-top:1px solid #8883;margin-top:14px;padding:10px 3px}
+.area-matches section{padding:12px 0;border-bottom:1px solid var(--line)}
+.specialist blockquote,.specialist .area-finding,.specialist .area-matches section p{font-size:14px;color:var(--text);white-space:pre-wrap;line-height:1.55;margin:0 0 10px}
+.specialist blockquote{border-left:2px solid var(--blue);padding-left:12px}
+.specialist mark{background:#f4c46138;color:inherit}
+.specialist :is(.area-clip,.area-matches) button{font-size:12px;margin:3px 5px 0 0;min-height:29px;padding:6px 8px}
+.specialist .area-clip [role=alert]{margin-bottom:10px;color:#e7ae80}
+.specialist [hidden]{display:none}
+@media(max-width:1100px){
+ .area-columns{grid-template-columns:minmax(0,1fr)}
+ .specialist nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:720px){
+ .area-pair{grid-template-columns:minmax(0,1fr)}
+ .specialist nav button{padding:9px}
+}
+.area-contrast:not(:empty){padding-block:8px 14px}
+.area-contrast>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:7px}
+.area-contrast>div>div{border-left:2px solid #8888;padding-inline:12px;line-height:1.55}
+.area-contrast strong{display:block;color:var(--muted);font-size:12px;font-weight:500}
+@media(min-width:1000px) and (max-width:1580px){
+  .desk .case-tabs a{padding-inline:7px;gap:5px;font-size:13px}
+}
+@media(min-width:1000px) and (max-width:1279px){
+  .desk .case-tabs a svg{display:none}
+}
+@media(max-width:720px){.area-contrast>div{grid-template-columns:1fr}}
