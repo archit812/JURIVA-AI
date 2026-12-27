@@ -121,24 +121,38 @@ Open **Drafting → New draft** in an active case, or use the pencil on a saved 
 
 ### Indian legal research · Phase 6 in progress
 
-Open **Research → Search Indian courts** in a case or from the desktop research tool. Search by party, keyword, reported citation, neutral citation or CNR. Smart search expands selected legal phrases into topic hints. Related records share topic hints or less common words in party titles. Listed judge names may be incomplete. A count of listed names is not a verified bench size.
+Open **Research → Search Indian courts** in a case or from the desktop research tool. Search by party, keyword, reported citation, neutral citation or CNR. Smart search expands selected legal phrases into topic hints. **By meaning** also looks for words that appear in similar contexts in titles and descriptions, using a fixed English legal vocabulary and cosine similarity of positive pointwise mutual information vectors. For a recognized topic, the metadata must also match that topic. These are discovery hints. No query or case text is sent to a model. Related records use shared topics, similar terms and less common words in party titles. Filter by court, archive location where available, listed judges, number of listed judges and decision dates. Listed judge names may be incomplete. A count of listed names is not a verified bench size.
 
-The local index contains 162,621 public metadata records linked to PDFs in the provider's archive. **Coverage & sources** shows dates, counts and gaps by court. The index is a snapshot. It does not establish current law, subsequent treatment, citation accuracy or coverage of every decision in a period.
+The local index contains 1,400,122 public metadata records linked to PDFs in the provider's archive. **Coverage & sources** shows dates, counts and gaps by court. The index is a snapshot of selected Supreme Court decisions from 1950–2026 and 2024 records from 45 archive partitions covering 25 High Courts. A location filter refers to the archive partition, which may differ from the place where the matter was heard. It does not establish current law, subsequent treatment, citation accuracy or coverage of every decision in a period.
 
 | Court | Documents | Earliest and latest listed decision dates |
 | --- | ---: | --- |
 | Supreme Court of India | 38,434 | 1950-03-14 to 2026-12-04 |
-| High Court of Uttarakhand | 14,710 | 2024-01-02 to 2024-12-31 |
-| High Court of Jammu & Kashmir and Ladakh | 10,960 | 2024-01-11 to 2024-12-31 |
+| Allahabad High Court | 90,426 | 2024-01-01 to 2024-12-31 |
+| Andhra Pradesh High Court | 56,751 | 2024-01-01 to 2024-12-31 |
+| Bombay High Court | 84,681 | 2024-01-02 to 2024-12-31 |
+| Calcutta High Court | 68,643 | 2024-01-02 to 2024-12-30 |
+| Chhattisgarh High Court | 50,880 | 2024-01-01 to 2024-12-25 |
 | Delhi High Court | 50,327 | 2024-01-02 to 2024-12-30 |
-| High Court of Meghalaya | 1,446 | 2024-01-11 to 2024-12-27 |
-| High Court of Manipur | 2,185 | 2024-01-03 to 2024-12-26 |
-| High Court of Gujarat | 1,760 | 2024-01-01 to 2024-12-24 |
 | Gauhati High Court | 26,442 | 2024-01-02 to 2024-12-23 |
-| Bombay High Court at Goa | 1,805 | 2024-01-02 to 2024-12-20 |
-| High Court of Madhya Pradesh | 12,272 | 2024-01-01 to 2024-12-20 |
-| High Court of Tripura | 2,149 | 2024-01-03 to 2024-12-19 |
-| High Court of Sikkim | 131 | 2024-02-20 to 2024-12-12 |
+| Gujarat High Court | 1,760 | 2024-01-01 to 2024-12-24 |
+| Himachal Pradesh High Court | 27,910 | 2024-01-01 to 2024-12-31 |
+| Jammu & Kashmir and Ladakh High Court | 10,960 | 2024-01-11 to 2024-12-31 |
+| Jharkhand High Court | 46,519 | 2024-01-02 to 2024-12-20 |
+| Karnataka High Court | 91,855 | 2024-01-02 to 2024-12-31 |
+| Kerala High Court | 45,796 | 2024-01-03 to 2024-12-20 |
+| Madhya Pradesh High Court | 12,272 | 2024-01-01 to 2024-12-20 |
+| Madras High Court | 177,558 | 2024-01-02 to 2024-12-31 |
+| Manipur High Court | 2,185 | 2024-01-03 to 2024-12-26 |
+| Meghalaya High Court | 1,446 | 2024-01-11 to 2024-12-27 |
+| Orissa High Court | 90,072 | 2024-01-02 to 2024-12-24 |
+| Patna High Court | 123,106 | 2024-01-02 to 2024-12-20 |
+| Punjab and Haryana High Court | 154,800 | 2024-01-01 to 2024-12-31 |
+| Rajasthan High Court | 91,379 | 2024-01-02 to 2024-12-21 |
+| Sikkim High Court | 131 | 2024-02-20 to 2024-12-12 |
+| Telangana High Court | 38,930 | 2024-01-02 to 2024-12-31 |
+| Tripura High Court | 2,149 | 2024-01-03 to 2024-12-19 |
+| Uttarakhand High Court | 14,710 | 2024-01-02 to 2024-12-31 |
 
 Search runs on the device. **Save search** stores a query and filters in the chosen case, up to 50 per case. **Save to case** stores the selected metadata, source URL and optional note in Research. **View court record** returns to that entry. **Open PDF** contacts the archive for the selected document. The Mac app renders pages locally and limits each download to 25 MB. The browser preview opens the archive link in a separate tab.
 
@@ -147,14 +161,15 @@ Search runs on the device. **Save search** stores a query and filters in the cho
 - **Citation check** reads a saved draft or pasted text locally. Check up to 60 distinct references at a time. The recognizer looks for INSC, SCR, CNR, AIR (SC) and SCC forms. Reporter coverage is limited to identifiers actually supplied by the index. Unresolved references can be real. Select a match to inspect its court record.
 - **Open PDF** in the Mac app to compare the rendered page and extracted text. A saved passage matches a single page after whitespace normalization. Paragraph and section numbers are lawyer-entered. Use **Check opened judgments for mentions** to locate supported citation formats in later opened decisions. To record subsequent treatment, save the earlier court record first, open the later judgment in the same case and associate its passage with the earlier record. These assessments are manual. Juriva does not certify current law.
 - **Opened texts** searches the last six readable PDFs in the research session by phrase, possible paragraph or section number, or English sentence similarity using the local macOS model when available. Search results can include tables of contents and unrelated numbering. Mac research extraction is limited to 1,000 pages and 1.5 million UTF-16 units per document. Scans or non-copyable files may show images only. Leaving research clears this temporary library.
+- **Source library** searches titles, publication details and identifiers. Alongside the Bare Acts collection it includes five [NCLAT](https://nclat.nic.in/) decisions, three sets of rules, one regulation and two circulars from [IBBI](https://ibbi.gov.in/) and the Supreme Court. The [Law Commission listings](https://lawcommissionofindia.nic.in/law-commission-reports/) contain 510 PDF links for 288 report numbers, including translations, separate parts and notes. Number 288 is absent from the listings checked. The catalogue links to public files and does not guarantee availability or completeness. The 25 MB limit also applies to these PDFs.
 - **Bare Acts** links to seven central and state texts, one notification and three BPR&D comparison tables. Seven selected references jump to both source pages and the corresponding table page. Always check wording, applicable date and amendments. These are specific editions hosted by government bodies, without a complete amendment history.
 - **Web research** offers official sources for decisions, reports, gazettes and regulatory updates, plus general web search. The Mac app opens a separate temporary HTTPS window without the app bridge. Choose **Review reference** to bring the URL, title and selected text back for review. Check for sensitive URL parameters before saving. The browser preview uses external tabs and manual entry. Only send a public excerpt for AI explanation after reviewing the request. Saved excerpts and web references belong to the selected case.
 
 #### Sources and refresh
 
-Dattam Labs' [Indian Supreme Court Judgments](https://registry.opendata.aws/indian-supreme-court-judgments/) and [Indian High Court Judgments](https://registry.opendata.aws/indian-high-court-judgments/) were accessed on 2026-12-26 and adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The builder normalizes metadata, checks PDF listings, deduplicates filenames and derives topic hints from titles and available descriptions. PDFs and raw descriptions stay out of the index.
+Dattam Labs' [Indian Supreme Court Judgments](https://registry.opendata.aws/indian-supreme-court-judgments/) and [Indian High Court Judgments](https://registry.opendata.aws/indian-high-court-judgments/) were accessed on 26–27 December 2026 and adapted under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The builder normalizes metadata, checks PDF listings, deduplicates filenames and derives topic hints from titles and available descriptions. PDFs and raw descriptions stay out of the index.
 
-For a new snapshot install DuckDB 1.4.4 in a Python environment and run `python3 scripts/build-india.py "$(mktemp -d)"` with curl available. The builder selects Supreme Court partitions for 1950–2026 and the 17 High Court partitions for 2024 in `app/law-sources.json`. Check the dates and counts before distributing the resulting pack. Run `python3 -m unittest discover -s tests -p 'test_*.py'`, `node tests/law-library.cjs` and `node tests/research-reader.cjs` with the preview running. The native smoke test uses local fixtures by default. Set `JURIVA_TEST_COURT_PDF=1` to include public Delhi High Court and Supreme Court PDFs, a BPR&D comparison table and the Law Commission reports site.
+For a new snapshot install DuckDB 1.4.4 in a Python environment and run `python3 scripts/build-india.py "$(mktemp -d)"` with curl available. The builder selects Supreme Court partitions for 1950–2026 and the 45 High Court partitions for 2024 in `app/law-sources.json`. The version 2 gzip file has a JSON header followed by newline-separated batches of up to 4,096 rows. The header stores the vocabulary, term associations, unique sets of metadata features, judges and archive prefixes. A worker decompresses batches, retains compact columns and caches the last result for pagination. Use a fresh directory for each refresh. Rebuild the separate report index with `python3 scripts/build-reports.py "$(mktemp -d)"`. Check for changes in publication dates, coverage and links before distributing an update. Run `python3 -m unittest discover -s tests -p 'test_*.py'`, `node tests/law-library.cjs` and `node tests/research-reader.cjs` with the preview running. The native smoke test uses local fixtures by default. Set `JURIVA_TEST_COURT_PDF=1` to include public Delhi High Court and Supreme Court PDFs, a BPR&D comparison table, a tribunal order, a Law Commission report and the Commission website.
 
 Before release, expand licensed court, tribunal and legislative coverage, add ongoing refresh and amendment tracking, and validate corpus-wide search and later treatment. Portal links provide manual access only.
 

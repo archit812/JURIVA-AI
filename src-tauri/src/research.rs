@@ -13,6 +13,23 @@ fn source(key: &str) -> Result<String, String> {
             .map(String::from)
             .ok_or_else(|| invalid.into());
     }
+    if let Some(id) = key.strip_prefix("material:") {
+        return catalogue()["materials"][id]["url"]
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| invalid.into());
+    }
+    if let Some(id) = key.strip_prefix("report:") {
+        static REPORTS: std::sync::OnceLock<serde_json::Value> = std::sync::OnceLock::new();
+        let reports = REPORTS.get_or_init(|| {
+            serde_json::from_str(include_str!("../../app/law-reports.json"))
+                .expect("Invalid Law Commission catalogue")
+        });
+        return reports[id]["url"]
+            .as_str()
+            .map(String::from)
+            .ok_or_else(|| invalid.into());
+    }
     let (prefix, file) = key.rsplit_once('/').ok_or(invalid)?;
     let stem = file.strip_suffix(".pdf").ok_or(invalid)?;
     if stem.is_empty()
@@ -173,6 +190,14 @@ mod tests {
             .unwrap()
             .starts_with("https://www.mha.gov.in/"));
         assert!(source("act:../IPC").is_err());
+        assert!(source("material:ncl0")
+            .unwrap()
+            .starts_with("https://nclat.nic.in/"));
+        assert!(source("report:LCI2-2022080577-1")
+            .unwrap()
+            .starts_with("https://cdnbbsr.s3waas.gov.in/"));
+        assert!(source("material:../ncl0").is_err());
+        assert!(source("report:https://example.org").is_err());
         assert!(source("year=2024/court=24_17/bench=gujarathc/file.pdf").is_ok());
         for key in [
             "https://example.org/a.pdf",

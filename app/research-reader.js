@@ -3,7 +3,7 @@ import {invoke,native,reviewedChat} from './native.js'
 
 const squash=s=>s.replace(/\s+/gu,' ').trim()
 export function citationList(text){
-  const found=text.match(/\b(?:19|20)\d\d\s*INSC\s*\d+\b|\[?(?:19|20)\d\d\]?\s+(?:SUPP\.?\s*)?\d+\s*S\.?C\.?R\.?\s*\d+\b|\b[A-Z]{4}\d{12}\b|\((?:19|20)\d\d\)\s*\d+\s*SCC\s+\d+|\bAIR\s+\d{4}\s+SC\s+\d+\b/gi)
+  const found=text.match(/\b(?:19|20)\d\d\s*INSC\s*\d+\b|\[?(?:19|20)\d\d\]?\s+(?:SUPP\.?\s*)?\d+\s*S\.?C\.?R\.?\s*\d+\b|\b[A-Z]{4}[A-Z0-9]{2}\d{10}\b|\((?:19|20)\d\d\)\s*\d+\s*SCC\s+\d+|\bAIR\s+\d{4}\s+SC\s+\d+\b/gi)
   return [...new Set(found||text.split(/\n/).map(s=>s.trim()).filter(s=>s&&s.length<=160))].slice(0,60)
 }
 

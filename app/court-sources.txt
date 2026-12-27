@@ -6,4 +6,4 @@ https://registry.opendata.aws/indian-high-court-judgments/
 Creative Commons Attribution 4.0 International
 https://creativecommons.org/licenses/by/4.0/
 
-Juriva selected metadata fields, normalized names and dates, removed duplicates, matched archive file listings and generated topic hints. The index date and covered periods appear under Coverage & sources. The archive is a third-party copy. There is no endorsement by the provider or the courts.
+Juriva selected metadata fields, normalized names and dates, removed duplicates, matched archive file listings and derived topic hints and term associations from public metadata. The index date and covered periods appear under Coverage & sources. The archive is a third-party copy. There is no endorsement by the provider or the courts.

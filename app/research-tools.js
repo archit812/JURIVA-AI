@@ -135,3 +135,46 @@ export function webResearch(root,{web},selected,save){
   }
   return ()=>{active=false;clear()}
 }
+
+export function library(root,{acts,materials,reports},reader){
+  const entries=[]
+  for(const [id,doc] of Object.entries(acts)){
+    const category=id==='notification'?'Notifications':id.endsWith('map')?'Section tables':id==='MRC'?'State Acts':'Central Acts'
+    entries.push({key:'act:'+id,category,id,...doc})
+  }
+  for(const [id,doc] of Object.entries(materials))entries.push({key:'material:'+id,...doc})
+  for(const [id,doc] of Object.entries(reports))entries.push({key:'report:'+id,category:'Law Commission',...doc})
+  root.innerHTML='<h2>Source library</h2><p>Search titles, references and editions on this device. Open a PDF to read the original. Coverage is selective. Check for amendments and later decisions.</p>'+
+    '<div class="law-filters"><input type="search" aria-label="Find a source" placeholder="Title, reference or year" maxlength="160">'+
+    '<select aria-label="Source type"><option value="">All sources</option></select></div>'+
+    '<p role="status"></p><div class="law-books"></div><button>Show more</button>'
+  const [input,filter,status,list,more]=root.querySelectorAll('input,select,[role=status],.law-books,button')
+  for(const name of [...new Set(entries.map(x=>x.category))].sort())filter.add(new Option(name,name))
+  const normalize=s=>s.toLowerCase().replace(/[^\p{L}\p{M}\d]+/gu,' ').trim()
+  const text=entries.map(d=>normalize([d.category,d.id,d.title,d.edition].join(' ')))
+  let hits,offset
+  function append(){
+    for(const doc of hits.slice(offset,offset+18)){
+      const button=document.createElement('button'),detail=document.createElement('small')
+      button.textContent=doc.title
+      detail.textContent=doc.edition
+      button.append(detail)
+      button.onclick=()=>reader.show(doc)
+      list.append(button)
+    }
+    offset+=18
+    more.hidden=offset>=hits.length
+  }
+  function search(){
+    const terms=normalize(input.value).split(' ')
+    hits=entries.filter((d,i)=>(!filter.value||filter.value===d.category)&&terms.every(t=>text[i].includes(t)))
+    status.textContent=hits.length+' PDF links'+(filter.value==='Law Commission'?
+      ' · Reports 1–287 and 289. No entry for 288 in the source list. Some reports have multiple parts or languages.':'')
+    list.replaceChildren()
+    offset=0
+    append()
+  }
+  input.oninput=filter.onchange=search
+  more.onclick=append
+  search()
+}

@@ -160,22 +160,118 @@
     ]
   ],
   "courts": {
+    "year=2024/court=10_8/bench=patnahcucisdb94": "Patna",
+    "year=2024/court=11_24/bench=sikkimhc_pg": "Sikkim",
     "year=2024/court=14_25/bench=manipurhc_pg": "Manipur",
     "year=2024/court=16_20/bench=thcnc": "Tripura",
+    "year=2024/court=17_21/bench=meghalaya": "Meghalaya",
+    "year=2024/court=18_6/bench=arghccis": "Gauhati",
+    "year=2024/court=18_6/bench=asghccis": "Gauhati",
+    "year=2024/court=18_6/bench=azghccis": "Gauhati",
+    "year=2024/court=18_6/bench=nlghccis": "Gauhati",
+    "year=2024/court=19_16/bench=calcutta_appellate_side": "Calcutta",
+    "year=2024/court=19_16/bench=calcutta_circuit_bench_at_jalpaiguri": "Calcutta",
+    "year=2024/court=19_16/bench=calcutta_circuit_bench_at_port_blair": "Calcutta",
+    "year=2024/court=19_16/bench=calcutta_original_side": "Calcutta",
     "year=2024/court=1_12/bench=jammuhc": "Jammu & Kashmir and Ladakh",
     "year=2024/court=1_12/bench=kashmirhc": "Jammu & Kashmir and Ladakh",
+    "year=2024/court=20_7/bench=jhar_pg": "Jharkhand",
+    "year=2024/court=21_11/bench=cisnc": "Orissa",
+    "year=2024/court=22_18/bench=cghccisdb": "Chhattisgarh",
     "year=2024/court=23_23/bench=mphc_db_gwl": "Madhya Pradesh",
     "year=2024/court=23_23/bench=mphc_db_ind": "Madhya Pradesh",
     "year=2024/court=23_23/bench=mphc_db_jbp": "Madhya Pradesh",
     "year=2024/court=24_17/bench=gujarathc": "Gujarat",
+    "year=2024/court=27_1/bench=hcaurdb": "Bombay",
+    "year=2024/court=27_1/bench=hcbgoa": "Bombay",
+    "year=2024/court=27_1/bench=kolhcdb": "Bombay",
+    "year=2024/court=27_1/bench=newas": "Bombay",
+    "year=2024/court=27_1/bench=newos": "Bombay",
+    "year=2024/court=27_1/bench=newos_spl": "Bombay",
+    "year=2024/court=27_1/bench=testcase": "Bombay",
+    "year=2024/court=28_2/bench=aphc": "Andhra Pradesh",
+    "year=2024/court=29_3/bench=karhcdharwad": "Karnataka",
+    "year=2024/court=29_3/bench=karhckalaburagi": "Karnataka",
+    "year=2024/court=29_3/bench=karnataka_bng_old": "Karnataka",
+    "year=2024/court=2_5/bench=cmis": "Himachal Pradesh",
+    "year=2024/court=32_4/bench=highcourtofkerala": "Kerala",
+    "year=2024/court=33_10/bench=hc_cis_mas": "Madras",
+    "year=2024/court=33_10/bench=mdubench": "Madras",
+    "year=2024/court=36_29/bench=taphc": "Telangana",
+    "year=2024/court=3_22/bench=phhc": "Punjab and Haryana",
     "year=2024/court=5_15/bench=ukhcucis_pg": "Uttarakhand",
-    "year=2024/court=27_1/bench=hcbgoa": "Bombay at Goa",
-    "year=2024/court=18_6/bench=arghccis": "Gauhati",
-    "year=2024/court=18_6/bench=azghccis": "Gauhati",
-    "year=2024/court=18_6/bench=nlghccis": "Gauhati",
-    "year=2024/court=18_6/bench=asghccis": "Gauhati",
-    "year=2024/court=11_24/bench=sikkimhc_pg": "Sikkim",
-    "year=2024/court=17_21/bench=meghalaya": "Meghalaya",
-    "year=2024/court=7_26/bench=dhcdb": "Delhi"
+    "year=2024/court=7_26/bench=dhcdb": "Delhi",
+    "year=2024/court=8_9/bench=jaipur": "Rajasthan",
+    "year=2024/court=8_9/bench=rhcjodh240618": "Rajasthan",
+    "year=2024/court=9_13/bench=cisdb_16012018": "Allahabad",
+    "year=2024/court=9_13/bench=cishclko": "Allahabad"
+  },
+  "materials": {
+    "ncl0": {
+      "category": "Tribunal decisions",
+      "title": "Prole Hotels Pvt. Ltd. v. Greater Bombay Co-operative Bank Ltd. & Ors.",
+      "edition": "NCLAT · Insolvency 1071/2020 · 16 December 2020",
+      "url": "https://nclat.nic.in/sites/default/files/migration/upload/9731237735fd9ee07a2d06.pdf"
+    },
+    "ncl4": {
+      "category": "Tribunal decisions",
+      "title": "Dhananjay Krishnanath Gaikwad v. ICICI Bank Ltd. & Anr.",
+      "edition": "NCLAT · Insolvency 376/2020 · 24 August 2020",
+      "url": "https://nclat.nic.in/sites/default/files/migration/upload/19734721475f44a3cc27c56.pdf"
+    },
+    "ncl2": {
+      "category": "Tribunal decisions",
+      "title": "Mohit Minerals Ltd. v. Shree Rama Newsprint Ltd.",
+      "edition": "NCLAT · Insolvency 620/2019",
+      "url": "https://nclat.nic.in/sites/default/files/migration/upload/11144413835ddd0e83b9b0e.pdf"
+    },
+    "ncl1": {
+      "category": "Tribunal decisions",
+      "title": "Amit Kumar Agarwal v. UCO Bank & Anr.",
+      "edition": "NCLAT · Insolvency 960/2019 · 18 September 2019",
+      "url": "https://nclat.nic.in/sites/default/files/migration/upload/3145872365d831f31dbf1b.pdf"
+    },
+    "ncl3": {
+      "category": "Tribunal decisions",
+      "title": "Beacon Trusteeship Ltd. v. Earthcon Infracon Pvt. Ltd. & Anr.",
+      "edition": "NCLAT · Insolvency 896/2019 · 6 September 2019",
+      "url": "https://nclat.nic.in/sites/default/files/migration/upload/19297067985d789462e0108.pdf"
+    },
+    "sci1": {
+      "category": "Rules",
+      "title": "Supreme Court Rules, 2013",
+      "edition": "Supreme Court of India · Gazette copy with commencement notification",
+      "url": "https://cdnbbsr.s3waas.gov.in/s3ec0490f1f4972d133619a60c30f3559e/uploads/2024/01/2024011691-1.pdf"
+    },
+    "ibbirules0": {
+      "category": "Rules",
+      "title": "Insolvency and Bankruptcy (Application to Adjudicating Authority) Rules, 2016",
+      "edition": "IBBI · Gazette copy",
+      "url": "https://ibbi.gov.in/webadmin/pdf/legalframwork/2017/Jul/Application_to_Adjudicating_Authority_Rules.pdf"
+    },
+    "ibbirules1": {
+      "category": "Rules",
+      "title": "Insolvency and Bankruptcy (Insolvency and Liquidation Proceedings of Financial Service Providers and Application to Adjudicating Authority) Rules, 2019",
+      "edition": "IBBI · Gazette copy",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/cb1d53c7fe47f8f22ab36a40f441db2c.pdf"
+    },
+    "reg0": {
+      "category": "Regulations",
+      "title": "Insolvency Resolution Process for Corporate Persons Regulations, 2016",
+      "edition": "IBBI · amended through 24 September 2024",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/58e61f3e304e0fbe208a0582294022bf.pdf"
+    },
+    "ibbi2": {
+      "category": "Circulars",
+      "title": "Strengthening due diligence under Section 29A",
+      "edition": "IBBI/CIRP/88/2025 · 18 November 2025",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/ae3618a064edb62e15dc7a7a038b6deb.pdf"
+    },
+    "ibbi0": {
+      "category": "Circulars",
+      "title": "Rationalisation of the regulatory framework of Insolvency Professional Entities",
+      "edition": "IBBI/IPE/64/2024 · 1 February 2024",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/7b341d61f32e0710d0d022484f156ca2.pdf"
+    }
   }
 }
