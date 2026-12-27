@@ -150,3 +150,33 @@ dialog select {width:100%;text-overflow:ellipsis}
 .desk .bundle-tools .row {flex-wrap:wrap;gap:8px}
 .desk .days summary {cursor:pointer;font-size:12px;padding:7px 10px;color:var(--muted)}
 .desk .days summary:hover {color:var(--text)}
+.prep {overflow-wrap:anywhere}
+.prep .row {flex-wrap:wrap;gap:8px}
+.prep .row :first-child {margin-right:auto}
+.prep>.row+p {font-size:13px;margin:12px 0 22px}
+.prep section {border-top:1px solid var(--line);padding:18px 0}
+.prep h2 {font-size:17px;flex:1}
+.prep h3 {font-size:14px;margin:18px 0 10px}
+.prep a,.prep button {font-size:13px}
+.prep .page-jump {display:block;text-align:left;white-space:normal;padding:5px 0}
+.prep-columns {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:0 clamp(20px,4vw,60px)}
+.prep-item,.prep-line,.prep details {display:block;padding:12px 0;font-size:14px}
+.prep-item,.prep-line {white-space:pre-wrap}
+.prep-item+.prep-item {border-top:1px solid var(--line)}
+.prep small {display:block;margin-bottom:4px;color:var(--muted);font-size:12px}
+.prep-item p,.prep-ref p {font-size:13px;margin-top:4px}
+.prep summary {cursor:pointer}
+.prep blockquote {border-left:2px solid var(--line);padding-left:13px;margin:12px 0;line-height:1.65}
+.prep-ref {padding:14px;border:1px solid var(--line);border-radius:9px;margin-bottom:10px;font-size:14px}
+.prep-choices {border:1px solid var(--line);border-radius:10px;max-height:220px;overflow:auto;padding:8px 12px;min-width:0}
+.prep-choices label {display:flex;align-items:flex-start;gap:10px;overflow-wrap:anywhere;padding:6px 0;font-size:13px}
+.prep-choices input {width:16px;flex:none}
+dialog:has(.prep-choices),dialog:has([data-page-preview]) {width:min(680px,94vw)}
+@media(max-width:960px){.prep-columns{grid-template-columns:1fr}}
+.prep-compare>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(285px,100%),1fr));gap:16px}
+.prep-compare>p {margin-top:8px}
+.prep-compare .prep-line {padding:0}
+.prep [data-prep=suggest] {margin-top:8px;white-space:normal;text-align:left}
+@media(min-width:1161px) and (max-width:1480px){
+  .desk .case-tabs a {padding-inline:7px;gap:6px;font-size:13px}
+}

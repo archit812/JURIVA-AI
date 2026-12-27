@@ -164,6 +164,23 @@
       if(!(await see('#studio-pages h2')).textContent.includes('fictional unsaved draft'))throw Error('Native preview failed')
       ;(await see('#studio-exit')).click()
       for(let k=0;k<50&&document.querySelector('.studio');k++)await pause()
+      location.hash='case/'+record.id+'/prepare/passage'
+      ;(await see('[data-prep="passage"]')).click()
+      ;(await see('dialog[open] [name="title"]')).value='Delivery'
+      document.querySelector('dialog [name="quote"]').value='Delivery register'
+      document.querySelector('dialog button[type=submit]').click()
+      await see('[data-check-passage]')
+      ;(await see('.prep a[href$="/argument"]')).click()
+      ;(await see('[data-prep="argument"]')).click()
+      ;(await see('dialog[open] [name="title"]')).value='Receipt issue'
+      document.querySelector('dialog [name="facts-0"]').checked=true
+      document.querySelector('dialog [name="oral"]').value='Private submission'
+      document.querySelector('dialog button[type=submit]').click()
+      await see('.prep-ref')
+      const preparation=(await storage.allCases()).find(c=>c.id===record.id).preparation
+      if(preparation[0].facts[0]!==preparation[1].id||preparation[1].source!==record.docs[0].id)throw Error('Native preparation links lost')
+      location.hash='brief/'+record.id
+      if((await see('.paper')).textContent.includes('Private submission'))throw Error('Private argument in brief')
       location.hash='case/'+record.id+'/file/exhibits'
       ;(await see('[data-entry="add"]')).click()
       ;(await see('dialog[open] [name="number"]')).value='P-1'

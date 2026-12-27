@@ -183,6 +183,16 @@ For a new snapshot install DuckDB 1.4.4 in a Python environment and run `python3
 
 The live readers supplement the dated snapshot. Rebuilding and publishing a new bundled snapshot remains a maintainer task. No source supplies exhaustive treatment history. A lawyer must review subsequent authorities before relying on a judgment. Run the additional browser checks with node tests/research-updates.cjs. Live Mac verification also exercises publication dates, a Sikkim partition, SEBI and NCLAT listings, and selected full-text indexing.
 
+### Case intelligence and court preparation · Phase 7 in progress
+
+Open **Case → Preparation**. Case analysis combines events and hearings in date order and maps exhibits to documents, proof witnesses and related entries. Review points flag recorded gaps such as missing pages, incomplete service, opposing exhibit positions and overdue tasks. Empty registers and other omissions still require manual review.
+
+In **Evidence**, select a document and page, highlight a passage, then choose **Use selected text**. Juriva checks the quote against the current extracted or corrected page text after normalizing whitespace. Check the original, especially for scans. Linked passages must be unlinked before the quote or source can change.
+
+Use **Assessment** for strengths, weaknesses and gaps. **Arguments** can start from a disputed event or exhibit issue. Keep both positions, counterargument, rebuttal, fallback and oral submissions together. Link record passages separately from legal passages saved with **Save checked passage** in Research. **Witnesses** compares selected passages, highlights differing figures and English negatives, and offers question prompts. Counsel determines relevance and whether statements actually conflict.
+
+Preparation entries remain in the case and its encrypted desktop backup. They are excluded from automatic Case Agent context and the existing hearing brief. Underlying attachments and research retain their own inclusion rules. Archived cases are read-only. Run `node tests/preparation.cjs` with the preview running to exercise the workflow. The new page-numbered court bundle and separate moot practice file are still pending.
+
 ### Case Agent
 
 Open a case and select **Case Agent**. Add files in **Documents**. Choose a skill or write an instruction. Select the relevant notes, research, drafts or file sections. **Build template** copies records into a local outline. It does not interpret instructions. **Review AI task** previews the material before sending it.

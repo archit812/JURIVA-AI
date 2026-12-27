@@ -105,9 +105,89 @@ impl<'a> Archive<'a> {
 fn records(v: &Value) -> Result<&Vec<Value>> {
     v.as_array().ok_or_else(|| INVALID_RECORD.into())
 }
+// Keep preparation links inside the same matter on save and on restore.
+fn validate_preparation(v: &Value) -> Result<()> {
+    let Some(data) = v.get("preparation") else {
+        return Ok(());
+    };
+    let rows = records(data)?;
+    let docs: HashSet<_> = records(&v["docs"])?
+        .iter()
+        .filter_map(|r| r["id"].as_str())
+        .collect();
+    let authorities: HashSet<_> = v["research"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|r| {
+            r["evidence"]["excerpt"]
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty())
+                && r["evidence"]["page"].as_u64().is_some_and(|n| n > 0)
+                && r["evidence"]["key"].is_string()
+                && r["evidence"]["checked"].is_string()
+        })
+        .filter_map(|r| r["id"].as_str())
+        .collect();
+    let mut all = HashSet::new();
+    let mut passages = HashSet::new();
+    for row in rows {
+        let id = checked_id(field(row, "id")?)?;
+        if !all.insert(id) || field(row, "title")?.trim().is_empty() {
+            return Err(INVALID_RECORD.into());
+        }
+        if row["kind"] == "passage" {
+            passages.insert(id);
+            if !docs.contains(field(row, "source")?)
+                || !field(row, "page")?
+                    .parse::<u32>()
+                    .is_ok_and(|p| (1..=99999).contains(&p))
+                || field(row, "quote")?.trim().is_empty()
+            {
+                return Err("Check the preparation passage, document and page.".into());
+            }
+        }
+    }
+    let links = |ids: &Value, allowed: &HashSet<&str>| -> Result<()> {
+        let mut used = HashSet::new();
+        for id in records(ids)? {
+            let key = id.as_str().ok_or(INVALID_RECORD)?;
+            if !used.insert(key) || !allowed.contains(key) {
+                return Err("Check the evidence and authority links in Preparation.".into());
+            }
+        }
+        Ok(())
+    };
+    for row in rows {
+        let keys: &[&str] = match field(row, "kind")? {
+            "passage" => continue,
+            "assessment" => &["category", "detail"],
+            "argument" => {
+                links(&row["authorities"], &authorities)?;
+                &[
+                    "position",
+                    "opponent",
+                    "counter",
+                    "reply",
+                    "alternative",
+                    "oral",
+                ]
+            }
+            "witness" => &["role", "comparison", "questions", "notes"],
+            _ => return Err(INVALID_RECORD.into()),
+        };
+        links(&row["facts"], &passages)?;
+        for key in keys {
+            field(row, key)?;
+        }
+    }
+    Ok(())
+}
+
 // Records introduced by 0.6 are optional on old vaults. Only case-local
 // document identifiers may be referenced, including on a portable import.
 pub(super) fn validate_register(v: &Value) -> Result<()> {
+    validate_preparation(v)?;
     if let Some(title) = v.get("mainTitle") {
         if title.as_str().is_none_or(|s| s.trim().is_empty()) {
             return Err(INVALID_RECORD.into());
@@ -740,6 +820,27 @@ mod tests {
         let vault = Vault::init(dir.path()).unwrap();
         let mut st = vault.0.lock().unwrap();
         let mut item = case(&login(&mut st, "counsel").0);
+        let prep = json!([
+            {"id":"issue","kind":"argument","title":"Receipt","position":"Delivered","opponent":"","counter":"","reply":"","alternative":"","oral":"","facts":["fact"],"authorities":["law"]},
+            {"id":"fact","kind":"passage","title":"Receipt","quote":"private record","source":"doc","page":"1"},
+            {"id":"point","kind":"assessment","title":"Check dates","category":"Weakness","detail":"","facts":[]},
+            {"id":"w","kind":"witness","title":"A","role":"","comparison":"","questions":"","notes":"private","facts":["fact"]}
+        ]);
+        item["record"]["research"] = json!([{"id":"law","title":"Source","text":"Example","source":"Citation","evidence":{"excerpt":"Example","page":1,"key":"demo","checked":"test"}}]);
+        for (index, key, invalid) in [
+            (0, "authorities", json!(["foreign"])),
+            (0, "facts", json!(["issue"])),
+            (0, "facts", json!(["fact", "fact"])),
+            (1, "page", json!("0")),
+            (1, "source", json!("foreign")),
+            (2, "id", json!("issue")),
+            (3, "notes", json!(42)),
+        ] {
+            item["record"]["preparation"] = prep.clone();
+            item["record"]["preparation"][index as usize][key] = invalid;
+            assert!(st.dispatch("save", &item, T).is_err());
+        }
+        item["record"]["preparation"] = prep.clone();
         let reg = json!({
             "people":[{"id":"a","title":"Test Counsel","role":"Counsel","phone":"55512345"}],
             "events":[{"id":"b","date":"2026-02-09","title":"Receipt","position":"Disputed","source":"doc"}],
@@ -761,6 +862,7 @@ mod tests {
         assert_eq!(list.as_array().unwrap().len(), 2);
         for row in list.as_array().unwrap() {
             assert_eq!(row["register"], reg);
+            assert_eq!(row["preparation"], prep);
         }
     }
 

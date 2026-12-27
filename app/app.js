@@ -22,6 +22,7 @@ import { icon as i } from './icons.js'
 import * as threads from './threads.js'
 import {listDeleted,confirmDelete} from './trash.js'
 import { demoMode, generalChat, saveGeneral, recycle, save as persist, allCases, getFile } from './store.js'
+import {preparation,checkPassages,handlePreparation} from './preparation.js'
 import { sample, newCase, describe, sections, dateLabel, today, briefSections, sourceLabel, sortByDate, matches } from './model.js'
 
 import { bindContext } from './ai-review.js'
@@ -51,7 +52,7 @@ async function moveCase(c,deleting){
 }
 function save(c,additions,removals,completed,linked=[]){
   const previous=cases.find(x=>x.id===c.id)
-  const areas={docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing'}
+  const areas={docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing',preparation:'Court preparation'}
   let label='Case details updated'
   if(!previous)label='Case created'
   else if(previous.archived!==c.archived)label=c.closed?'Case closed':c.archived?'Case archived':'Case restored'
@@ -143,7 +144,7 @@ function list() {
 
 const tabs = [
   ['overview','layout','Overview'],['file','book','Case file'],['chat','chat','Chat'],...(desk.desktop?[['agent','spark','Case Agent']]:[]),['documents','files','Documents'],
-  ['research','book','Research'],['drafts','pen','Drafting']
+  ['research','book','Research'],['drafts','pen','Drafting'],['prepare','doc-check','Preparation']
 ]
 let panel = 'overview'
 const pendingMessages = new Map()
@@ -311,7 +312,7 @@ function matter(c) {
     <div class="case-tabs">${tabs.filter(([key])=>edit||key!=='agent').map(([key,icon,name])=>`<a href="#case/${c.id}/${key}" ${panel===key?'aria-current="page"':''}>${i(icon)}${name}</a>`).join('')}
       ${desk.desktop?`<a href="#billing/${c.id}">${i('bill')}Billing</a>`:''}
       <a href="#tools/${c.id}">${i('chev-down')}Case tools</a></div>
-    <div class="case-grid ${panel==='chat'?'expanded':panel}">
+    ${panel==='prepare'?preparation(c,route()[3]):`<div class="case-grid ${panel==='chat'?'expanded':panel}">
       ${panel==='chat'?'':`<div class="stack">${search(overview?'Search this case':panel==='file'?'Search case file':'Search '+panel)}
       ${panel==='file'?fileRegister.navigation(c):''}
       ${overview||panel==='file'?'<div id="register"></div>':''}
@@ -322,7 +323,7 @@ function matter(c) {
       ${overview?`<section class="card"><div class="row"><h2>Case notes</h2>${edit?action('note','plus','Add note'):''}</div><div id="notes"></div></section>`:''}
       ${['research','drafts'].map(key=>panel===key||overview&&c[key]?.length?workItems(c,key):'').join('')}
       </div>`}
-      ${chatPanel(c)}</div>`
+      ${chatPanel(c)}</div>`}`
 }
 function contents() {
   const q = $('#search').value
@@ -359,6 +360,7 @@ function brief(c) {
   const index = fileRegister.brief(c)
   return `<div class="row no-print"><a class="back" href="#case/${c.id}">${i('arrow-left')}Back to case</a>
     ${blocks.length||index?action('print','doc-check','Print / Save PDF','primary'):''}</div>
+    <a class="back no-print" href="#case/${c.id}/prepare">Review case analysis and arguments →</a>
     <p class="notice no-print">Review before printing. Private notes and original files are excluded. Source references are entered manually.</p>
     ${court.courtTools(c)}
     <div class="paper"><div class="row"><small>Juriva · Hearing brief ${c.sample?'· Fictional sample':''}</small>${dateLabel(today())}</div>
@@ -527,6 +529,7 @@ function renderView(invoiceFilter) {
     $('#sort').onchange = list
     $('#search').oninput = list
   } else if (view === 'case') {
+    if(panel==='prepare')return checkPassages(current,$('.prep'))
     bindChat(current)
     if ($('#search')) {
       contents()
@@ -790,6 +793,8 @@ document.addEventListener('click', event=>{
   }
   const pageLink=event.target.closest('[data-open-page]')
   if(current&&pageLink)return run(()=>court.readSource(current,{source:pageLink.dataset.openPage,page:pageLink.dataset.page}))
+  const prep=event.target.closest('[data-prep]')
+  if(current&&prep&&panel==='prepare')return run(()=>handlePreparation(prep,current,modal,commit))
   const mark=event.target.closest('[data-bookmark]')
   if(current&&mark)return court.bookmark(current,mark.dataset.bookmark,modal,commit)
   const extra=event.target.closest('[data-practice]')
