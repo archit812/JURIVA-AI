@@ -287,6 +287,24 @@
       for(let k=0;k<50&&!document.querySelector('#status')?.textContent.includes('Client page saved');k++)await pause()
       if(!document.querySelector('#status')?.textContent.includes('Client page saved'))throw Error('Encrypted portal export failed')
       await progress('Encrypted portal export and partial receipt passed')
+      location.hash='voice/'+record.id
+      const transcript=await see('.voice-page [aria-label=Transcript]')
+      await see('[data-listen]')
+      // Verify the real native bridge without requesting microphone access.
+      let noCapture=false
+      try{await invoke('voice_capture',{id:crypto.randomUUID(),op:'poll',language:'en-IN'})}
+      catch(error){noCapture=String(error).includes('Speech session unavailable')}
+      if(!noCapture)throw Error('Unexpected microphone session')
+      transcript.value='Prepare a printable brief for this case'
+      document.querySelector('[data-review]').click()
+      const reviewed=await see('.voice-result textarea')
+      if(!reviewed.value.includes(record.title))throw Error('Wrong voice target')
+      reviewed.value+='\\nReviewed voice fixture'
+      document.querySelector('.voice-result button.primary').click()
+      await see('#drafts [data-resource]')
+      const savedVoice=(await storage.allCases()).find(x=>x.id===record.id)
+      if(!savedVoice.drafts[0].text.includes('Reviewed voice fixture'))throw Error('Missing reviewed voice draft')
+      await progress('Reviewed voice draft and idle microphone bridge passed')
       location.hash='case/'+record.id
       ;(await see('[data-action=archive]')).click()
       ;(await see('[data-practice=offline-copy]')).click()

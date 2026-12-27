@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
+<key>NSMicrophoneUsageDescription</key>
+<string>Dictate a short command or case note when you select Start listening.</string>
+<key>NSSpeechRecognitionUsageDescription</key>
+<string>Convert your voice to text on this Mac so you can review it before saving.</string>
 <key>NSCalendarsUsageDescription</key>
 <string>Sync the hearings and deadlines you select and remove outdated Juriva reminders.</string>
 <key>NSCalendarsFullAccessUsageDescription</key>

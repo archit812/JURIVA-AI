@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod vault;
+mod voice;
 mod zoom;
 use tauri::Manager;
 mod agent;
@@ -175,6 +176,7 @@ fn main() {
             documents::court_portal,
             documents::client_email,
             documents::export_pdf,
+            voice::voice_capture,
             zoom::set_page_zoom
         ]);
     #[cfg(not(feature = "smoke-test"))]
@@ -204,6 +206,7 @@ fn main() {
         documents::court_portal,
         documents::client_email,
         documents::export_pdf,
+        voice::voice_capture,
         zoom::set_page_zoom
     ]);
     builder

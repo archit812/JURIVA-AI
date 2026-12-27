@@ -29,12 +29,13 @@ export function sidebar(cases,view,origin,tab) {
   const active=cases.filter(c=>!c.archived)
   const recent=active.filter(c=>c.chat?.length&&!c.confidential).sort((a,b)=>b.chat.at(-1).at-a.chat.at(-1).at)
   const pinned=active.filter(c=>c.pinned)
-  const nav=(key,glyph,name,count='')=>`<a class="${view===key || (key==='tools' && view==='tool')?'active':''}" href="#${key}" title="${name}">${i(glyph)}<span>${name}</span><em aria-hidden="true">${count}</em></a>`
+  const nav=(key,glyph,name,count='',suffix='')=>`<a class="${view===key || (key==='tools' && view==='tool')?'active':''}" href="#${key}${suffix}" title="${name}">${i(glyph)}<span>${name}</span><em aria-hidden="true">${count}</em></a>`
   const links=(items,chat=false)=>items.map(c=>`<a class="${origin==='/'+c.id && (tab==='chat')===chat?'active':''}" href="#case/${c.id}${chat?'/chat/'+(c.chat.length-1):''}" title="${esc(c.title)}">
     ${i(chat?'chat':graphite?'bookmark':'folder')}<span>${esc(c.title)}${chat?`<em>${esc(c.chat.at(-1).question)}</em>`:''}</span></a>`).join('')
   const focused=cases.find(c=>origin==='/'+c.id)
   const shortcut=/Mac/.test(navigator.platform)?'⌘ K':'Ctrl K'
-  const finder=`<button type="button" data-find-workspace title="Search workspace (${shortcut})" aria-label="Search workspace" aria-haspopup="dialog">${i('search')}<span>Search</span><kbd>${shortcut}</kbd></button>`
+  const voice=nav('voice','mic','Voice assistant','',focused&&!focused.archived?origin:'')
+  const finder=`<button type="button" data-find-workspace title="Search workspace (${shortcut})" aria-label="Search workspace" aria-haspopup="dialog">${i('search')}<span>Search</span><kbd>${shortcut}</kbd></button>${voice}`
   if(graphite)return hearing.sidebar({logo,cases,focused,finder,active,pinned,recent,nav,links,expanded:!narrow.matches&&!collapsed})
   return `<aside class="desk-side"><div class="desk-brand"><a class="juriva-brand" href="#cases">${logo}JURIVA</a>
     <button type="button" class="icon" id="collapse" aria-label="Toggle sidebar" title="Toggle sidebar" aria-expanded="${!narrow.matches&&!collapsed}">${i('sidebar')}<span>Menu</span></button></div>

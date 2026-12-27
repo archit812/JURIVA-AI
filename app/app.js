@@ -1,6 +1,7 @@
 import {indexFiles} from './document-engine.js'
 import {openReview,citationLinks} from './document-review.js'
 import {syncCalendar,monitorLists} from './practice-court.js'
+import {mountVoice} from './voice.js'
 import {mountPractice} from './practice-hub.js'
 import * as billing from './billing.js'
 import {clientFields,bindClient} from './client-link.js'
@@ -392,6 +393,7 @@ function render(invoiceFilter) {
 }
 
 function renderView(invoiceFilter) {
+  $('.voice-workspace')?.dispose?.()
   $('.moot')?.dispose?.()
   court.resetIndex(route()[1])
   $('.research-workspace')?.closeSearch?.()
@@ -420,6 +422,20 @@ function renderView(invoiceFilter) {
       bindChat(c)
     }).catch(e=>{host.textContent=e.message})
     return
+  }
+  if(desk.desktop&&page==='voice'){
+    view='voice'
+    const focused=cases.find(c=>c.id===id&&!c.archived)
+    document.title='Juriva · Voice assistant'
+    $('#app').innerHTML=sidebar(null,focused?'/'+id:'')+'<main class="practice voice-workspace no-print"></main>'
+    const host=$('main')
+    return mountVoice(host,cases,focused,{run,save:async(c,key,entry)=>{
+      if(!host.isConnected||!cases.includes(c)||c.archived)throw Error('Reopen the active case before saving.')
+      await save({...c,[key]:[entry,...(c[key]||[])]})
+      cases=await allCases()
+      if(host.isConnected)location.hash='#case/'+c.id+(key==='drafts'?'/drafts':'')
+      notify(key==='drafts'?'Draft saved locally':'Private note saved locally')
+    }})
   }
   if(page==='practice'&&cases.some(c=>c.id===id)){
     view='practice'

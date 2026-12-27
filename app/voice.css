@@ -1,0 +1,27 @@
+.voice-page{max-width:790px;width:100%;margin:clamp(26px,8vh,88px) auto;padding:0 clamp(16px,3vw,38px) 60px;overflow-wrap:anywhere}
+.voice-page h1{font-size:clamp(24px,3vw,32px);font-weight:600;letter-spacing:-.035em;margin:0 0 26px}
+.voice-page h2{font-size:16px;font-weight:600;margin-bottom:12px}
+.voice-page :is(.voice-modes,.voice-bar){display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.voice-page .voice-modes{margin-bottom:12px}
+.voice-page .voice-modes button{background:none;color:inherit;border-color:transparent;opacity:.65}
+.voice-page .voice-modes [aria-pressed=true]{background:#8882;border-color:#8882;opacity:1}
+.voice-input,.voice-result:not(:empty){border:1px solid #8885;border-radius:16px;background:#8881;padding:16px}
+.voice-page .voice-input textarea{width:100%;resize:vertical;background:transparent;border:0;box-shadow:none;padding:4px;font-size:16px;line-height:1.5;min-height:96px}
+.voice-page .voice-bar{margin-top:12px}
+.voice-page .voice-bar .primary{margin-left:auto}
+.voice-page .voice-bar select{max-width:168px;font-size:13px;width:auto}
+.voice-page .voice-bar [data-live=true]{color:#ffaba7}
+.voice-page button[hidden],.voice-page [hidden]{display:none}
+.voice-page :is(p,span,.voice-status){font-size:13px;line-height:1.6}
+.voice-page :is(p,span){opacity:.74}
+.voice-page .voice-status:not(:empty){margin:14px 0}
+.voice-page .voice-result:not(:empty){margin-top:18px}
+.voice-result form{display:grid;gap:13px;margin-top:18px}
+.voice-result textarea{max-height:none;resize:vertical;line-height:1.6}
+.voice-result a{font-weight:550}
+.voice-result .voice-choice,.voice-examples button{display:flex;width:100%;justify-content:start;text-align:left;white-space:normal;margin-top:4px;padding:12px;border-radius:8px}
+.voice-examples{margin-top:30px}
+.voice-examples button:not(:hover){background:transparent;box-shadow:none;border-color:#8882}
+.voice-page :focus-visible{outline:1px solid #aaa;outline-offset:2px}
+.voice-page :is(input,select,textarea):focus{outline:none}
+.voice-input:focus-within{border-color:#aaa8}

@@ -211,6 +211,16 @@ Open a case and choose **Practice**. Court & filing checks cause lists, retrieve
 
 Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
 
+### Voice assistant · Phase 9A in progress
+
+Open **Voice assistant** in the desktop sidebar. From a case it starts with that matter selected. From the workspace it can find active cases by title, client, case number or CNR. Open an excluded case first to work on it. If several folders match, check the court and number before choosing.
+
+Type or dictate **Open Sharma versus Kapoor and prepare a printable brief** in the demo workspace. Other examples include **Open court diary**, **Find Sharma**, **Last hearing**, **अगली सुनवाई** and **Prepare tomorrow’s arguments**. Briefs assemble saved material. Check any missing entries or mismatched dates. Edit the preview, save it to Drafting and review before printing or exporting. Choose **Private note** or **Draft** to dictate literal text instead of commands.
+
+**Start listening** requests Speech and Microphone permissions in the Mac app. Each capture lasts up to 45 seconds. Use **Stop listening** to finish or **Discard audio** to cancel. The app requires on-device recognition for the selected language. Type instead when unavailable. No recording is stored. Commands cannot send client messages or change a case without review. This first release does not connect to GPT Live or record meetings.
+
+Run `node tests/phase9-voice.cjs` with the preview server running. The browser test uses a simulated microphone. The Mac smoke test exercises the inactive speech bridge and a reviewed draft with a disposable account. Real speech accuracy and microphone permissions still require a device check.
+
 ### Case Agent
 
 Open a case and select **Case Agent**. Add files in **Documents**. Choose a skill or write an instruction. Select the relevant notes, research, drafts or file sections. **Build template** copies records into a local outline. It does not interpret instructions. **Review AI task** previews the material before sending it.

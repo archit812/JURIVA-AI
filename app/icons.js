@@ -1,5 +1,6 @@
 // Selected icons from the JURIVA-AI Premium UI prototype.
 const paths = {
+  'mic':'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6"/>',
   'dots':'<g fill="currentColor" stroke="none"><circle cx="4" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="20" cy="12" r="1.6"/></g>',
   'sidebar':'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 5v14"/>',
   'bill':'<path d="M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6M9 12h4"/>',
