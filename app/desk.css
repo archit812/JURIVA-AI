@@ -582,3 +582,14 @@ dialog.law-pdf[open]{width:min(94vw,1280px)}
 .text-query select{width:auto;flex:0 1 auto}
 .passage-hits{max-height:32vh;overflow:auto}
 @media(max-width:870px){.source-grid{grid-template-columns:minmax(0,1fr)}.source-grid>div:first-child{max-height:45vh;overflow:auto}}
+
+.law-library #archive-controls,.law-library #batch{gap:8px;margin:8px 0}
+.law-library #archive-controls small,.law-library #batch small{font-size:12px;color:#aeb1bd;line-height:1.55;flex:1 1 220px}
+.law-library #archive-controls input{width:84px}
+.law-library #law-coverage{overflow-wrap:anywhere}
+.law-library #law-panel .web-side{margin:14px 0}
+.law-library #law-panel .web-side summary{font-size:14px;cursor:pointer}
+.law-library #law-panel .web-side pre{max-height:48vh}
+.law-library #law-panel .law-filters label{flex-wrap:wrap;max-width:100%}
+.law-library #law-panel .law-filters input[type=checkbox]{min-height:16px}
+.law-library #law-panel .law-books>div>button+button{margin-top:4px;color:#bfc5ce}

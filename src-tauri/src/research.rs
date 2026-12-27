@@ -7,6 +7,19 @@ const LIMIT: usize = 25 * 1024 * 1024;
 // Accept only public archive keys. Neither a host nor a query string comes from the webview.
 fn source(key: &str) -> Result<String, String> {
     let invalid = "Unknown court document.";
+    for kind in ["order", "legalframwork"] {
+        if let Some(id) = key.strip_prefix(&format!("ibbi:{kind}:")) {
+            if !id.is_empty()
+                && id.len() <= 110
+                && id
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+            {
+                return Ok(format!("https://ibbi.gov.in/uploads/{kind}/{id}.pdf"));
+            }
+            return Err(invalid.into());
+        }
+    }
     if let Some(id) = key.strip_prefix("act:") {
         return catalogue()["acts"][id]["url"]
             .as_str()
@@ -52,10 +65,70 @@ fn source(key: &str) -> Result<String, String> {
             return Ok(format!("{SC}{key}"));
         }
     }
-    if catalogue()["courts"].get(prefix).is_some() {
+    if valid_partition(prefix) && prefix.contains("/court=") {
         return Ok(format!("{HC}{key}"));
     }
     Err(invalid.into())
+}
+
+// Only permit the same public archive bench IDs as the reviewed catalogue.
+fn valid_partition(path: &str) -> bool {
+    let Some(s) = path.strip_prefix("year=") else {
+        return false;
+    };
+    let (year, bench) = s.split_once('/').unwrap_or((s, ""));
+    if year.len() != 4
+        || !year.bytes().all(|c| c.is_ascii_digit())
+        || !("1950"..="2026").contains(&year)
+    {
+        return false;
+    }
+    if bench.is_empty() {
+        return !s.contains('/');
+    }
+    catalogue()["courts"]
+        .get(format!("year=2024/{bench}"))
+        .is_some()
+}
+
+fn data_url(key: &str, page: u16) -> Option<String> {
+    if valid_partition(key) {
+        let base = if key.contains('/') { HC } else { SC };
+        return Some(format!(
+            "{}metadata/parquet/{key}/metadata.parquet",
+            base.strip_suffix("data/pdf/")?
+        ));
+    }
+    if !(1..=1000).contains(&page) {
+        return None;
+    }
+    let path = match key {
+        "sc-index" | "hc-index" => {
+            let (host, prefix) = if key == "sc-index" {
+                (SC, "metadata/parquet/")
+            } else {
+                (HC, "metadata/parquet/year=2024/")
+            };
+            let mut url = reqwest::Url::parse(host.strip_suffix("data/pdf/")?).ok()?;
+            url.query_pairs_mut()
+                .append_pair("list-type", "2")
+                .append_pair("prefix", prefix);
+            return Some(url.to_string());
+        }
+        "sebi" => return Some("https://www.sebi.gov.in/sebirss.xml".into()),
+        "nclat" => "orders/nclat",
+        "nclt" => "orders/nclt",
+        "ibc" => "legal-framework/act",
+        "regulations" => "legal-framework/updated",
+        "circulars" => "legal-framework/circulars",
+        _ => return None,
+    };
+    let suffix = if page == 1 {
+        String::new()
+    } else {
+        format!("?page={page}")
+    };
+    Some(format!("https://ibbi.gov.in/{path}{suffix}"))
 }
 
 fn catalogue() -> &'static serde_json::Value {
@@ -71,12 +144,35 @@ pub async fn research_pdf(
     vault: tauri::State<'_, crate::vault::Managed>,
     key: String,
 ) -> Result<tauri::ipc::Response, String> {
-    let session = vault.export_session()?;
     let url = source(&key)?;
+    fetch(&vault, url, LIMIT, b"%PDF-").await
+}
+
+#[tauri::command]
+pub async fn research_data(
+    vault: tauri::State<'_, crate::vault::Managed>,
+    key: String,
+    page: u16,
+) -> Result<tauri::ipc::Response, String> {
+    let url = data_url(&key, page).ok_or("Unknown research collection.")?;
+    if valid_partition(&key) {
+        fetch(&vault, url, 96 * 1024 * 1024, b"PAR1").await
+    } else {
+        fetch(&vault, url, 2 * 1024 * 1024, b"").await
+    }
+}
+
+async fn fetch(
+    vault: &crate::vault::Managed,
+    url: String,
+    limit: usize,
+    signature: &[u8],
+) -> Result<tauri::ipc::Response, String> {
+    let session = vault.export_session()?;
     let unavailable = "Source unavailable. Check your connection or retry later.";
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(45))
+        .timeout(Duration::from_secs(if limit > LIMIT { 240 } else { 45 }))
         .build()
         .map_err(|_| unavailable)?;
     let mut response = client.get(url).send().await.map_err(|_| unavailable)?;
@@ -85,12 +181,15 @@ pub async fn research_pdf(
     }
     let mut pdf = Vec::new();
     while let Some(bytes) = response.chunk().await.map_err(|_| unavailable)? {
-        if pdf.len() + bytes.len() > LIMIT {
-            return Err("This PDF exceeds the 25 MB preview limit.".into());
+        if pdf.len() + bytes.len() > limit {
+            return Err(format!(
+                "Source exceeds the {} MB limit.",
+                limit / 1024 / 1024
+            ));
         }
         pdf.extend_from_slice(&bytes);
     }
-    if !pdf.starts_with(b"%PDF-") || session != vault.export_session()? {
+    if pdf.is_empty() || !pdf.starts_with(signature) || session != vault.export_session()? {
         return Err(unavailable.into());
     }
     Ok(tauri::ipc::Response::new(pdf))
@@ -151,11 +250,35 @@ async fn research_call(
 pub async fn research_web(
     vault: tauri::State<'_, crate::vault::Managed>,
     index: usize,
+    query: Option<String>,
+    article: Option<String>,
 ) -> Result<serde_json::Value, String> {
-    let url = catalogue()["web"][index][1]
+    let base = catalogue()["web"][index][1]
         .as_str()
         .ok_or("Unknown research source.")?;
-    research_call(&vault, url.into(), true).await
+    let url = web_url(base, query.as_deref(), article.as_deref())
+        .ok_or("Check the research link or search terms.")?;
+    research_call(&vault, url, true).await
+}
+fn web_url(base: &str, query: Option<&str>, article: Option<&str>) -> Option<String> {
+    if let Some(link) = article {
+        let parsed = reqwest::Url::parse(link).ok()?;
+        if parsed.origin().ascii_serialization() != "https://www.sebi.gov.in"
+            || !parsed.username().is_empty()
+            || parsed.password().is_some()
+        {
+            return None;
+        }
+        return Some(parsed.to_string());
+    }
+    let mut url = reqwest::Url::parse(base).ok()?;
+    if let Some(q) = query {
+        if url.host_str() != Some("duckduckgo.com") || q.trim().is_empty() || q.len() > 1800 {
+            return None;
+        }
+        url.query_pairs_mut().append_pair("q", q);
+    }
+    Some(url.to_string())
 }
 
 #[tauri::command]
@@ -176,6 +299,30 @@ pub async fn research_distances(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn research_endpoints_are_scoped() {
+        assert!(data_url("year=2023/court=11_24/bench=sikkimhc_pg", 1)
+            .unwrap()
+            .ends_with("/metadata.parquet"));
+        assert!(data_url("year=2026", 1).unwrap().contains("supreme-court"));
+        assert!(data_url("nclat", 2).unwrap().ends_with("nclat?page=2"));
+        for bad in [
+            "year=2023/",
+            "year=2023/court=11_24/bench=bad",
+            "year=2026?foo",
+            "https://example.org",
+        ] {
+            assert!(data_url(bad, 1).is_none());
+        }
+        assert!(source("ibbi:order:../x").is_err());
+        assert!(source("ibbi:order:ad2401")
+            .unwrap()
+            .ends_with("/order/ad2401.pdf"));
+        assert!(web_url("https://duckduckgo.com/", Some("a&b"), None)
+            .unwrap()
+            .ends_with("?q=a%26b"));
+        assert!(web_url("", None, Some("https://www.sebi.gov.in.example.com/")).is_none());
+    }
     #[test]
     fn source_is_limited_to_bundled_court_partitions() {
         assert!(source("year=2017/english/2017_10_569_999_EN.pdf")

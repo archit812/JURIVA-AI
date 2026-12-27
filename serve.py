@@ -18,9 +18,13 @@ def prepare():
           entryPoints:['editor-vendor.mjs'], minify:true, format:'esm',
           bundle:true, outfile:'app/vendor/editor.js'
         })"""], cwd=root, check=True)
+        subprocess.run(["node", "-e", """require('esbuild').buildSync({
+          stdin:{contents:"import {parquetReadObjects,parquetMetadata} from 'hyparquet';self.archiveReader={parquetReadObjects,parquetMetadata}", resolveDir:process.cwd()},
+          minify:true, bundle:true, outfile:'app/vendor/archive.js'
+        })"""],cwd=root,check=True)
         copyfile(packages / "prosemirror-view/style/prosemirror.css", app / "vendor/editor.css")
         licenses = sorted(packages.glob("prosemirror-*/LICENSE")) + [
-            packages / name / "LICENSE" for name in ("diff", "fflate", "orderedmap", "rope-sequence", "w3c-keyname")]
+            packages / name / "LICENSE" for name in ("diff", "fflate", "orderedmap", "rope-sequence", "w3c-keyname", "hyparquet")]
         (app / "vendor/LICENSES.txt").write_text("\n".join(
             path.parent.name + "\n" + path.read_text(encoding="utf8") for path in licenses
         ), encoding="utf8")

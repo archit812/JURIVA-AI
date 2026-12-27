@@ -65,14 +65,30 @@ export async function rank(sources,question,semantic,signal,progress){
   return chunks.sort((a,b)=>a.distance-b.distance).slice(0,20)
 }
 
+// A page match does not establish a paragraph. Require a single numbered
+// block on that page, and never match an excerpt across the next heading.
+export function locate(raw,input,excerpt){
+  const number=input.trim().replace(/^(?:(?:section|para(?:graph)?)\s+|§\s*)/i,'').toUpperCase()
+  if(!number)return 'page'
+  if(!/^\d{1,5}[A-Z]{0,3}$/.test(number))return ''
+  const headings=[...raw.matchAll(/(?:^|\n)[ \t]*(?:\[(\d{1,5}[a-z]{0,3})\]|(\d{1,5}[a-z]{0,3})[ \t]*[.)—–])(?!\d)/gi)]
+  const matching=headings.filter(h=>(h[1]||h[2]).toUpperCase()===number)
+  if(matching.length!==1)return ''
+  const marker=matching[0],end=headings[headings.indexOf(marker)+1]?.index??raw.length
+  const segment=squash(raw.slice(marker.index,end))
+  if(!segment.includes(excerpt)||squash(marker[0]).includes(excerpt))return ''
+  return 'numbered block'
+}
+
 export function numberedPassages(sources,input){
   const id=input.replace(/^(?:(?:section|para(?:graph)?)\s+|§\s*)/i,'').trim()
   if(!/^\d{1,5}[a-z]{0,3}$/i.test(id))throw Error('Enter a number such as 101 or 65B.')
   const pattern=new RegExp('(?:^|\\s)('+id+'\\s*(?:[.)]|[—–]))(?=\\s|[^0-9]|$)','i')
   const results=[]
   for(const doc of sources)doc.pages.forEach((raw,i)=>{
-    const text=squash(raw),hit=pattern.exec(text)
-    if(hit)results.push({doc,page:i+1,term:hit[1],text:text.slice(hit.index,hit.index+195)})
+    const text=squash(raw)
+    const hit=pattern.exec(text)||new RegExp('\\[('+id+')\\]','i').exec(text)
+    if(hit)results.push({doc,page:i+1,term:hit[0].trim(),text:text.slice(hit.index,hit.index+195)})
   })
   return results
 }
@@ -137,7 +153,28 @@ export function summary(root,getText){
 
 export function createReader(selected,save){
   const shelf=new Map()
-  async function show(doc,page=1,term=''){
+  function retain(doc){
+    shelf.delete(doc.key)
+    if(!doc.pages.some(Boolean))return false
+    shelf.set(doc.key,doc)
+    let length=0
+    for(const d of shelf.values())for(const page of d.pages)length+=page.length
+    while(shelf.size>60||length>12000000){
+      const oldest=shelf.keys().next().value
+      for(const page of shelf.get(oldest).pages)length-=page.length
+      shelf.delete(oldest)
+    }
+    return true
+  }
+  async function collect(doc,signal){
+    if(shelf.has(doc.key))return true
+    const bytes=new Uint8Array(await invoke('research_pdf',{key:doc.key}))
+    signal.throwIfAborted()
+    const pages=await invoke('read_pdf',bytes,{headers:{'x-research':'1'}})
+    signal.throwIfAborted()
+    return retain({...doc,pages})
+  }
+  async function show(doc,page=1,term='',expected=''){
     if(!native){window.open(doc.url+'#page='+page,'_blank','noopener,noreferrer');return}
     const c=selected()
     const box=document.createElement('dialog')
@@ -147,7 +184,7 @@ export function createReader(selected,save){
       '<p role="status">Loading public PDF…</p><div class="source-grid"><div><img hidden alt="Court document page"></div>'+
       '<aside><strong></strong><div class="passage-search"></div><p>Extracted text · check against the page image</p><pre class="source-page"></pre>'+
       '<button id="use-selection">Use selected text</button><textarea aria-label="Exact quote" maxlength="12000" rows="4" placeholder="Select text above or paste an exact quote"></textarea>'+
-      '<input aria-label="Paragraph number" placeholder="Paragraph or section (optional)" maxlength="60">'+
+      '<input aria-label="Paragraph number" placeholder="Number, e.g. 23 or 65B (optional)" maxlength="60">'+
       '<div id="treatment"></div><button id="keep-quote">Save checked passage</button><p id="check-status" role="status"></p><div id="source-summary"></div></aside></div>'
     const $=s=>box.querySelector(s)
     const prev=$('#law-prev'),next=$('#law-next'),status=$('p'),image=$('img'),jump=$('input')
@@ -190,18 +227,27 @@ export function createReader(selected,save){
         result.textContent='Unresolved · the quote must match this page after whitespace normalization.'
         return
       }
+      const matched=locate(doc.pages[current-1],locator.value,excerpt)
+      if(!matched){
+        result.textContent='Unresolved · the quote must be inside one matching numbered block on this page. Check the PDF or clear the number to save a page match only.'
+        return
+      }
       const prior=earlier[$('#treatment select')?.value]
       const treatment=prior?$('#treatment select:last-child').value:''
       if(prior&&!treatment){result.textContent='Choose how the later judgment treats the earlier decision.';return}
       const evidence={key:doc.key,page:current,locator:locator.value.trim(),excerpt,checked:new Date().toISOString()}
+      evidence.digest=doc.digest
+      evidence.matched=matched
+      if(doc.courtRow)evidence.courtRow=doc.courtRow
+      if(doc.key.startsWith('ibbi:'))evidence.document={title:doc.title,url:doc.url,edition:doc.edition}
       if(prior)Object.assign(evidence,{prior:prior.courtKey,treatment})
       const text=[doc.title,doc.citation,'PDF page '+current, evidence.locator&&'Lawyer’s locator · '+evidence.locator,
-        'Matched extracted text · '+excerpt,prior&&'Lawyer assessment · '+treatment+' · '+prior.title,doc.url].filter(Boolean).join('\n')
+        'Matched '+matched+' · '+excerpt,prior&&'Lawyer assessment · '+treatment+' · '+prior.title,doc.url].filter(Boolean).join('\n')
       const record={id:crypto.randomUUID(),title:('Passage · '+doc.title).slice(0,180),source:doc.citation||doc.url,text,evidence}
       saving=keep.disabled=true
       try{
         await save(c,{research:[record,...(c.research||[])]})
-        result.textContent='Saved to '+c.title+'. The page text matched. Any paragraph number or legal assessment is yours.'
+        result.textContent='Saved to '+c.title+' · matched '+matched+'. Confirm the numbering and treatment against the PDF.'
       }catch(e){result.textContent=e.message;keep.disabled=false}
       finally{saving=false}
     }
@@ -234,7 +280,9 @@ export function createReader(selected,save){
           body.replaceChildren(text.slice(0,match),mark,text.slice(match+find.length))
           body.scrollTop=Math.max(0,mark.offsetTop-30)
         }else body.scrollTop=0
-        status.textContent='Page '+n+(doc.pages.length?' of '+doc.pages.length:' · image only')+' · '+(doc.edition||'Public archive copy · later treatment not verified')
+        const unconfirmed=find&&match<0?'Requested passage not found on this copy. ':''
+        const changed=expected&&doc.digest!==expected?'Source file changed since this excerpt was saved. Review again. ':''
+        status.textContent=changed+unconfirmed+'Page '+n+(doc.pages.length?' of '+doc.pages.length:' · image only')+' · '+(doc.edition||'Public archive copy · later treatment not verified')
       }catch{if(token===sequence)status.textContent='Page unavailable. Check the page number.'}
       finally{
         if(token===sequence){
@@ -259,15 +307,12 @@ export function createReader(selected,save){
     try{
       bytes=new Uint8Array(await invoke('research_pdf',{key:doc.key}))
       if(!box.open)return
-      doc={...doc,pages:[]}
+      const digest=await crypto.subtle.digest('SHA-256',bytes)
+      if(!box.open)return
+      doc={...doc,pages:[],digest:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')}
       try{doc.pages=await invoke('read_pdf',bytes,{headers:{'x-research':'1'}})}catch{/* Scanned and very long documents can still render. */}
       if(!box.open)return
-      shelf.delete(doc.key)
-      if(doc.pages.some(Boolean)){
-        if(shelf.size===6)shelf.delete(shelf.keys().next().value)
-        shelf.set(doc.key,doc)
-      }
-      if(!doc.pages.some(Boolean)){
+      if(!retain(doc)){
         $('.passage-search').hidden=true
         $('#use-selection').hidden=true
         result.textContent='Image only. Text search and matching require a readable text layer.'
@@ -275,5 +320,5 @@ export function createReader(selected,save){
       await render(page,term)
     }catch(e){status.textContent=e.message}
   }
-  return {show,shelf,clear(){shelf.clear();document.querySelector('.law-pdf[open]')?.close()}}
+  return {show,shelf,collect,clear(){shelf.clear();document.querySelector('.law-pdf[open]')?.close()}}
 }

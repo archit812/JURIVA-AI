@@ -54,6 +54,126 @@
       "title": "BSA and IEA",
       "edition": "BPR&D correspondence table",
       "url": "https://bprd.mha.gov.in/uploads/pdf/Comparison%20Summary%20BSA%20to%20IEA.pdf"
+    },
+    "IBC20260702": {
+      "title": "Insolvency and Bankruptcy Code, 2016",
+      "edition": "IBBI · Consolidation · 2026-07-02",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/7c72232fd71326469f6cbab27f7c6d11.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2026-07-02",
+      "kind": "Consolidation"
+    },
+    "IBC20260406A": {
+      "title": "Insolvency and Bankruptcy Code (Amendment) Act, 2026",
+      "edition": "IBBI · Amendment · 2026-04-06",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/2026-04-07-115842-i5nsk-7ed69ef2a4d23a8b0d472cc0fcd55e79.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2026-04-06",
+      "kind": "Amendment"
+    },
+    "IBC20210812A": {
+      "title": "Insolvency and Bankruptcy Code (Amendment) Act, 2021",
+      "edition": "IBBI · Amendment · 2021-08-12",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/0150ec26cf05f06e66bd82b2ec4f6296.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2021-08-12",
+      "kind": "Amendment"
+    },
+    "IBC20210812": {
+      "title": "Insolvency and Bankruptcy Code, 2016",
+      "edition": "IBBI · Consolidation · 2021-08-12",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/2022-04-28-181717-r28jw-af0143991dbbd963f47def187e86517f.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2021-08-12",
+      "kind": "Consolidation"
+    },
+    "IBC20210404": {
+      "title": "Insolvency and Bankruptcy Code, 2016",
+      "edition": "IBBI · Consolidation · 2021-04-04",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/310cd4f97cd4fc0b5ad44fe566df4e5f.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2021-04-04",
+      "kind": "Consolidation"
+    },
+    "IBC20200923A": {
+      "title": "Insolvency and Bankruptcy Code (Second Amendment) Act, 2020",
+      "edition": "IBBI · Amendment · 2020-09-23",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/c1d0cde66b213275d9cf357b59bab77b.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2020-09-23",
+      "kind": "Amendment"
+    },
+    "IBC20200923": {
+      "title": "Insolvency and Bankruptcy Code, 2016",
+      "edition": "IBBI · Consolidation · 2020-09-23",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/2021-11-16-173128-h609x-e942e8ee824aa2c4ba4767b93aad0e5d.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2020-09-23",
+      "kind": "Consolidation"
+    },
+    "IBC20200605": {
+      "title": "Insolvency and Bankruptcy Code, 2016",
+      "edition": "IBBI · Consolidation · 2020-06-05",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/bb54a1ddf9a7cd75ab18b566a83c6370.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2020-06-05",
+      "kind": "Consolidation"
+    },
+    "IBC20200318": {
+      "title": "Insolvency and Bankruptcy Code, 2016",
+      "edition": "IBBI · Consolidation · 2020-03-18",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/547c9c2af074c90ac5919fa8a5c60bd4.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2020-03-18",
+      "kind": "Consolidation"
+    },
+    "IBC20200313A": {
+      "title": "Insolvency and Bankruptcy Code (Amendment) Act, 2020",
+      "edition": "IBBI · Amendment · 2020-03-13",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/d36301a7973451881e00492419012542.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2020-03-13",
+      "kind": "Amendment"
+    },
+    "IBC20200313": {
+      "title": "Insolvency and Bankruptcy Code, 2016",
+      "edition": "IBBI · Consolidation · 2020-03-13",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/0360c1887d46d74de3c53b53f3f1a675.pdf",
+      "series": "Insolvency and Bankruptcy Code",
+      "date": "2020-03-13",
+      "kind": "Consolidation"
+    },
+    "SCR2025061698": {
+      "title": "Supreme Court Rules · amendment",
+      "edition": "Gazette · 2025-06-14",
+      "url": "https://cdnbbsr.s3waas.gov.in/s3ec0490f1f4972d133619a60c30f3559e/uploads/2025/06/2025061698.pdf",
+      "series": "Supreme Court Rules",
+      "date": "2025-06-14",
+      "kind": "Amendment"
+    },
+    "SCR2025042231": {
+      "title": "Supreme Court Rules · amendment",
+      "edition": "Gazette · 2025-04-21",
+      "url": "https://cdnbbsr.s3waas.gov.in/s3ec0490f1f4972d133619a60c30f3559e/uploads/2025/04/2025042231.pdf",
+      "series": "Supreme Court Rules",
+      "date": "2025-04-21",
+      "kind": "Amendment"
+    },
+    "SCR2024110732": {
+      "title": "Supreme Court Rules · amendment",
+      "edition": "Gazette · 2024-11-05",
+      "url": "https://cdnbbsr.s3waas.gov.in/s3ec0490f1f4972d133619a60c30f3559e/uploads/2024/11/2024110732.pdf",
+      "series": "Supreme Court Rules",
+      "date": "2024-11-05",
+      "kind": "Amendment"
+    },
+    "SCR2024073073": {
+      "title": "Supreme Court Rules · amendment",
+      "edition": "Gazette · 2024-07-16",
+      "url": "https://cdnbbsr.s3waas.gov.in/s3ec0490f1f4972d133619a60c30f3559e/uploads/2024/07/2024073073.pdf",
+      "series": "Supreme Court Rules",
+      "date": "2024-07-16",
+      "kind": "Amendment"
     }
   },
   "links": [
@@ -117,6 +237,123 @@
       45,
       "BSA",
       "104",
+      32,
+      9
+    ],
+    [
+      "IPC",
+      "354",
+      80,
+      "BNS",
+      "74",
+      27,
+      9
+    ],
+    [
+      "IPC",
+      "304B",
+      72,
+      "BNS",
+      "80",
+      28,
+      9
+    ],
+    [
+      "CrPC",
+      "154",
+      33,
+      "BNSS",
+      "173",
+      52,
+      13
+    ],
+    [
+      "CrPC",
+      "156",
+      34,
+      "BNSS",
+      "175",
+      54,
+      13
+    ],
+    [
+      "CrPC",
+      "173",
+      39,
+      "BNSS",
+      "193",
+      62,
+      15
+    ],
+    [
+      "CrPC",
+      "437",
+      91,
+      "BNSS",
+      "480",
+      144,
+      35
+    ],
+    [
+      "CrPC",
+      "439",
+      92,
+      "BNSS",
+      "483",
+      146,
+      35
+    ],
+    [
+      "CrPC",
+      "167",
+      37,
+      "BNSS",
+      "187",
+      59,
+      14
+    ],
+    [
+      "IEA",
+      "62",
+      32,
+      "BSA",
+      "57",
+      20,
+      5
+    ],
+    [
+      "IEA",
+      "63",
+      33,
+      "BSA",
+      "58",
+      21,
+      5
+    ],
+    [
+      "IEA",
+      "65A",
+      34,
+      "BSA",
+      "62",
+      22,
+      6
+    ],
+    [
+      "IEA",
+      "102",
+      46,
+      "BSA",
+      "105",
+      32,
+      9
+    ],
+    [
+      "IEA",
+      "103",
+      46,
+      "BSA",
+      "106",
       32,
       9
     ]
@@ -241,7 +478,10 @@
       "category": "Rules",
       "title": "Supreme Court Rules, 2013",
       "edition": "Supreme Court of India · Gazette copy with commencement notification",
-      "url": "https://cdnbbsr.s3waas.gov.in/s3ec0490f1f4972d133619a60c30f3559e/uploads/2024/01/2024011691-1.pdf"
+      "url": "https://cdnbbsr.s3waas.gov.in/s3ec0490f1f4972d133619a60c30f3559e/uploads/2024/01/2024011691-1.pdf",
+      "series": "Supreme Court Rules",
+      "kind": "Original",
+      "date": "2014-05-27"
     },
     "ibbirules0": {
       "category": "Rules",
@@ -259,7 +499,10 @@
       "category": "Regulations",
       "title": "Insolvency Resolution Process for Corporate Persons Regulations, 2016",
       "edition": "IBBI · amended through 24 September 2024",
-      "url": "https://ibbi.gov.in/uploads/legalframwork/58e61f3e304e0fbe208a0582294022bf.pdf"
+      "url": "https://ibbi.gov.in/uploads/legalframwork/58e61f3e304e0fbe208a0582294022bf.pdf",
+      "series": "IBBI · CIRP Regulations",
+      "kind": "Consolidation",
+      "date": "2024-09-24"
     },
     "ibbi2": {
       "category": "Circulars",
@@ -272,6 +515,15 @@
       "title": "Rationalisation of the regulatory framework of Insolvency Professional Entities",
       "edition": "IBBI/IPE/64/2024 · 1 February 2024",
       "url": "https://ibbi.gov.in/uploads/legalframwork/7b341d61f32e0710d0d022484f156ca2.pdf"
+    },
+    "reg20261030": {
+      "category": "Regulations",
+      "title": "Insolvency Resolution Process for Corporate Persons Regulations, 2016",
+      "edition": "IBBI · amended through 30 October 2026",
+      "url": "https://ibbi.gov.in/uploads/legalframwork/e02981ba61996ccfde25af57218f5025.pdf",
+      "series": "IBBI · CIRP Regulations",
+      "kind": "Consolidation",
+      "date": "2026-10-30"
     }
   }
 }

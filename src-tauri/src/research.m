@@ -82,6 +82,9 @@ char *juriva_distances(const char *input) {
 char *juriva_research_web(const char *start){
     __block ResearchWindow *session;
     __block NSWindow *window;
+    __block __weak NSWindow *workspace;
+    __block NSRect originalFrame,readerFrame;
+    __block BOOL tiled=NO;
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     dispatch_sync(dispatch_get_main_queue(), ^{
         session=[ResearchWindow new];
@@ -111,13 +114,25 @@ char *juriva_research_web(const char *start){
         review.frame=NSMakeRect(716,8,170,32);
         review.autoresizingMask=NSViewMinXMargin;
         for(NSButton *b in @[back,reload,review])[window.contentView addSubview:b];
-        [window center];
+        // Place the isolated browser beside the case material on wider displays.
+        workspace=NSApp.mainWindow;
+        NSRect visible=(workspace.screen?:NSScreen.mainScreen).visibleFrame;
+        if(visible.size.width>=1250 && workspace && !(workspace.styleMask&NSWindowStyleMaskFullScreen)){
+            CGFloat width=MIN(820,floor(visible.size.width*.48));
+            originalFrame=workspace.frame;
+            [workspace setFrame:NSMakeRect(NSMinX(visible),NSMinY(visible),visible.size.width-width,visible.size.height) display:YES];
+            readerFrame=workspace.frame;
+            tiled=YES;
+            [window setFrame:NSMakeRect(NSMaxX(visible)-width,NSMinY(visible),width,visible.size.height) display:NO];
+        }else [window center];
         [window makeKeyAndOrderFront:nil];
         [v loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@(start)]]];
     });
     dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,(long long)600*NSEC_PER_SEC));
     __block char *answer=NULL;
     dispatch_sync(dispatch_get_main_queue(), ^{
+        if(tiled && workspace && NSEqualRects(workspace.frame,readerFrame))
+            [workspace setFrame:originalFrame display:YES];
         window.delegate=nil;
         if(window.visible)[window close];
         if(session.captured)answer=strdup(session.captured.UTF8String);

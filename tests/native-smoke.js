@@ -305,6 +305,39 @@
     await see('[data-key$="2017_10_569_999_EN.pdf"]')
     if(!document.querySelector('#law-open'))throw Error('Missing court reader')
     if(window.__testCourtPdf){
+      document.querySelector('#law-form [type=reset]').click()
+      document.querySelector('#coverage').click()
+      const compare=await see('#law-coverage button')
+      compare.click()
+      for(let k=0;k<600&&compare.disabled;k++)await pause()
+      const status=document.querySelector('#law-coverage [role=status]').textContent
+      if(!status.startsWith('Checked '))throw Error('Archive check: '+status)
+      await progress('court index update check passed')
+      document.querySelector('#coverage').click()
+      const region=document.querySelector('#law-form [name=court]')
+      region.value='Sikkim'
+      region.dispatchEvent(new Event('change',{bubbles:true}))
+      document.querySelector('#archive-controls input').value='2023'
+      document.querySelector('#archive-load').click()
+      for(let k=0;k<700&&document.querySelector('#archive-load').disabled;k++)await pause()
+      await progress('archive: '+document.querySelector('#archive-controls small').textContent)
+      await see('[data-key^="year=2023/court=11_24/"]')
+      await progress('historical court archive indexed')
+      document.querySelector('#archive-stop').click()
+      document.querySelector('#law-form [type=reset]').click()
+      document.querySelectorAll('.law-modes button')[6].click()
+      const refresh=await see('#law-panel .law-filters button')
+      refresh.click()
+      for(let k=0;k<600&&refresh.disabled;k++)await pause()
+      if(!document.querySelector('#law-panel .law-books button'))throw Error('SEBI update unavailable: '+document.querySelector('#law-panel [role=status]').textContent)
+      const provider=document.querySelector('#law-panel select')
+      provider.value='nclat'
+      provider.dispatchEvent(new Event('change'))
+      refresh.click()
+      for(let k=0;k<600&&refresh.disabled;k++)await pause()
+      if(!document.querySelector('#law-panel .law-books button'))throw Error('Tribunal listing failed: '+document.querySelector('#law-panel [role=status]').textContent)
+      await progress('SEBI notices and NCLAT orders loaded')
+      document.querySelectorAll('.law-modes button')[0].click()
       const search=document.querySelector('#law-form [name=q]')
       search.value='DLHC010991802024'
       document.querySelector('#law-form .primary').click()
@@ -312,6 +345,12 @@
       const target=await see('#law-case')
       target.selectedIndex=1
       target.dispatchEvent(new Event('change'))
+      const batch=await see('#batch button')
+      batch.click()
+      for(let k=0;k<600&&batch.textContent==='Stop indexing';k++)await pause()
+      const summary=document.querySelector('#batch small').textContent
+      if(!summary.startsWith('1 of 1 available'))throw Error('Full text indexing: '+summary)
+      await progress('indexed public full text')
       await progress('loading public PDF')
       document.querySelector('#law-open').click()
       const img=await see('.law-pdf img')

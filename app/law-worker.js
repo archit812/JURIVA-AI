@@ -68,7 +68,7 @@ async function load({bytes,map,prior=[]}){
     }
   }
   if(pending||i!==data.total)throw Error()
-  postMessage({ready:true,stats,checked:data.checked,total:i,dates:restored})
+  postMessage({ready:true,model:{labels:data.labels,vocab:data.vocab,neighbors:data.neighbors},stats,checked:data.checked,total:i,dates:restored})
 }
 
 // Compute once per distinct set of terms, not per document. Nearby terms
@@ -198,8 +198,59 @@ function check({checks,id}){
 }
 self.onmessage=async({data})=>{
   try{
-    if(data.bytes)await load(data)
+    if(data.file)await archive(data)
+    else if(data.bytes)await load(data)
     else if(data.checks)check(data)
     else search(data)
   }catch{postMessage({error:true})}
+}
+
+// A freshly requested partition runs in a separate worker. Switching back to
+// the verified pack does not require downloading or decoding it again.
+async function archive({file,path,region,model,map}){
+  const sc=region==='India',seen=new Set(),rows=[]
+  const {parquetMetadata,parquetReadObjects}=self.archiveReader
+  const metadata=parquetMetadata(file)
+  if(metadata.num_rows>400000n)throw Error()
+  const columns=['title','judge','decision_date','cnr','description',...(sc?['path','citation','case_id']:['pdf_link'])]
+  const available=new Set(metadata.schema.map(c=>c.name))
+  topics=Object.fromEntries(Object.entries(map).map(([name,a])=>[name,[name,...a].map(norm)]))
+  const clean=s=>String(s??'').replace(/\s+/g,' ').trim()
+  const labels=new Map(),vocab=new Map(),sets=new Map(),people=new Map()
+  model.labels.forEach((name,i)=>topics[name].forEach(t=>labels.set(t,i)))
+  model.vocab.forEach((t,i)=>vocab.set(norm(t),i))
+  const matches=new RegExp('\\b(?:'+[...vocab.keys()].sort((a,b)=>b.length-a.length).join('|')+')\\b','g')
+  data={...model,groups:[],partitions:[[region,path+(sc?'/english/':'/')]]}
+  const total=Number(metadata.num_rows)
+  for(let start=0;start<total;start+=8192){
+    const batch=await parquetReadObjects({file,metadata,columns:columns.filter(c=>available.has(c)),rowStart:start,rowEnd:Math.min(total,start+8192)})
+    for(const r of batch){
+      const title=clean(r.title),cnr=clean(r.cnr).toUpperCase()
+      const day=r.decision_date instanceof Date?r.decision_date.toISOString().slice(0,10):
+        clean(r.decision_date).slice(0,10).replace(/^(\d\d)-(\d\d)-(\d{4})$/,'$3-$2-$1')
+      const pdf=sc?clean(r.path)+'_EN.pdf':clean(r.pdf_link).split('/').pop()
+      if(!title||!cnr||!/^[-A-Za-z0-9_]{1,96}\.pdf$/.test(pdf)||seen.has(pdf)||
+        !/^\d{4}-\d\d-\d\d$/.test(day)||!Number.isFinite(Date.parse(day))||sc&&!r.path)continue
+      seen.add(pdf)
+      const judge=clean(r.judge).replace(/(?:HON['’]?BLE\s+)?(?:(?:MR|MS|MRS)\.?\s+)?JUSTICE\s+/gi,'')
+      if(!people.has(judge))people.set(judge,people.size)
+      const words=[...new Set(norm(title+' '+clean(r.description)).match(matches)||[])].sort()
+      const k=words.join('|')
+      if(!sets.has(k)){
+        sets.set(k,sets.size)
+        data.groups.push([[...new Set(words.filter(t=>labels.has(t)).map(t=>labels.get(t)))],words.map(t=>vocab.get(t))])
+      }
+      const cite=clean(r.citation),id=clean(r.case_id)
+      rows.push([stamp(day),title,cnr,people.get(judge),pdf,sets.get(k),sc?[cite,id,compact(cite),compact(id)]:null])
+    }
+  }
+  if(!rows.length)throw Error()
+  rows.sort((a,b)=>b[0]-a[0])
+  data.total=rows.length
+  data.judges=[...people.keys()]
+  judgeInfo=data.judges.map(s=>[norm(s),s?s.split(/,\s*(?!CHIEF JUSTICE)/i).length:0])
+  partitions=new Uint8Array(rows.length)
+  dates=[];titles=[];cnrs=[];names=[];files=[];groups=[];refs=[]
+  rows.forEach((r,i)=>{[dates[i],titles[i],cnrs[i],names[i],files[i],groups[i],refs[i]]=r})
+  postMessage({archive:true,total:rows.length,excluded:total-rows.length,first:row(rows.length-1)[1],last:row(0)[1]})
 }
