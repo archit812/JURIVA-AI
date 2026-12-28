@@ -52,3 +52,22 @@
   .desk .case-tabs a svg{display:none}
 }
 @media(max-width:720px){.area-contrast>div{grid-template-columns:1fr}}
+.specialist .plan{margin-top:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.plan summary{cursor:pointer;padding:15px 18px;font-size:14px;font-weight:550}
+.plan summary span,.plan article span{margin-left:12px;font-size:12px;color:var(--muted);font-weight:400}
+.plan fieldset{margin:0;padding:0 18px 16px;border:0;min-width:0}
+.plan fieldset:disabled{opacity:.6}
+.plan-actions,.plan-search{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-bottom:12px}
+.plan-actions a{font-size:13px}
+.plan-search{align-items:end;margin-top:11px}
+.plan-search label{flex:1;min-width:min(230px,100%)}
+.plan-search section{flex-basis:100%;max-height:295px;overflow:auto;font-size:13px}
+.plan-search section:empty,.plan-totals:empty{display:none}
+.plan article{padding:12px 0;border-top:1px solid var(--line);font-size:14px}
+.plan article p,.plan-totals,.plan-preview{white-space:pre-wrap;line-height:1.6;margin:8px 0;overflow-wrap:anywhere}
+.plan-controls{display:flex;align-items:center;flex-wrap:wrap}
+.plan article button{font-size:12px;min-height:28px;margin:2px 6px 0 0}
+.plan-rows{max-height:420px;overflow:auto;margin-top:12px;color:var(--muted);font-size:13px}
+.plan-rows strong{color:var(--text)}
+.plan-totals,.plan-preview{padding:10px 12px;border-left:2px solid var(--blue);font-size:13px}
+.plan-preview{max-height:220px;overflow:auto}

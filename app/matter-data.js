@@ -41,6 +41,7 @@ export function change(c,key,item,remove=false){
   return next
 }
 export function references(c,id){
+  if(c.specialistEntries?.some(r=>r.source===id))return true
   if(c.specialistReviews?.some(r=>Object.values(r.clips).some(x=>x.source===id)))return true
   if(c.preparation?.some(r=>r.source===id))return true
   return Object.keys(groups).some(key=>items(c,key).some(r=>[r.source,r.pleading,r.certifiedFile].includes(id)||r.responses?.some(x=>x.pleading===id)))

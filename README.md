@@ -211,7 +211,7 @@ Open a case and choose **Practice**. Court & filing checks cause lists, retrieve
 
 Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
 
-### Specialist review · Phase 10 in progress
+### Specialist review · Phase 10
 
 Choose a **Practice area** when creating or editing a case. **Match matter type** uses the Civil, Criminal, Commercial, Writ or Family preset when applicable. Other types start with no preset. Choose **General** to disable defaults or select any of the 22 practice areas. This leaves the matter type, documents and common tools unchanged.
 
@@ -220,7 +220,15 @@ Choose a **Practice area** when creating or editing a case. **Match matter type*
 3. Record the finding and select **Open**, **Follow up** or **Reviewed**. Save before leaving. Saved reviews are stored per case and per practice area. Switching back brings them back. Archived cases are read-only. To delete a linked document, remove the associated excerpts and save first.
 4. Optionally create a task or prepare a separate editable review draft. If a saved excerpt no longer matches the current page, reselect or remove it before creating the draft. Existing drafts are independent snapshots.
 
-The first Phase 10 release covers practice-area defaults, linked review, follow-up tasks and drafting. Specialist calculators, external registry searches and automated statutory schedules are still pending. Run `node tests/phase10-specialist.cjs` with the local preview running for the preset and document workflow tests.
+Expand the named register above the review topics. **Add entry** records an item, a status, an optional date and a supporting page. Filter to the entries you want before choosing **Draft**. The register draft includes matching entries and source labels. It omits internal notes and the separate review findings. Check the preview, personal data and placeholders before saving to Drafting. Tasks and drafts remain independent if an entry changes or is removed.
+
+- **Tax** finds passages in case files. **Read notice** suggests fields from labelled text on the chosen page. Check the reference, issuer, question, period and reply date. Numeric dates use day/month/year or ISO. Filter to one notice before drafting a reply.
+- **Intellectual property** searches saved materials locally. **Open IP India** opens the [official public search](https://tmrsearch.ipindia.gov.in/tmrpublicsearch/) in a temporary Mac window for up to ten minutes. Complete verification there. Record public results manually. The window does not send case fields or import the website text. Use **Schedule task** to track a renewal.
+- **Constitutional** and **Arbitration** search files and saved research, with a separate link to Indian court research. Searches use literal terms and return up to 40 passages per file and 60 overall. Unreadable pages require OCR or manual inspection.
+- **Calculations** use up to two decimal places. Enter amounts without separators, including zero for unused amounts. Check all assumptions before saving. The six calculations cover simple interest, monthly support gaps, itemised losses, beneficiary allocations, admitted claim balances and royalties. Amounts are estimates based on your inputs. Eligibility, valuation, entitlement and applicable rules require professional review.
+- **Build schedule** creates up to 24 tasks in one save. Supply a verified basis and one line per offset, for example `7 Review evidence`. Each line starts from the same date. Select whether to include the start and whether to move a closed final day forward. Review the preview before adding the tasks. Dates follow your existing calendar settings. Juriva does not select statutory periods, infer extensions or submit filings.
+
+See [Phase 10 verification](Phase%2010%20verification.md) for checks and live-service limitations.
 
 ### Voice assistant · Phase 9A
 

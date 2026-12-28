@@ -106,6 +106,8 @@
       const reviewQuote='12 March — 60 rolls received.'
       const offset=(await files[0][1].text()).indexOf(reviewQuote)
       if(offset<0)throw Error('Specialist fixture source missing')
+      record.specialistEntries=[{id:'entry1',area:'civil',title:'Plaint paragraph 3',stage:'Denied',date:'2028-02-29',
+        currency:'',source:record.docs[0].id,page:1,detail:'Verify delivery',values:{allegation:'Short supply',response:'See register',evidence:'Receipt'}}]
       record.specialistReviews=[{area:'civil',issue:'proof',state:'Follow up',finding:'Verify signed register',
         clips:{left:{source:record.docs[0].id,offset,page:1,quote:reviewQuote}}}]
       await storage.save(record,files)
@@ -130,15 +132,57 @@
       if((await see('dialog[open] #source-copy mark')).textContent!==reviewQuote)throw Error('Restored excerpt does not open')
       document.querySelector('dialog[open] [data-action=close]').click()
       await pause()
+      ;(await see('.plan summary')).click()
+      if(!(await see('.plan-rows article')).textContent.includes('Short supply'))throw Error('Specialist register missing on restore')
+      const editEntry=[...document.querySelectorAll('.plan-rows button')].find(b=>b.textContent==='Edit')
+      editEntry.click()
+      ;(await see('dialog[open] [name=v_response]')).value='Verified in copy'
+      document.querySelector('dialog[open] [type=submit]').click()
+      for(let k=0;k<90&&editEntry.isConnected;k++)await pause()
+      if(editEntry.isConnected||!(await see('.plan-rows article')).textContent.includes('Verified in copy'))throw Error('Specialist register update failed')
+      ;(await see('.specialist nav button:nth-child(3)')).click()
       const finding=await see('.specialist [name=finding]')
       finding.value='Checked restored copy'
       finding.dispatchEvent(new Event('input',{bubbles:true}))
       document.querySelector('.specialist [data-save]').click()
       for(let k=0;k<80&&finding.isConnected;k++)await pause()
       const checkReviews=await storage.allCases()
+      if(checkReviews.find(x=>x.id===record.id).specialistEntries[0].values.response!=='See register')throw Error('Edited original register')
       if(checkReviews.find(x=>x.id===copy.id).specialistReviews[0].finding!=='Checked restored copy'||
         checkReviews.find(x=>x.id===record.id).specialistReviews[0].finding!=='Verify signed register')throw Error('Specialist copy isolation failed · '+document.querySelector('#status')?.textContent)
       await progress('Restored specialist review, source highlight and separate save passed')
+      {
+        const finish=async()=>{
+          document.querySelector('dialog[open] [type=submit]').click()
+          for(let i=0;i<90&&document.querySelector('dialog[open]');i++)await pause()
+          if(document.querySelector('dialog[open]'))throw Error('Specialist save failed '+document.querySelector('dialog #error')?.textContent)
+        }
+        const fillForm=async values=>{
+          const form=await see('dialog[open] form')
+          for(const [k,v] of Object.entries(values)){
+            const el=form.elements.namedItem(k)
+            el.value=v
+            el.dispatchEvent(new Event('input',{bubbles:true}))
+          }
+        }
+        ;(await see('[data-preset]')).click()
+        await fillForm({practiceArea:'media'})
+        await finish()
+        ;(await see('.plan summary')).click()
+        ;(await see('.plan-actions .primary')).click()
+        await fillForm({title:'Music licence',v_revenue:'110.05',v_deductions:'10',v_rate:'10',v_paid:'1'})
+        if(!document.querySelector('.plan-preview').textContent.includes('INR 9.01'))throw Error('Royalty rounding error')
+        document.querySelector('dialog [name=checked]').click()
+        await finish()
+        ;[...document.querySelectorAll('.plan-actions button')].find(b=>b.textContent==='Build schedule').click()
+        await fillForm({start:'2032-02-28',basis:'Fictional agreement',lines:'1 Prepare royalty statement\n10 Review payment'})
+        document.querySelector('dialog [name=confirmed]').click()
+        await finish()
+        const updated=(await storage.allCases()).find(x=>x.id===copy.id)
+        if(!updated.register.tasks.some(task=>task.title==='Prepare royalty statement'&&task.date==='2032-02-29')||
+          updated.specialistEntries.length!==2||updated.specialistEntries[1].values.rate!=='10')throw Error('Saved calculation or schedule missing')
+        await progress('Mac royalty calculator and reviewed leap-day schedule passed')
+      }
       const events=(await vault('backup_status')).events.map(v=>v.event)
       for(const label of ['Signed out','Signed in','Automatic backup verified','Backup restored as copies']){
         if(!events.includes(label))throw Error('Missing activity '+label)

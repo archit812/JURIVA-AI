@@ -3,6 +3,7 @@ import {areaFor,choices,reviews} from './practice-areas.js'
 import {pages} from './document-engine.js'
 import {readSource} from './document-reader.js'
 import {change,pending} from './matter-data.js'
+import {mountRegister} from './specialist-register.js'
 import {select} from './matter-forms.js'
 
 const field=c=>select('practiceArea','Practice area',c?.practiceArea||'',choices)
@@ -133,7 +134,7 @@ export function mountSpecialist(host,c,{commit,modal,run}){
     <p>${area?progress(rows)+' · '+(c.practiceArea?'Case preset':'From matter type'):'Choose a practice area for this case. You can change it later.'}</p></div>
     <div>${editable?'<button data-preset>'+(area?'Change area':'Choose area')+'</button>':''}
     ${area&&editable?'<button data-draft-review>Prepare review draft</button>':''}</div>
-  </div>${area?'<div class="area-columns"><nav aria-label="Review topics"></nav><div class="area-work"></div></div>':''}`
+  </div>${area?'<details class="plan"></details><div class="area-columns"><nav aria-label="Review topics"></nav><div class="area-work"></div></div>':''}`
   const $=s=>host.querySelector(s)
   if(editable)$('[data-preset]').onclick=()=>modal('Practice area',field(c)+
     '<p>Changing the preset keeps saved reviews. Switch back to reopen them. General keeps all common tools.</p>',
@@ -149,6 +150,7 @@ export function mountSpecialist(host,c,{commit,modal,run}){
   })
   function modified(){
     dirty=true
+    $('.plan fieldset').disabled=true
     work.querySelector('[data-reset]').hidden=false
     work.querySelector('[data-save]').disabled=false
     work.querySelector('[role=status]').textContent='Unsaved changes. Save or discard before switching topics.'
@@ -159,6 +161,7 @@ export function mountSpecialist(host,c,{commit,modal,run}){
     const issue=area.issues[index],saved=rows[index]
     const selected={...saved?.clips}
     dirty=false
+    $('.plan fieldset').disabled=false
     tabs.forEach((b,n)=>{b.disabled=false;b.setAttribute('aria-pressed',String(index===n))})
     if(editable)$('[data-preset]').disabled=$('[data-draft-review]').disabled=false
     function panel(side,title){
@@ -211,11 +214,34 @@ export function mountSpecialist(host,c,{commit,modal,run}){
         })
     }
   }
+  mountRegister($('.plan'),c,area.id,{modal,run,store,valid,locate,draft:(...args)=>run(()=>prepare(...args))})
   show(Math.max(0,area.issues.findIndex(i=>i.key===c.lastReview)))
-  if(editable)$('[data-draft-review]').onclick=()=>run(async()=>{
-    if(!rows.some(Boolean))throw Error('Save a finding or excerpt first.')
-    const blocks=[c.title+' · '+area.title,'Working review · Check source pages and open items before use.']
-    for(const [n,issue] of area.issues.entries()){
+  if(editable)$('[data-draft-review]').onclick=()=>run(()=>prepare())
+  async function prepare(plan,entries=[],totals,describe){
+    if(!rows.some(Boolean)&&!entries.length)throw Error('Save a finding, excerpt or entry first.')
+    const title=plan?.output||area.title+' review'
+    const blocks=[c.title+' · '+title,'Working draft · Check source pages, figures and open items before use.']
+    if(plan){
+      blocks.push([c.court,c.number,c.client].filter(Boolean).join(' · '))
+      if(entries.length){
+        if(area.id==='tax'&&new Set(entries.map(r=>JSON.stringify([r.title,r.values.issuer,r.values.period]))).size>1)
+          throw Error('Filter to one notice, issuer and period before preparing a reply.')
+        blocks.push(plan.name)
+        for(const [n,r] of entries.entries()){
+          let text=describe(r)
+          if(area.id==='tax'){
+            const v=r.values
+            if(!n)blocks.push('To '+(v.issuer||'[Authority]')+'\nRe · '+r.title+' · '+(v.period||'[Period]')+
+              '\nIn response to the above notice, we submit the following.')
+            text='Question · '+(v.query||'[Insert question]')+'\nResponse · '+(v.reply||'[Insert response]')+
+              '\nEnclosed · '+(v.annexure||'[List supporting documents]')
+          }
+          blocks.push((n+1)+'. '+text)
+        }
+        blocks.push(...totals())
+      }
+      for(const section of plan.sections)blocks.push(section+'\n[Complete before use]')
+    }else for(const [n,issue] of area.issues.entries()){
       const r=rows[n],parts=[issue.label+' — '+(r?.state||'Open'),r?.finding||'No finding recorded.']
       for(const ref of Object.values(r?.clips||{})){
         try{await verify(c,ref)}catch{throw Error('Recheck the saved excerpt in '+issue.label+' before preparing a draft.')}
@@ -224,12 +250,15 @@ export function mountSpecialist(host,c,{commit,modal,run}){
       blocks.push(parts.join('\n'))
     }
     if(!valid()||dirty)return
-    modal('Review draft',`<p>This creates a separate copy in Drafting. Check any sensitive excerpts first.</p>
-      <label>Title<input name="title" required maxlength="180" value="${esc(area.title+' review')}"></label>
-      <label>Draft text<textarea rows="12" required name="text" maxlength="100000">${esc(blocks.join('\n\n'))}</textarea></label>`,'Save to Drafting',
+    const text=blocks.filter(Boolean).join('\n\n')
+    if(text.length>100000)throw Error('Review exceeds the draft limit. Filter or shorten the entries before continuing.')
+    const note=plan?entries.length+' matching entries. Internal notes and review excerpts are excluded. Check personal details and placeholders.':'This creates a separate copy in Drafting. Check any sensitive excerpts first.'
+    modal('Review draft',`<p>${esc(note)}</p>
+      <label>Title<input name="title" required maxlength="180" value="${esc(title)}"></label>
+      <label>Draft text<textarea rows="12" required name="text" maxlength="100000">${esc(text)}</textarea></label>`,'Save to Drafting',
       ({title,text})=>{
         if(!title||!text)throw Error('Enter a draft title and text.')
         return store({...c,drafts:[{id:crypto.randomUUID(),title,text},...c.drafts]})
       })
-  })
+  }
 }

@@ -333,7 +333,104 @@ fn specialist_links_cannot_leave_the_case() {
     }
 }
 
+// Entries survive preset changes. Reject dangling case links and malformed
+// fields on both vault writes and imports. Derived totals are never trusted.
+fn validate_entries(v: &Value) -> Result<()> {
+    let Some(raw) = v.get("specialistEntries") else {
+        return Ok(());
+    };
+    let rows = records(raw)?;
+    if rows.len() > 1000 {
+        return Err(INVALID_RECORD.into());
+    }
+    let docs: HashSet<_> = records(&v["docs"])?
+        .iter()
+        .filter_map(|d| d["id"].as_str())
+        .collect();
+    let mut ids = HashSet::new();
+    for row in rows {
+        let title = field(row, "title")?;
+        let source = field(row, "source")?;
+        let page = row["page"].as_u64().ok_or(INVALID_RECORD)?;
+        let date = field(row, "date")?;
+        let currency = field(row, "currency")?;
+        let values = row["values"].as_object().ok_or(INVALID_RECORD)?;
+        checked_id(field(row, "area")?)?;
+        if !ids.insert(checked_id(field(row, "id")?)?)
+            || title.trim().is_empty()
+            || title.chars().count() > 240
+            || field(row, "stage")?.trim().is_empty()
+            || field(row, "stage")?.len() > 100
+            || field(row, "detail")?.chars().count() > 12000
+            || (!date.is_empty() && !valid_entry_date(date))
+            || (!currency.is_empty()
+                && (currency.len() != 3 || !currency.bytes().all(|b| b.is_ascii_uppercase())))
+            || (source.is_empty() && page != 0)
+            || (!source.is_empty() && (!(1..=99999).contains(&page) || !docs.contains(source)))
+            || values.len() > 20
+        {
+            return Err(INVALID_RECORD.into());
+        }
+        for (name, text) in values {
+            checked_id(name)?;
+            if text.as_str().ok_or(INVALID_RECORD)?.chars().count() > 12000 {
+                return Err(INVALID_RECORD.into());
+            }
+        }
+    }
+    Ok(())
+}
+fn valid_entry_date(date: &str) -> bool {
+    let raw = date.as_bytes();
+    if raw.len() != 10
+        || raw[4] != b'-'
+        || raw[7] != b'-'
+        || !raw
+            .iter()
+            .enumerate()
+            .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit())
+    {
+        return false;
+    }
+    let year = date[..4].parse::<u32>().unwrap_or_default();
+    let limit = match &date[5..7] {
+        "02" if year.is_multiple_of(400)
+            || (year.is_multiple_of(4) && !year.is_multiple_of(100)) =>
+        {
+            29
+        }
+        "02" => 28,
+        "04" | "06" | "09" | "11" => 30,
+        "01" | "03" | "05" | "07" | "08" | "10" | "12" => 31,
+        _ => 0,
+    };
+    year > 0 && (1..=limit).contains(&date[8..].parse::<u32>().unwrap_or_default())
+}
+#[test]
+fn specialist_register_integrity() {
+    let row = json!({"id":"entry","area":"tax","title":"Notice","date":"2028-02-29","stage":"Drafted","currency":"","source":"doc","page":1,"detail":"","values":{"reply":"Reply draft"}});
+    let case = json!({"docs":[{"id":"doc"}],"specialistEntries":[row]});
+    validate_entries(&case).unwrap();
+    for (key, bad) in [
+        ("page", json!(0)),
+        ("source", json!("other")),
+        ("source", json!("")),
+        ("title", json!(" ")),
+        ("date", json!("2027-02-29")),
+        ("date", json!("2026-04-31")),
+        ("values", json!({"a":false})),
+        ("currency", json!("1")),
+    ] {
+        let mut invalid = case.clone();
+        invalid["specialistEntries"][0][key] = bad;
+        assert!(validate_entries(&invalid).is_err(), "{key}");
+    }
+    assert!(
+        validate_entries(&json!({"docs":[{"id":"doc"}],"specialistEntries":[row,row]})).is_err()
+    );
+}
 pub(super) fn validate_register(v: &Value) -> Result<()> {
+    validate_entries(v)?;
     validate_reviews(v)?;
     validate_preparation(v)?;
     validate_finances(v)?;

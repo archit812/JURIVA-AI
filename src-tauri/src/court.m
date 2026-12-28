@@ -197,6 +197,8 @@ char *juriva_merge(const char *input) {
 // A separate ephemeral browser has no Tauri bridge or access to Juriva's local files.
 @interface JurivaPortal : NSObject <WKNavigationDelegate, NSWindowDelegate>
 @property(nonatomic,strong) WKWebView *view;
+@property(nonatomic,copy) NSURL *home;
+@property(nonatomic) BOOL trademark;
 @property(nonatomic,strong) NSTextField *status;
 @property(nonatomic,copy) NSString *result;
 @property(nonatomic,strong) dispatch_semaphore_t done;
@@ -204,7 +206,7 @@ char *juriva_merge(const char *input) {
 @implementation JurivaPortal
 - (void)webView:(WKWebView *)v decidePolicyForNavigationAction:(WKNavigationAction *)nav decisionHandler:(void (^)(WKNavigationActionPolicy))decide {
     NSURL *url=nav.request.URL;
-    BOOL ok=[url.scheme isEqual:@"https"]&&[url.host.lowercaseString isEqual:@"services.ecourts.gov.in"];
+    BOOL ok=[url.scheme isEqual:@"https"]&&[url.host.lowercaseString isEqual:self.home.host] && (!url.port || url.port.integerValue==443);
     decide(ok?WKNavigationActionPolicyAllow:WKNavigationActionPolicyCancel);
 }
 - (void)windowWillClose:(NSNotification *)notification { [self.view stopLoading];dispatch_semaphore_signal(self.done); }
@@ -212,10 +214,11 @@ char *juriva_merge(const char *input) {
     if(error.code!=NSURLErrorCancelled)self.status.stringValue=[@"Retry or close to enter details manually. " stringByAppendingString:error.localizedDescription];
 }
 - (void)retry:(id)sender {
-    self.status.stringValue=@"Complete the official search and CAPTCHA, then choose Review result.";
-    [self.view loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"https://services.ecourts.gov.in/ecourtindia_v6/"]]];
+    self.status.stringValue=self.trademark ? @"Verify on IP India. Copy only public results, then close to record them in Juriva." : @"Complete the official search and CAPTCHA, then choose Review result.";
+    [self.view loadRequest:[NSURLRequest requestWithURL:self.home]];
 }
 - (void)read:(id)sender {
+    if(self.trademark){ [self.view.window close]; return; }
     if(![self.view.URL.host.lowercaseString isEqual:@"services.ecourts.gov.in"])return;
     __weak JurivaPortal *weakSelf=self;
     // Send one extra character so the parser can reject a truncated result.
@@ -229,7 +232,7 @@ char *juriva_merge(const char *input) {
     }];
 }
 @end
-char *juriva_lookup(void){
+char *juriva_lookup(int trademark){
     __block char *answer=NULL;
     dispatch_semaphore_t done=dispatch_semaphore_create(0);
     __block JurivaPortal *portal;
@@ -237,11 +240,13 @@ char *juriva_lookup(void){
     dispatch_sync(dispatch_get_main_queue(), ^{
         portal=[JurivaPortal new];
         portal.done=done;
+        portal.trademark=trademark!=0;
+        portal.home=[NSURL URLWithString:trademark ? @"https://tmrsearch.ipindia.gov.in/tmrpublicsearch/" : @"https://services.ecourts.gov.in/ecourtindia_v6/"];
         window=[[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,960,680)
             styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable
             backing:NSBackingStoreBuffered defer:NO];
         window.releasedWhenClosed=NO;
-        window.title=@"Juriva   /   services.ecourts.gov.in";
+        window.title=[@"Juriva   /   " stringByAppendingString:portal.home.host];
         window.minSize=NSMakeSize(750,500);
         window.delegate=portal;
         WKWebViewConfiguration *config=[WKWebViewConfiguration new];
@@ -255,7 +260,7 @@ char *juriva_lookup(void){
         portal.status.autoresizingMask=NSViewWidthSizable;
         [window.contentView addSubview:portal.status];
         NSButton *retry=[NSButton buttonWithTitle:@"Retry" target:portal action:@selector(retry:)];
-        NSButton *use=[NSButton buttonWithTitle:@"Review result" target:portal action:@selector(read:)];
+        NSButton *use=[NSButton buttonWithTitle:(trademark ? @"Done" : @"Review result") target:portal action:@selector(read:)];
         retry.frame=NSMakeRect(704,8,90,32);
         use.frame=NSMakeRect(800,8,145,32);
         for(NSButton *b in @[retry,use]){

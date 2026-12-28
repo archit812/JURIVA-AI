@@ -145,7 +145,7 @@ mod court {
         fn juriva_merge(input: *const c_char) -> *mut c_char;
         fn juriva_scan() -> *mut c_char;
         fn juriva_page_image(bytes: *const u8, len: usize, index: usize) -> *mut c_char;
-        fn juriva_lookup() -> *mut c_char;
+        fn juriva_lookup(trademark: i32) -> *mut c_char;
         fn juriva_mail(
             recipient: *const c_char,
             subject: *const c_char,
@@ -196,8 +196,8 @@ mod court {
     pub fn image(data: &[u8], index: usize) -> Option<String> {
         unsafe { take(juriva_page_image(data.as_ptr(), data.len(), index)) }
     }
-    pub fn lookup() -> Option<String> {
-        unsafe { take(juriva_lookup()) }
+    pub fn lookup(trademark: bool) -> Option<String> {
+        unsafe { take(juriva_lookup(i32::from(trademark))) }
     }
     pub fn email(recipient: String, subject: String, body: String) -> Result<(), String> {
         if recipient.len() > 320
@@ -274,13 +274,29 @@ pub async fn court_bundle(
     Err("Mac only.".into())
 }
 #[tauri::command]
+pub async fn trademark_portal(
+    vault: tauri::State<'_, crate::vault::Managed>,
+) -> Result<(), String> {
+    vault.require()?;
+    #[cfg(target_os = "macos")]
+    {
+        tauri::async_runtime::spawn_blocking(|| court::lookup(true))
+            .await
+            .map_err(|_| "Trademark portal interrupted.")?;
+        vault.require()?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "macos"))]
+    Err("Mac only.".into())
+}
+#[tauri::command]
 pub async fn court_portal(
     vault: tauri::State<'_, crate::vault::Managed>,
 ) -> Result<Option<String>, String> {
     vault.require()?;
     #[cfg(target_os = "macos")]
     {
-        let text = tauri::async_runtime::spawn_blocking(court::lookup)
+        let text = tauri::async_runtime::spawn_blocking(|| court::lookup(false))
             .await
             .map_err(|_| "Portal closed.")?;
         vault.require()?;
