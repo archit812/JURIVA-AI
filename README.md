@@ -211,9 +211,9 @@ Open a case and choose **Practice**. Court & filing checks cause lists, retrieve
 
 Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
 
-### Plans and AI activity · Phase 12A
+### Plans and AI activity · Phase 12
 
-Open **Plans & usage** in the sidebar. Compare monthly and annual reference prices from [Juriva’s public plans page](https://www.juriva.co.in/#pricing). Switching the price period has no effect on account access. Checkout and free trials are closed. Firm pricing and plan enforcement are pending.
+Open **Plans & usage** in the sidebar. Compare monthly and annual reference prices from [Juriva’s public plans page](https://www.juriva.co.in/#pricing). Switching the price period has no effect on account access. Standard local builds leave subscriptions disabled. Managed builds add **Open portal** for organisation sign-in, device linking, support, trials, subscriptions and firm seats. The portal enforces managed AI allowances independently of the local activity tracker. Commercial launch is pending. See [private service setup](service/README.md) and [Phase 12 verification](Phase%2012%20verification.md).
 
 The signed-in desktop shows successful AI requests by UTC calendar month for this account on this Mac. Expand **Request breakdown** to see replies, source selections, drafts and summaries. A single task can involve several requests. **Refresh** returns to the latest month. Only months with activity and the current month are offered within a twelve-month window. The tracker begins with this build and includes online calls made from demo cases.
 

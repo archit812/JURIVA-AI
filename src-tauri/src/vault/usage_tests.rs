@@ -92,3 +92,35 @@ fn missing_statistics_write_does_not_lose_answers_or_allow_a_stale_session() {
     assert_eq!(result["incomplete"], true);
     assert_eq!(result["months"][0]["chat"], 0);
 }
+
+#[test]
+fn managed_credential_is_encrypted_bound_to_account_host_and_session() {
+    let v = fixture();
+    let login = |name: &str| {
+        let mut st = v.0.lock().unwrap();
+        let t = now();
+        st.dispatch("signup", &user(name), t).unwrap();
+        finish(&mut st, t)
+    };
+    let token = login("lawyer");
+    let secret = "x".repeat(43);
+    let site = "https://firm.test";
+    v.credential(&token, site, Some(&secret)).unwrap();
+    assert_eq!(
+        v.credential(&token, site, None).unwrap().unwrap().as_str(),
+        secret
+    );
+    assert!(v.credential(&token, "https://other.test", None).is_err());
+    assert!(v.credential("wrong", site, Some("")).is_err());
+    {
+        let mut st = v.0.lock().unwrap();
+        let raw: Vec<u8> = st
+            .db
+            .query_row("SELECT sealed FROM managed_access", [], |row| row.get(0))
+            .unwrap();
+        assert!(!raw.windows(43).any(|w| w == secret.as_bytes()));
+        st.dispatch("logout", &json!({}), now()).unwrap();
+    }
+    assert!(v.credential(&token, site, None).is_err());
+    assert!(v.credential(&login("other"), site, None).unwrap().is_none());
+}

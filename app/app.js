@@ -13,6 +13,7 @@ import * as practiceTools from './practice-tools.js'
 import * as fileRegister from './case-file.js'
 import {change as changeMatter,kinds,duplicate,references,pending,scheduleText,items} from './matter-data.js'
 import {select,pair} from './matter-forms.js'
+import {checkAtStartup} from './access.js'
 import {mountPlans} from './plans.js'
 import {mountSecurity} from './security.js'
 import {autoBackup,workingCopy,workingCopies,personal,flushDrafts} from './recovery.js'
@@ -1087,6 +1088,7 @@ try {
     cases = await allCases()
   }
   render()
+  if(identity)checkAtStartup(notify)
   practiceTools.remind(()=>cases,notify)
   if(personal()){
     monitorLists(()=>cases,notify)

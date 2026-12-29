@@ -9,3 +9,9 @@ __pycache__/
 /node_modules/
 /app/ocr/
 /app/vendor/
+
+# Private service runtime data
+/service/*.db*
+/service/*.sqlite*
+/service/.venv/
+/service/*.bak

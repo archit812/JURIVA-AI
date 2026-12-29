@@ -8,6 +8,7 @@ mod agent;
 mod documents;
 mod practice;
 mod research;
+mod updates;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
 use tauri::ipc::{InvokeBody, Request};
@@ -120,6 +121,7 @@ fn check_result(app: tauri::AppHandle, result: String) {
 fn main() {
     let builder = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             #[cfg(feature = "smoke-test")]
             let dir = std::env::temp_dir().join("juriva-test-local");
@@ -127,8 +129,12 @@ fn main() {
             let dir = app.path().app_local_data_dir()?.join("vault-v1");
             let vault = vault::Vault::init(&dir).map_err(std::io::Error::other)?;
             app.manage(std::sync::Arc::new(vault));
+            #[cfg(feature = "smoke-test")]
+            updates::check_fixture(app);
             #[cfg(all(target_os = "macos", not(feature = "smoke-test")))]
-            agent::launch(app);
+            if !vault::managed::configured() {
+                agent::launch(app);
+            }
             #[cfg(any(not(target_os = "macos"), feature = "smoke-test"))]
             let _ = app;
             Ok(())
@@ -155,6 +161,8 @@ fn main() {
             vault::mail::hearing_mail,
             vault::links::provider_action,
             vault::mobile::mobile_device,
+            vault::managed::membership,
+            updates::release_update,
             check_result,
             sample_pdf,
             agent::chat_status,
@@ -192,6 +200,8 @@ fn main() {
         vault::mail::hearing_mail,
         vault::links::provider_action,
         vault::mobile::mobile_device,
+        vault::managed::membership,
+        updates::release_update,
         agent::chat_status,
         agent::reviewed_chat,
         save_copy,

@@ -4,6 +4,7 @@ pub mod backup;
 mod firm;
 pub mod links;
 pub mod mail;
+pub mod managed;
 pub mod mobile;
 mod recovery;
 mod trash;
@@ -250,6 +251,7 @@ impl Vault {
         links::init(&db)?;
         mobile::init(&db)?;
         usage::init(&db)?;
+        managed::init(&db)?;
         Ok(Vault(Mutex::new(State {
             db,
             challenge: None,

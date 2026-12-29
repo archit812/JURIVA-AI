@@ -394,7 +394,11 @@
     [
       "Search the web · DuckDuckGo",
       "https://duckduckgo.com/"
-    ]
+    ],
+    ["United States Code", "https://uscode.house.gov/browse.html", "us"],
+    ["US Supreme Court opinions", "https://www.supremecourt.gov/opinions/opinions.aspx", "us"],
+    ["Find Case Law · The National Archives", "https://caselaw.nationalarchives.gov.uk/", "ew"],
+    ["UK legislation", "https://www.legislation.gov.uk/", "ew"]
   ],
   "courts": {
     "year=2024/court=10_8/bench=patnahcucisdb94": "Patna",

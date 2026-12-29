@@ -112,9 +112,10 @@ export function texts(root,reader){
 
 export function webResearch(root,{web},selected,save,reader){
   root.innerHTML='<h2>Web research</h2><p>Check public records and regulatory updates directly. Sites receive your browsing activity. Keep case details out of searches. '+(native?'Select text and choose Review reference to bring it back here.':'Sites open in a new tab. Paste a reference below.')+'</p>'+
-    '<form class="text-query"><input aria-label="Public web query" required maxlength="280" placeholder="Public keywords only"><select aria-label="Search scope"><option value="official">Official Indian sites</option><option value="all">All sites</option></select><button>Search web</button></form>'+
+    '<label>Research jurisdiction <select data-region><option value="in">India</option><option value="us">US federal</option><option value="ew">England &amp; Wales</option></select></label>'+
+    '<form class="text-query"><input aria-label="Public web query"  required maxlength="280" placeholder="Public keywords only"><select aria-label="Search scope"><option value="official">Official Indian sites</option><option value="all">All sites</option></select><button>Search web</button></form>'+
     '<p>DuckDuckGo receives the typed query. The official filter adds government and court domains.</p>'+
-    '<div class="law-books"></div><p role="status"></p><details class="web-side"><summary>Read alongside a draft or opened source</summary><select aria-label="Reference document"></select><pre></pre></details><form class="web-reference">'+
+    '<div class="law-books"></div><p role="status"></p><div data-memo hidden><p>Research preview · Local counsel review pending. Verify scope and currency before relying on a source.</p><button>Create research memo in Drafts</button></div><details class="web-side"><summary>Read alongside a draft or opened source</summary><select aria-label="Reference document"></select><pre></pre></details><form class="web-reference">'+
     '<label>Title<input required maxlength="180"></label><label>Public HTTPS link<input type="url" required maxlength="1000"></label>'+
     '<label>Source excerpt<textarea rows="4" maxlength="12000"></textarea></label><div></div><button class="primary">Save web reference</button><p role="status"></p></form>'
   const [links,status,form]=root.querySelectorAll('.law-books,[role=status],.web-reference')
@@ -133,7 +134,7 @@ export function webResearch(root,{web},selected,save,reader){
     e.preventDefault()
     const q=webForm.querySelector('input').value.trim()
     if(!q)return
-    const query=q+(webForm.querySelector('select').value==='official'?' (site:gov.in OR site:nic.in)':'')
+    const query=q+(webForm.querySelector('select').value==='official'?' ('+filters[region.value]+')':'')
     browse(web.findIndex(([,url])=>url==='https://duckduckgo.com/'),query)
   }
   async function browse(index,query){
@@ -157,12 +158,38 @@ export function webResearch(root,{web},selected,save,reader){
     }catch(e){status.textContent=e.message}
     finally{opening=false}
   }
-  web.forEach(([name],index)=>{
-    const b=document.createElement('button')
-    b.textContent=name
-    b.onclick=()=>browse(index)
-    links.append(b)
-  })
+  const region=root.querySelector('[data-region]'),memo=root.querySelector('[data-memo]')
+  const filters={in:'site:gov.in OR site:nic.in',us:'site:uscode.house.gov OR site:supremecourt.gov',ew:'site:legislation.gov.uk OR site:caselaw.nationalarchives.gov.uk'}
+  const sources=()=>web.filter(([,url,area='in'])=>area===region.value&&url!=='https://duckduckgo.com/')
+  region.onchange=()=>{
+    links.replaceChildren()
+    memo.hidden=region.value==='in'
+    status.textContent=''
+    webForm.querySelector('option').textContent=memo.hidden?'Official Indian sites':'Selected official sites'
+    web.forEach(([name,url,area='in'],index)=>{
+      if(area!==region.value&&url!=='https://duckduckgo.com/')return
+      const b=document.createElement('button')
+      b.textContent=name
+      b.onclick=()=>browse(index)
+      links.append(b)
+    })
+  }
+  region.onchange()
+  memo.querySelector('button').onclick=async({currentTarget:button})=>{
+    const c=selected()
+    if(!c){status.textContent='Choose a case to create a draft.';return}
+    const title=region.selectedOptions[0].textContent+' · Research memo'
+    const scope=region.value==='us'?'Federal court and circuit\nCode title and section':'Court and neutral citation\nTerritorial extent and commencement'
+    const text=[title,'Working notes · Local counsel review pending','Question and material facts',scope,
+      'Chronology and evidence','Authorities and later treatment',...sources().map(([name,url])=>name+' · '+url),
+      'Conflicting authorities and unresolved issues','Local reviewer and review date'].join('\n\n')
+    button.disabled=true
+    try{
+      await save(c,{drafts:[{id:crypto.randomUUID(),title,text},...(c.drafts||[])]})
+      status.textContent='Memo saved in Drafts · '+c.title
+    }catch(e){status.textContent=e.message}
+    finally{button.disabled=false}
+  }
   form.onsubmit=async e=>{
     e.preventDefault()
     const c=selected()

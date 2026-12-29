@@ -1,3 +1,4 @@
+import {identity} from './session.js'
 import {invoke} from './native.js'
 import {outline} from './voice-commands.js'
 
@@ -51,12 +52,32 @@ export function mountLive(panel,focused,review){
     ready.textContent=enabled?'Ready to connect. No audio is being sent.':'GPT Live is unavailable. Check the owner service and its OpenAI Live key. Local commands still work.'
     refresh()
   }
+  const duration=(s,action)=>invoke('membership',{token:s.token,op:'duration',data:{call:s.id,action}})
+  async function meter(s,action){
+    const started=performance.now()
+    try{
+      const {seconds}=await duration(s,action)
+      if(active!==s)return false
+      const left=seconds*1000-(performance.now()-started)
+      if(!Number.isFinite(left)||left<=0||seconds>30)throw Error()
+      clearTimeout(s.limit)
+      s.limit=setTimeout(()=>{if(active===s)end('Voice time ended. Check Plans & usage.')},left)
+      if(left>15000)s.renew=setTimeout(()=>meter(s,'renew'),left-12000)
+      return true
+    }catch{
+      if(active===s&&action==='start')end('Voice access unavailable. Check Plans & usage.')
+      return false
+    }
+  }
   function end(reason='Call ended.'){
     const s=active
     active=null
     if(s){
       clearTimeout(s.timeout)
       clearTimeout(s.ackTimer)
+      clearTimeout(s.limit)
+      clearTimeout(s.renew)
+      if(s.id)duration(s,'end').catch(()=>{})
       s.stream?.getTracks().forEach(t=>t.stop())
       s.channel?.close()
       s.peer?.close()
@@ -93,11 +114,14 @@ export function mountLive(panel,focused,review){
     }
     lines.scrollTop=lines.scrollHeight
   }
-  function message(s,raw){
+  async function message(s,raw){
     if(s!==active)return
     let e
     try{e=JSON.parse(raw)}catch{return}
     if(e?.type==='session.started'&&!s.ready){
+      if(s.starting)return
+      s.starting=true
+      if(s.id&&(!await meter(s,'start')||active!==s))return
       clearTimeout(s.timeout)
       s.ready=true
       state.textContent='Live · Microphone on'
@@ -160,7 +184,14 @@ export function mountLive(panel,focused,review){
       if(active!==s)return
       await peer.setLocalDescription(offer)
       if(active!==s)return
-      const sdp=await invoke('live_session',{sdp:offer.sdp,consent:true})
+      s.token=identity?.token
+      const answer=await invoke('live_session',{sdp:offer.sdp,consent:true})
+      const sdp=typeof answer==='string'?answer:answer.sdp
+      if(typeof answer!=='string'){
+        if(!answer.call)throw Error()
+        s.id=answer.call
+        if(s!==active)duration(s,'end').catch(()=>{})
+      }
       if(s===active)await peer.setRemoteDescription({type:'answer',sdp})
     }catch(e){
       if(active===s)end(e.name==='NotAllowedError'?'Microphone permission denied. Check System Settings.':

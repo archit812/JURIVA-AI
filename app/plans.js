@@ -1,4 +1,5 @@
 import {identity,vault} from './session.js'
+import {mountAccess} from './access.js'
 import {esc} from './desk-text.js'
 
 // Public launch references only. This catalogue cannot grant or change access.
@@ -35,6 +36,7 @@ function activity(row){
 
 export function mountPlans(host,read=identity?()=>vault('ai_activity'):null){
   host.innerHTML=`<div class="plans-body">
+    <section data-access hidden></section>
     <section aria-labelledby="usage-title">
       <div class="plans-head"><h1 id="usage-title">AI activity</h1><div data-period></div></div>
       <div data-activity aria-live="polite"><p>${read?'Reading activity…':'Sign in to the desktop app to see your monthly AI activity.'}</p></div>
@@ -44,13 +46,14 @@ export function mountPlans(host,read=identity?()=>vault('ai_activity'):null){
       <div class="plans-head"><h2 id="comparison-title">Compare plans</h2>
         <div role="group" aria-label="Price period"><button aria-pressed="true" data-cycle="month">Monthly</button><button aria-pressed="false" data-cycle="year">Yearly</button></div>
       </div>
-      <p>Reference prices for one person. Checkout and free trials are closed.</p>
+      <p data-price-note>Reference prices for one person. Checkout and free trials are closed.</p>
       <div class="plan-options" aria-live="polite">${comparison(false)}</div>
       <p>All three include case files, study tools, billing, backups and exports. Firm pricing is pending.</p>
       <details><summary>How allowances work</summary>
         <p>These proposed monthly allowances are subject to launch verification. Requests and tokens do not show your credit balance. Premium voice would count connected time, including mute, and reset monthly without rollover, even on annual billing.</p>
       </details>
-    </section></div>`
+    </section><section data-updates hidden></section></div>`
+  if(identity)mountAccess(host)
   const cycles=host.querySelectorAll('[data-cycle]')
   for(const button of cycles)button.onclick=()=>{
     for(const b of cycles)b.setAttribute('aria-pressed',String(b===button))

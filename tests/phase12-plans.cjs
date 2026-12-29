@@ -41,6 +41,37 @@ async function test(){
     await page.getByText(/Totals may be incomplete/).waitFor()
     await page.getByText('Request breakdown').click()
     assert.equal(await page.innerText('[data-live]'),'2')
+    await page.evaluate(async()=>{
+      const {mountAccess}=await import('./access.js')
+      const site='https://firm.test',configured=true
+      const plan={active:true,tier:'firm',remaining:42,limit:100,reset:1820000000,enabled:true,costs:{chat:2,plan:2,write:4,digest:3}}
+      window.installs=[]
+      mountAccess(document.querySelector('[data-plans]'),async(cmd,args)=>{
+        if(cmd==='release_update'){
+          if(args.install){installs.push(args.install);throw Error('Simulated signature failure')}
+          return {configured,version:'0.8.0',available:'0.8.1'}
+        }
+        if(args.op==='link'&&args.data.code!=='x'.repeat(43))throw Error()
+        return {site,configured,expired:args.op==='status',plan:args.op==='link'?plan:null}
+      },()=>!!window.allowed)
+    })
+    await page.getByText(/Link expired/).waitFor()
+    await page.fill('[name=code]','y'.repeat(43))
+    await page.click('[data-access] form button')
+    await page.getByText(/Could not verify access/).waitFor()
+    await page.fill('[name=code]','x'.repeat(43))
+    await page.click('[data-access] form button')
+    await page.getByText(/42 of 100/).waitFor()
+    await page.getByText('Install and restart').click()
+    assert.deepEqual(await page.evaluate(()=>installs),[])
+    await page.evaluate(()=>window.allowed=true)
+    await page.getByText('Install and restart').click()
+    await page.getByText(/Update failed/).waitFor()
+    assert.deepEqual(await page.evaluate(()=>installs),['0.8.1'])
+    await page.getByText('Check again').click()
+    await page.getByText('Install and restart').waitFor()
+    await page.click('[data-disconnect]')
+    await page.locator('[name=code]').waitFor()
     for(const width of [1300,1000,800,420]){
       await page.setViewportSize({width,height:840})
       await page.waitForTimeout(400)

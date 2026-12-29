@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juriva · Account</title>
+<style>
+*{box-sizing:border-box}body{background:#191919;color:#fafafa;color-scheme:dark;font:15px/1.6 system-ui;max-width:940px;padding:24px;margin:auto;overflow-wrap:anywhere}
+h1,h2{letter-spacing:-.035em;font-weight:600}h2{font-size:19px}section{margin:24px 0;padding:18px 0;border-top:1px solid #393939}
+form,header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}button,input,select,textarea,a{padding:9px 14px;font:inherit;border:1px solid #414141;border-radius:8px;max-width:100%}
+input,textarea,select{background:#262626;color:#fff;min-width:0}textarea{width:100%;min-height:84px}button,a{cursor:pointer;background:#ededed;color:#171717;text-decoration:none}
+article{background:#232323;border:1px solid #353535;border-radius:12px;padding:18px;margin:12px 0}p,small{color:#c5c5c5}
+code{user-select:all;white-space:normal}summary{cursor:pointer}dl{display:flex;flex-wrap:wrap;gap:20px}dd{font-size:24px;margin:0;font-weight:600}
+</style><body>
+{% macro fields(op,target='') -%}
+<input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="op" value="{{op}}"><input type="hidden" name="target" value="{{target}}">
+{%- endmacro %}
+<header><strong>JURIVA</strong>{% if uid %}<form method="post" action="/action">{{fields('logout')}}<button>Sign out of all browsers</button></form>{% endif %}</header>
+{% if not uid %}
+<h1>Account and support</h1><p>Use your organisation’s account to manage your subscription and link the desktop app. Your local case files stay on your computer.</p><a href="/login">Sign in with SSO</a>
+{% else %}
+<h1>{{plan.tier|capitalize if plan.active else 'No active plan'}}</h1>
+<details><summary>Account reference</summary><code>{{uid}}</code></details>
+{% if plan.active %}<dl><div><dt>AI credits left</dt><dd>{{plan.remaining}} / {{plan.limit}}</dd></div><div><dt>Voice seconds left</dt><dd>{{plan.seconds}}</dd></div><div><dt>Seats</dt><dd>{{plan.seats}}</dd></div></dl>{% endif %}
+{% if code or invite %}<article><h2>{{'Link this desktop' if code else 'Invite a firm member'}}</h2><p>Use this private code once within five minutes.</p><code>{{code or invite}}</code></article>{% endif %}
+<section><h2>Desktop access</h2><form method="post" action="/action"><input type="hidden" name="csrf" value="{{session.csrf}}"><button name="op" value="code">Create device code</button><button name="op" value="unlink">Revoke all desktop links</button></form>
+<p>Paste the code into Plans &amp; usage. Revocation stops managed online access. It leaves local case files and independent exports intact.</p></section>
+{% if trial or offers or manage %}<section><h2>Subscriptions</h2>
+{% if trial %}<form method="post" action="/action">{{fields('trial')}}<button>Start {{days}}-day trial</button> No automatic renewal</form>{% endif %}
+{% if offers %}<p>{{'Live checkout' if live else 'Test checkout only'}} · Review recurring charges on Stripe before subscribing.</p>
+<form method="post" action="/action">{{fields('checkout')}}<select name="option" aria-label="Plan">{% for offer in offers %}<option>{{offer}}</option>{% endfor %}</select><button>Review on Stripe</button></form>{% endif %}
+{% if manage %}<form method="post" action="/action">{{fields('portal')}}<button>Manage subscription and receipts</button></form>{% endif %}</section>{% endif %}
+{% if plan.tier=='firm' and plan.owner==uid %}<section><h2>Firm members</h2>
+{% if plan.active %}<form method="post" action="/action">{{fields('invite')}}<button>Create invitation</button></form>{% endif %}
+{% for m in members if m.workspace==uid and m.id!=uid %}<article><code>{{m.id}}</code><form method="post" action="/action">{{fields('remove',m.id)}}<button>Remove member</button></form></article>{% endfor %}</section>
+{% elif plan.tier=='none' %}<section><h2>Join a firm</h2><p>Joining shares the firm’s allowance and revokes existing device links. Sign in again after joining.</p>
+<form method="post" action="/action">{{fields('join')}}<input name="invite" type="password" required aria-label="Invitation code" placeholder="Invitation code"><button>Join firm</button></form></section>{% endif %}
+<section><h2>Support</h2><p>Describe the problem without client details, case materials, credentials or payment information. Replies appear here.</p>
+<form method="post" action="/action">{{fields('support')}}<select name="category" aria-label="Topic"><option>Technical</option><option>Access</option><option>Billing</option></select><textarea name="body" maxlength="1200" required aria-label="Support request"></textarea><button>Submit request</button></form>
+{% for t in tickets %}<article><strong>#{{t.id}} · {{t.category}}</strong><p>{{t.body}}</p>
+{% if t.reply %}Resolved · {{t.reply}}{% elif admin %}<form method="post" action="/action">{{fields('reply',t.id)}}<textarea name="reply" maxlength="1200" required aria-label="Reply"></textarea><button>Reply and resolve</button></form>{% else %}Awaiting reply{% endif %}</article>{% endfor %}</section>
+{% if admin %}<section><h2>Administration · {{members|length}} accounts</h2>
+{% for m in members %}<article><code>{{m.id}}</code><p>{{'Suspended' if m.disabled else 'Enabled'}}</p>
+<form method="post" action="/action"><input type="hidden" name="csrf" value="{{session.csrf}}"><input type="hidden" name="target" value="{{m.id}}"><button name="op" value="revoke">Revoke workspace sessions</button>
+{% if payments and m.subscription %}<button name="op" value="reconcile">Refresh subscription · {{m.state}}</button>{% endif %}
+{% if m.id!=uid %}<button name="op" value="{{'enable' if m.disabled else 'disable'}}">{{'Enable' if m.disabled else 'Suspend'}}</button>{% endif %}</form>
+<details><summary>Grant firm access</summary><form method="post" action="/action">{{fields('firm',m.id)}}
+{% for k in ['seats','credits','days'] %}<label>{{k|capitalize}} <input type="number" min="1" name="{{k}}" required></label>{% endfor %}<button>Grant access</button></form></details></article>{% endfor %}
+<h2>Recent activity</h2>{% for a in audit %}<p>{{a.stamp}} · {{a.actor[:10]}} · {{a.action}} · {{a.target[:15]}}</p>{% endfor %}</section>{% endif %}
+{% endif %}</body></html>

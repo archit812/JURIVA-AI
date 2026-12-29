@@ -25,3 +25,9 @@
 .plans-body dd{margin:0}
 @media(max-width:1080px){.plan-options article p:first-of-type{min-height:3.1em}}
 @media(max-width:810px){.plan-options,.plans-body dl{grid-template-columns:1fr}.plan-options article p:first-of-type{min-height:0}.activity-totals{gap:3px}.activity-totals>div+div{padding-left:8px}.activity-totals>div{padding-right:2px;overflow-wrap:anywhere}.activity-totals strong{font-size:21px}}
+
+.plans-body [hidden]{display:none}
+.plans-body [data-access]{overflow-wrap:anywhere}
+.plans-body [data-access] form{display:flex;align-items:end;flex-wrap:wrap;gap:10px;margin:12px 0}
+.plans-body [data-access] input{display:block;max-width:100%;padding:8px;border:1px solid #555;background:#222;color:inherit;border-radius:8px}
+.plans-body button+button{margin-left:6px}

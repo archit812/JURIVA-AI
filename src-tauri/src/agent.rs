@@ -62,7 +62,31 @@ fn socket() -> Result<std::path::PathBuf, String> {
     return Err(UNAVAILABLE.into());
 }
 
-async fn request(path: &str, payload: Option<Value>) -> Result<Value, String> {
+async fn request(
+    vault: &crate::vault::Vault,
+    session: &str,
+    path: &str,
+    payload: Option<Value>,
+) -> Result<Value, String> {
+    if crate::vault::managed::configured() {
+        return crate::vault::managed::online(
+            vault,
+            session,
+            path,
+            payload.unwrap_or_else(|| json!({})),
+        )
+        .await;
+    }
+    local_request(path, payload).await
+}
+
+#[cfg(not(unix))]
+async fn local_request(_path: &str, _payload: Option<Value>) -> Result<Value, String> {
+    Err(UNAVAILABLE.into())
+}
+
+#[cfg(unix)]
+async fn local_request(path: &str, payload: Option<Value>) -> Result<Value, String> {
     let seconds = if payload.is_some() { 93 } else { 3 };
     let builder = reqwest::Client::builder()
         .no_proxy()
@@ -70,8 +94,7 @@ async fn request(path: &str, payload: Option<Value>) -> Result<Value, String> {
         .redirect(reqwest::redirect::Policy::none());
     #[cfg(unix)]
     let builder = builder.unix_socket(socket()?);
-    #[cfg(not(unix))]
-    return Err(UNAVAILABLE.into());
+
     let client = builder.build().map_err(|_| UNAVAILABLE)?;
     let url = format!("http://localhost/api/ai/{}", path);
     let req = match payload {
@@ -95,8 +118,10 @@ async fn request(path: &str, payload: Option<Value>) -> Result<Value, String> {
 
 #[tauri::command]
 pub async fn chat_status(vault: tauri::State<'_, crate::vault::Managed>) -> Result<Value, String> {
-    vault.require()?;
-    let state = request("status", None).await.unwrap_or(Value::Null);
+    let session = vault.export_session()?;
+    let state = request(&vault, &session, "status", None)
+        .await
+        .unwrap_or(Value::Null);
     Ok(json!({"enabled":state["enabled"]==true,
            "model":state["model"].as_str().unwrap_or(DEFAULT_MODEL),
            "mac":cfg!(target_os="macos")}))
@@ -115,7 +140,13 @@ pub async fn reviewed_chat(
     {
         return Err("Check the question and selected material.".into());
     }
-    let data = request("chat", Some(json!({"question":question,"context":context}))).await?;
+    let data = request(
+        &vault,
+        &session,
+        "chat",
+        Some(json!({"question":question,"context":context})),
+    )
+    .await?;
     let answer = data["answer"]
         .as_str()
         .filter(|s| !s.trim().is_empty())
@@ -144,7 +175,13 @@ pub async fn agent_step(
     records: String,
 ) -> Result<Value, String> {
     let session = vault.export_session()?;
-    let mut result = request("agent", Some(task_payload(&stage, &task, &records)?)).await?;
+    let mut result = request(
+        &vault,
+        &session,
+        "agent",
+        Some(task_payload(&stage, &task, &records)?),
+    )
+    .await?;
     let valid = match stage.as_str() {
         "plan" => result["ids"].is_array() && result["skill"].is_string(),
         "write" => result["body"].is_string() && result["title"].is_string(),
@@ -163,8 +200,8 @@ pub async fn agent_step(
 
 #[tauri::command]
 pub async fn live_status(vault: tauri::State<'_, crate::vault::Managed>) -> Result<bool, String> {
-    vault.require()?;
-    Ok(request("live-status", None)
+    let session = vault.export_session()?;
+    Ok(request(&vault, &session, "live-status", None)
         .await
         .is_ok_and(|r| r["enabled"] == true))
 }
@@ -174,7 +211,7 @@ pub async fn live_session(
     vault: tauri::State<'_, crate::vault::Managed>,
     sdp: String,
     consent: bool,
-) -> Result<String, String> {
+) -> Result<Value, String> {
     let session = vault.export_session()?;
     if !consent
         || !sdp.starts_with("v=0")
@@ -183,7 +220,13 @@ pub async fn live_session(
     {
         return Err("Confirm audio access before connecting.".into());
     }
-    let response = request("live", Some(json!({"sdp":sdp,"consent":true}))).await?;
+    let response = request(
+        &vault,
+        &session,
+        "live",
+        Some(json!({"sdp":sdp,"consent":true})),
+    )
+    .await?;
     if vault.export_session()? != session {
         return Err("Voice session expired.".into());
     }
@@ -193,7 +236,10 @@ pub async fn live_session(
         .map(String::from)
         .ok_or("Invalid Live session answer.")?;
     vault.record_activity(&session, "live", &response)?;
-    Ok(answer)
+    if crate::vault::managed::configured() {
+        return Ok(json!({"sdp":answer,"call":response["call"]}));
+    }
+    Ok(json!(answer))
 }
 
 #[cfg(test)]

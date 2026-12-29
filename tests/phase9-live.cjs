@@ -38,6 +38,10 @@ async function test(){
         return stream
       }
       window.__TAURI__={core:{invoke:async(cmd,data)=>{
+        if(cmd==='membership'&&data.op==='duration'){
+          window.meters.push(data.data.action)
+          return {seconds:30}
+        }
         if(cmd==='live_status')return window.configured
         if(cmd!=='live_session'||!data.consent)throw Error('Unexpected invocation')
         calls.push(data)
@@ -54,7 +58,7 @@ async function test(){
         if(remote.iceGatheringState!=='complete')await new Promise(resolve=>{
           remote.onicegatheringstatechange=()=>{if(remote.iceGatheringState==='complete')resolve()}
         })
-        return remote.localDescription.sdp
+        return window.meters?{sdp:remote.localDescription.sdp,call:'fixture'}:remote.localDescription.sdp
       }}}
     })
     await p.goto(base+'/?ui=desk#cases')
@@ -162,11 +166,13 @@ async function test(){
     await click('Save task')
     assert.match(await p.innerText('.voice-status'),/already open/)
     await click('GPT Live')
+    await p.evaluate(()=>window.meters=[])
     await connect('ok')
     await p.waitForSelector('[data-mute]:enabled')
     await p.evaluate(()=>document.documentElement.hidden=true)
     await p.waitForFunction(()=>tracks.every(t=>t.readyState==='ended'))
     await p.evaluate(()=>remote.close())
+    assert.deepEqual(await p.evaluate(()=>meters),['start','end'])
     assert.deepEqual(errors,[])
     console.log('Local WebRTC exchange, explicit consent, cancellation, mute, captions, excerpt consent, lock, client draft, task and navigation passed')
   }catch(e){

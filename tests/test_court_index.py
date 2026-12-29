@@ -74,5 +74,11 @@ class CourtIndex(unittest.TestCase):
             for name in [old, new, new+"map"]:
                 self.assertIn(name, acts)
             self.assertTrue(section and target and min(page, other, table) > 0)
-        for name, url in catalogue["web"]:
+        regions = {"us": set(), "ew": set()}
+        for name, url, *scope in catalogue["web"]:
             self.assertTrue(name and url.startswith("https://"))
+            if scope:
+                self.assertEqual(len(scope), 1)
+                regions[scope[0]].add(url.split("/")[2])
+        self.assertEqual(regions["us"], {"uscode.house.gov", "www.supremecourt.gov"})
+        self.assertEqual(regions["ew"], {"www.legislation.gov.uk", "caselaw.nationalarchives.gov.uk"})

@@ -848,6 +848,8 @@
     ;(await see('.desk-side a[href="#plans"]')).click()
     if((await see('[data-total]')).textContent!=='7'||(await see('[data-tokens]')).textContent!=='259'||
        (await see('[data-live]')).textContent!=='1')throw Error('Incorrect native activity totals')
+    await see('[data-updates] p')
+    if(!document.querySelector('[data-access]').hidden)throw Error('Unexpected managed plan')
     document.querySelector('[data-cycle=year]').click()
     if(!document.querySelector('.plan-options').textContent.includes('14,990'))throw Error('Plan period failed')
     await progress('Usage, token totals, Live negotiation and plan comparison passed')
