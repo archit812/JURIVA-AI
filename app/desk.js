@@ -48,6 +48,7 @@ export function sidebar(cases,view,origin,tab) {
       ${nav('contacts','users','Contacts')}
       ${nav('billing','bill','Billing')}
       ${nav('moot','gavel','Moot court')}
+      ${nav('plans','spark','Plans &amp; usage')}
       ${nav('tools','book','All tools')}
       ${nav('archive','history','Archived',cases.length-active.length)}
     </nav>

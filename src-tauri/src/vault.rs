@@ -7,6 +7,7 @@ pub mod mail;
 pub mod mobile;
 mod recovery;
 mod trash;
+mod usage;
 use aes_gcm::{
     aead::{Aead, Payload},
     Aes256Gcm, KeyInit, Nonce,
@@ -141,6 +142,7 @@ struct Challenge {
     generation: Vec<u8>,
 }
 struct Session {
+    activity_gap: bool,
     legacy_until: u64,
     email: String,
     uid: String,
@@ -247,6 +249,7 @@ impl Vault {
         firm::init(&db)?;
         links::init(&db)?;
         mobile::init(&db)?;
+        usage::init(&db)?;
         Ok(Vault(Mutex::new(State {
             db,
             challenge: None,
@@ -477,6 +480,7 @@ impl State {
             session.active = t;
         }
         match action {
+            "ai_activity" => return usage::summary(&self.db, session, t),
             "change_password" | "delete_account" => {
                 return self.change_password(data, t, action == "delete_account")
             }
@@ -697,6 +701,7 @@ impl State {
             }
         }
         self.session = Some(Session {
+            activity_gap: false,
             legacy_until: 0,
             email: c.email,
             uid,
@@ -904,6 +909,7 @@ pub async fn account(
 mod tests {
     use super::*;
     include!("vault/phase9_tests.rs");
+    include!("vault/usage_tests.rs");
     const T: u64 = 1800000000;
     fn fixture() -> Vault {
         Vault::new(Connection::open_in_memory().unwrap()).unwrap()

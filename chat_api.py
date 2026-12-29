@@ -46,11 +46,17 @@ def complete(payload, model, credential, stage=None):
     response = json.loads(raw)
     choice = response["choices"][0]
     if stage:
-        return arguments(choice, stage)
-    text = choice["message"].get("content")
-    if choice.get("finish_reason") != "stop" or not isinstance(text, str) or not text.strip():
-        raise ValueError()
-    return {"answer": text.strip(), "model": model}
+        result = arguments(choice, stage)
+    else:
+        text = choice["message"].get("content")
+        if choice.get("finish_reason") != "stop" or not isinstance(text, str) or not text.strip():
+            raise ValueError()
+        result = {"answer": text.strip(), "model": model}
+    usage = response.get("usage")
+    total = usage.get("total_tokens") if isinstance(usage, dict) else None
+    if type(total) is int and 0 <= total <= 100_000_000:
+        result["_tokens"] = total
+    return result
 
 
 class WorkspaceHandler(SimpleHTTPRequestHandler):

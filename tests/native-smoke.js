@@ -74,6 +74,8 @@
       const {vault,identity}=await import('./session.js')
       if(identity.email!=='disposable@example.test'||(await storage.allCases()).length ||
         (await vault('backup_status')).items.length)throw Error('Account isolation failed')
+      const counts=(await vault('ai_activity')).months[0]
+      if(counts.tokens||counts.reported||counts.live)throw Error('Usage leaked across accounts')
       const {sample}=await import('./model.js')
       const [record,files]=sample()
       record.title='Temporary account only'
@@ -843,6 +845,12 @@
     const contacts=intake.map(c=>c.register.people.find(p=>p.id===c.clientPartyId))
     if(contacts.length!==2||!contacts[0].contactId||contacts[0].contactId!==contacts[1].contactId||
       contacts.some(p=>p.email!=='intake@example.test'))throw Error('Client intake link failed')
+    ;(await see('.desk-side a[href="#plans"]')).click()
+    if((await see('[data-total]')).textContent!=='7'||(await see('[data-tokens]')).textContent!=='259'||
+       (await see('[data-live]')).textContent!=='1')throw Error('Incorrect native activity totals')
+    document.querySelector('[data-cycle=year]').click()
+    if(!document.querySelector('.plan-options').textContent.includes('14,990'))throw Error('Plan period failed')
+    await progress('Usage, token totals, Live negotiation and plan comparison passed')
     sessionStorage.setItem('fixture-account','new')
     ;(await see('[data-action="sign-out"]')).click()
   }catch(err){await invoke('check_result',{result:String(err)})}

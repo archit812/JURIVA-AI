@@ -13,6 +13,7 @@ import * as practiceTools from './practice-tools.js'
 import * as fileRegister from './case-file.js'
 import {change as changeMatter,kinds,duplicate,references,pending,scheduleText,items} from './matter-data.js'
 import {select,pair} from './matter-forms.js'
+import {mountPlans} from './plans.js'
 import {mountSecurity} from './security.js'
 import {autoBackup,workingCopy,workingCopies,personal,flushDrafts} from './recovery.js'
 import {identity, signOut, vault} from './session.js'
@@ -105,6 +106,7 @@ function sidebar(activeTool, origin) {
       ${recent.length?`<small>Recently updated</small>${links(recent)}`:''}
       ${!pinned.length&&!recent.length?'<small>Pinned cases</small><p>Pin a case to keep it here.</p>':''}</section>
     <div class="utilities">
+      <a href="#plans">${i('spark')}Plans &amp; usage</a>
       <a href="#tool/security${origin}" title="Security &amp; privacy">${i('shield')}Security</a>
       <a href="#tool/themes${origin}" title="Themes preview">${i('palette')}Themes</a>
     </div>
@@ -416,6 +418,13 @@ function renderView(invoiceFilter) {
   const selected = (page==='tool'||(page==='example'&&id==='research')) && tools.find(t=>t.key===id)
   const parentId = selected ? source : ['tools','billing'].includes(page) ? id : current?.id
   const origin = cases.some(c=>c.id===parentId) ? '/'+parentId : ''
+  if(page==='plans'){
+    view='plans'
+    document.title='Juriva · Plans & usage'
+    $('#app').innerHTML=sidebar(null,'')+`<main class="practice plan-page">${desk.top('Plans & usage')}<div data-plans></div></main>`
+    mountPlans($('[data-plans]'))
+    return
+  }
   if(desk.desktop&&page==='assistant'){
     view='assistant'
     panel='chat'

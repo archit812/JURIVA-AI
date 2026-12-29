@@ -54,6 +54,22 @@ class ChatTests(unittest.TestCase):
 
 
     @patch("chat_api.urlopen")
+    def test_token_metadata(self, upstream):
+        with patch.dict(os.environ,{"OPENROUTER_API_KEY":"test-secret"}):
+            for raw in [None, -1, True, "100", 100000001, 0, 445]:
+                upstream.return_value=io.BytesIO(json.dumps({
+                    "choices":[{"finish_reason":"stop","message":{"content":"Answer"}}],
+                    "usage":{"total_tokens":raw,"extra":"private"}
+                }).encode())
+                code, result=self.request({"question":"Test","context":""})
+                self.assertEqual(code,200)
+                self.assertNotIn("private",str(result))
+                if type(raw) is int and 0 <= raw <= 100000000:
+                    self.assertEqual(result["_tokens"],raw)
+                else:
+                    self.assertNotIn("_tokens",result)
+
+    @patch("chat_api.urlopen")
     def test_agent(self, upstream):
         task={"stage":"plan","task":"Summarize","records":json.dumps([{"id":1,"label":"Facts","kind":"Key facts"}])}
         send=lambda body:self.request(body,path="/api/ai/agent")

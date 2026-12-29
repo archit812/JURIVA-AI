@@ -45,7 +45,7 @@ def fixture(req, timeout):
         else:
             assert payload == {"record":"","question":"Hi"}
         choice={"finish_reason":"stop","message":{"content":"Mock answer"}}
-    return io.BytesIO(json.dumps({"choices":[choice]}).encode())
+    return io.BytesIO(json.dumps({"choices":[choice],"usage":{"total_tokens":37}}).encode())
 
 
 with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlopen",side_effect=fixture) as upstream:

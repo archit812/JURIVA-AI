@@ -108,7 +108,7 @@ pub async fn reviewed_chat(
     question: String,
     context: String,
 ) -> Result<Value, String> {
-    vault.require()?;
+    let session = vault.export_session()?;
     if question.trim().is_empty()
         || question.chars().count() > 2000
         || context.chars().count() > 30000
@@ -120,6 +120,7 @@ pub async fn reviewed_chat(
         .as_str()
         .filter(|s| !s.trim().is_empty())
         .ok_or("No response. Please retry.")?;
+    vault.record_activity(&session, "chat", &data)?;
     Ok(json!({"answer":answer,"model":data["model"].as_str().unwrap_or(DEFAULT_MODEL)}))
 }
 
@@ -142,8 +143,22 @@ pub async fn agent_step(
     task: String,
     records: String,
 ) -> Result<Value, String> {
-    vault.require()?;
-    request("agent", Some(task_payload(&stage, &task, &records)?)).await
+    let session = vault.export_session()?;
+    let mut result = request("agent", Some(task_payload(&stage, &task, &records)?)).await?;
+    let valid = match stage.as_str() {
+        "plan" => result["ids"].is_array() && result["skill"].is_string(),
+        "write" => result["body"].is_string() && result["title"].is_string(),
+        "digest" => result["points"].is_array(),
+        _ => false,
+    };
+    if !valid {
+        return Err("Incomplete Juriva AI response.".into());
+    }
+    vault.record_activity(&session, &stage, &result)?;
+    if let Some(obj) = result.as_object_mut() {
+        obj.remove("_tokens");
+    }
+    Ok(result)
 }
 
 #[tauri::command]
@@ -172,11 +187,13 @@ pub async fn live_session(
     if vault.export_session()? != session {
         return Err("Voice session expired.".into());
     }
-    response["sdp"]
+    let answer = response["sdp"]
         .as_str()
         .filter(|s| s.starts_with("v=0") && s.len() <= 65536)
         .map(String::from)
-        .ok_or_else(|| "Invalid Live session answer.".into())
+        .ok_or("Invalid Live session answer.")?;
+    vault.record_activity(&session, "live", &response)?;
+    Ok(answer)
 }
 
 #[cfg(test)]

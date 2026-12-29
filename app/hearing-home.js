@@ -36,6 +36,7 @@ export function sidebar({logo,cases,focused,finder,active,pinned,recent,nav,link
       <small>Library</small>
       ${resources.map(([key,label,glyph])=>`<button type="button" data-library="${key}" title="${label}" aria-haspopup="dialog">${i(glyph)}<span>${label}</span><em>${total(key)}</em></button>`).join('')}
       ${nav('archive','history','Archived',cases.length-active.length)}
+      ${nav('plans','spark','Plans &amp; usage')}
       ${nav('tools','layout','All tools')}
     </nav>
     <section class="pinned">${otherPins.length?`<small>Pinned</small>${links(otherPins)}`:''}

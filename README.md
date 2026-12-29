@@ -211,6 +211,14 @@ Open a case and choose **Practice**. Court & filing checks cause lists, retrieve
 
 Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
 
+### Plans and AI activity · Phase 12A
+
+Open **Plans & usage** in the sidebar. Compare monthly and annual reference prices from [Juriva’s public plans page](https://www.juriva.co.in/#pricing). Switching the price period has no effect on account access. Checkout and free trials are closed. Firm pricing and plan enforcement are pending.
+
+The signed-in desktop shows successful AI requests by UTC calendar month for this account on this Mac. Expand **Request breakdown** to see replies, source selections, drafts and summaries. A single task can involve several requests. **Refresh** returns to the latest month. Only months with activity and the current month are offered within a twelve-month window. The tracker begins with this build and includes online calls made from demo cases.
+
+Reported tokens include only provider responses that supplied valid totals. Live setups count successful session negotiations, including calls that never connected. Neither measure represents a credit balance or connected voice minutes. The encrypted local activity record contains aggregate counts and months. It excludes client text, identifiers of specific cases and provider credentials. It stays outside case backups. See [Phase 12A verification](Phase%2012A%20verification.md).
+
 ### Mobile hearing briefs and paired devices · Phase 11
 
 Open an active case with non-private notes or items marked for the hearing bundle. Choose **Prepare for court → Mobile brief**. Review the case heading and select the individual notes, checklist items and exhibit labels you need. **Save encrypted copy** writes a text file with a new access key. Keep that key separately before closing the dialog. No automatic transfer occurs.
