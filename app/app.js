@@ -29,6 +29,7 @@ import * as threads from './threads.js'
 import {listDeleted,confirmDelete} from './trash.js'
 import { demoMode, generalChat, saveGeneral, recycle, save as persist, allCases, getFile } from './store.js'
 import {mountMoot} from './moot.js'
+import {mobileBrief} from './mobile-brief.js'
 import {mountPacket} from './court-packet.js'
 import {preparation,checkPassages,handlePreparation} from './preparation.js'
 import { sample, newCase, describe, sections, dateLabel, today, briefSections, sourceLabel, sortByDate, matches } from './model.js'
@@ -373,6 +374,7 @@ function brief(c) {
   const blocks = briefSections(c)
   const index = fileRegister.brief(c)
   return `<div class="row no-print"><a class="back" href="#case/${c.id}">${i('arrow-left')}Back to case</a>
+    ${blocks.length||index?action('mobile-brief','doc','Mobile brief'):''}
     ${blocks.length||index?action('print','doc-check','Print / Save PDF','primary'):''}</div>
     <div class="row no-print"><a class="back" href="#case/${c.id}/prepare">Review case analysis and arguments →</a>
       <a class="btn" href="#packet/${c.id}">Build numbered bundle</a></div>
@@ -992,6 +994,7 @@ document.addEventListener('click', event=>{
         notify('Hearing file updated')
       })
       case 'bundle':return court.bundle(c,notify)
+      case 'mobile-brief': return mobileBrief(c,modal,demoMode)
       case 'print': return native?invoke('print_brief'):window.print()
       case 'pin':
         if(!c.pinned&&cases.filter(x=>x.pinned&&!x.archived).length>=8)throw Error('Unpin a case first. You can pin up to eight.')

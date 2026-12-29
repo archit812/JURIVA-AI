@@ -211,6 +211,14 @@ Open a case and choose **Practice**. Court & filing checks cause lists, retrieve
 
 Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
 
+### Mobile hearing briefs · Phase 11A
+
+Open an active case with non-private notes or items marked for the hearing bundle. Choose **Prepare for court → Mobile brief**. Review the case heading and select the individual notes, checklist items and exhibit labels you need. **Save encrypted copy** writes a text file with a new access key. Keep that key separately before closing the dialog. No automatic transfer occurs.
+
+In **Juriva Brief Reader**, choose the file and enter its key. Search the text or source labels, enlarge the text and tick checklist items for this reading session. Locking clears temporary checks. This is a snapshot. Review the export time and confirm the current hearing date before relying on it. Anyone with both the key and the file can open it even if the case later changes or is deleted. If you lose the key, export another copy.
+
+See the [reader build and verification notes](mobile/README.md). The Mac development build is available. The iPhone and iPad target still needs an Apple SDK build and device testing.
+
 ### Specialist review · Phase 10
 
 Choose a **Practice area** when creating or editing a case. **Match matter type** uses the Civil, Criminal, Commercial, Writ or Family preset when applicable. Other types start with no preset. Choose **General** to disable defaults or select any of the 22 practice areas. This leaves the matter type, documents and common tools unchanged.

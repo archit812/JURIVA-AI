@@ -254,6 +254,17 @@
       if(preparation[0].facts[0]!==preparation[1].id||preparation[1].source!==record.docs[0].id)throw Error('Native preparation links lost')
       location.hash='brief/'+record.id
       if((await see('.paper')).textContent.includes('Private submission'))throw Error('Private argument in brief')
+      ;(await see('[data-action="mobile-brief"]')).click()
+      const picks=await see('dialog[open] .brief-picks')
+      if(picks.textContent.includes('Call the client')||picks.textContent.includes('Private submission'))throw Error('Private mobile brief option')
+      picks.querySelector('input').click()
+      document.querySelector('dialog[open] [type=submit]').click()
+      const mobileKey=await see('dialog[open] [data-brief-key]')
+      if(mobileKey.type!=='password'||mobileKey.value.length!==44)throw Error('Mobile export failed')
+      document.querySelector('dialog[open] [type=submit]').click()
+      await pause()
+      if(mobileKey.value)throw Error('Mobile key left in dialog')
+      await progress('Encrypted hearing copy saved and temporary key cleared')
       ;(await see('a[href^="#packet/"]')).click()
       ;(await see('.packet form input[name=oral]')).checked=false
       const issue=[...document.querySelectorAll('.packet label')].find(n=>n.textContent.includes('Receipt issue'))

@@ -62,6 +62,7 @@ fn save_document(
         name.as_str(),
         "Hearing file.pdf"
             | "Juriva client.html"
+            | "Juriva hearing.txt"
             | "Invoice.pdf"
             | "Payment receipt.pdf"
             | "Revised fictional draft.docx"

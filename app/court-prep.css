@@ -62,3 +62,13 @@
   .packet label:has(input:not(:checked))+.packet-range{display:none}
   .packet [role=alert]:not(:empty){color:#ffc794}
 }
+
+.mobile-brief p{font-size:13px;margin:6px 0 12px;color:var(--muted);line-height:1.55}
+.mobile-brief .brief-picks{border-block:1px solid var(--line);max-height:38vh;overflow:auto}
+.mobile-brief .brief-picks label{display:flex;align-items:start;gap:12px;padding:12px 6px;cursor:pointer;color:var(--text);font-weight:400}
+.mobile-brief .brief-picks label+label{border-top:1px solid var(--line)}
+.mobile-brief .brief-picks label:has(:checked){background:#8881}
+.brief-picks span{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;line-height:1.5}
+.brief-picks small{display:block;font-size:12px;color:var(--muted)}
+.mobile-brief .brief-picks input{flex:none;width:16px;height:16px;margin-top:3px}
+input[data-brief-key]{font-family:ui-monospace,monospace;font-size:13px}
