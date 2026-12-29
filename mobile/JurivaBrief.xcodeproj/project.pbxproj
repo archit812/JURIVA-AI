@@ -16,7 +16,7 @@
     };
     112200000000000000000002 = {
       isa = PBXGroup;
-      children = (112200000000000000000005, 112200000000000000000006, 112200000000000000000016, 112200000000000000000003);
+      children = (112200000000000000000005, 112200000000000000000006, 112200000000000000000016, 112200000000000000000017, 112200000000000000000019, 112200000000000000000003);
       sourceTree = "<group>";
     };
     112200000000000000000003 = {
@@ -28,7 +28,7 @@
     112200000000000000000004 = {
       isa = PBXNativeTarget;
       buildConfigurationList = 112200000000000000000011;
-      buildPhases = (112200000000000000000008);
+      buildPhases = (112200000000000000000008, 11220000000000000000001B);
       buildRules = ();
       dependencies = ();
       name = JurivaBrief;
@@ -39,7 +39,7 @@
     112200000000000000000005 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefReader/BriefReader.swift; sourceTree = "<group>";};
     112200000000000000000006 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefReader/HearingBrief.swift; sourceTree = "<group>";};
     112200000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = JurivaBrief.app; sourceTree = BUILT_PRODUCTS_DIR;};
-    112200000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (112200000000000000000009, 11220000000000000000000A); runOnlyForDeploymentPostprocessing = 0;};
+    112200000000000000000008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (112200000000000000000018, 112200000000000000000009, 11220000000000000000000A); runOnlyForDeploymentPostprocessing = 0;};
     112200000000000000000009 = {isa = PBXBuildFile; fileRef = 112200000000000000000005;};
     11220000000000000000000A = {isa = PBXBuildFile; fileRef = 112200000000000000000006;};
     112200000000000000000010 = {isa = XCConfigurationList; buildConfigurations = (112200000000000000000012, 112200000000000000000013); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release;};
@@ -48,6 +48,11 @@
     112200000000000000000013 = {isa = XCBuildConfiguration; buildSettings = {SWIFT_OPTIMIZATION_LEVEL = "-O";}; name = Release;};
     112200000000000000000014 = {isa = XCBuildConfiguration; baseConfigurationReference = 112200000000000000000016; buildSettings = {}; name = Debug;};
     112200000000000000000015 = {isa = XCBuildConfiguration; baseConfigurationReference = 112200000000000000000016; buildSettings = {}; name = Release;};
+    112200000000000000000017 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BriefReader/Devices.swift; sourceTree = "<group>";};
+    112200000000000000000018 = {isa = PBXBuildFile; fileRef = 112200000000000000000017;};
+    112200000000000000000019 = {isa = PBXFileReference; lastKnownFileType = text.html; path = build/assets/index.html; sourceTree = "<group>";};
+    11220000000000000000001A = {isa = PBXBuildFile; fileRef = 112200000000000000000019;};
+    11220000000000000000001B = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (11220000000000000000001A); runOnlyForDeploymentPostprocessing = 0;};
     112200000000000000000016 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Reader.xcconfig; sourceTree = "<group>";};
   };
   rootObject = 112200000000000000000001;

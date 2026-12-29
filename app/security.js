@@ -1,3 +1,4 @@
+import {mountDevices} from './devices.js'
 import {identity,vault,signOut} from './session.js'
 import {esc} from './desk.js'
 import {demoMode} from './store.js'
@@ -7,7 +8,7 @@ const time = t => new Date(t*1000).toLocaleString('en-IN',{dateStyle:'medium',ti
 const command=(action,title,id='')=>`<button type="button" data-manage="${action}" data-ref="${esc(id)}">${title}</button>`
 const password=(name,title)=>`<label>${title}<input type="password" name="${name}" autocomplete="off" maxlength="256" required></label>`
 
-export function mountSecurity(root,{cases,modal,notify,refresh,recover,run}){
+export function mountSecurity(root,{cases,modal,notify,refresh,recover,run,save}){
   if(demoMode){
     root.insertAdjacentHTML('beforeend','<div><a href="?ui=desk#tool/security">Open your personal workspace to manage backups →</a></div>')
     return
@@ -29,6 +30,7 @@ export function mountSecurity(root,{cases,modal,notify,refresh,recover,run}){
     </div>
     <div><details><summary>Recent account activity</summary><div id="events"></div></details></div>
     <div><h3>Delete local account</h3><p>Permanently remove this account and its data from Juriva on this Mac.</p>${command('delete','Delete account…')}</div>`)
+  mountDevices(root,{cases,modal,notify,run,refresh,save})
   const $=selector=>root.querySelector(selector)
   let drafts=[]
   async function update(){
@@ -110,7 +112,7 @@ export function mountSecurity(root,{cases,modal,notify,refresh,recover,run}){
         case 'restore_local':return modal('Restore local snapshot',warning,'Restore as copies',go)
         case 'legacy':return modal('Import earlier cases',`<p>Only continue if these pre-account cases on this Mac belong to you. After Mac verification, they will be copied into ${esc(identity.email)}. Existing case IDs are skipped. The old workspace remains unchanged.</p>`,'Verify with macOS',go)
         case 'export':return modal('Export readable files','<p>Anyone with access to the export folder can read these cases and attachments. A new folder will contain a JSON file per case and the originals named by document ID.</p>','Choose folder',go)
-        case 'delete':return modal('Delete account permanently',`<p>This removes your cases, attachments, unsaved drafts, local snapshots, owned shared folders, connected credentials, signing key and history. External backups and earlier app copies remain.</p>
+        case 'delete':return modal('Delete account permanently',`<p>This removes your cases, attachments, unsaved drafts, local snapshots, owned shared folders, connected credentials, signing key and history. Revoke paired devices first. Deleting this account removes your ability to revoke them. Relay data, external backups and earlier app copies remain.</p>
           <label>Type ${esc(identity.email)} to confirm<input name="confirm" required autocomplete="off"></label>
           ${password('password','Current account password')}
           <label>Fresh authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required></label>`,'Delete permanently',go)

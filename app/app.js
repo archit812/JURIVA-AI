@@ -567,7 +567,7 @@ function renderView(invoiceFilter) {
         </details></div>
       </section></main>`
     mountSecurity($('.account-settings'),{
-      cases:()=>cases,modal,notify,run,
+      cases:()=>cases,modal,notify,run,save,
       refresh:async()=>{cases=await allCases()},
       recover:copy=>{
         const c=cases.find(c=>c.id===copy.cid)

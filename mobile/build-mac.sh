@@ -7,6 +7,8 @@ mkdir -p "$out"
 out=$(cd "$out" && pwd)
 app="$out/Juriva Brief Reader.app/Contents"
 mkdir -p "$app/MacOS" "$app/Resources" "$out/swift-cache"
+node mobile/bundle.mjs
+cp mobile/build/assets/index.html "$app/Resources/index.html"
 swiftc -swift-version 6 -warnings-as-errors -parse-as-library \
   -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$out/swift-cache" \
   mobile/BriefReader/*.swift -o "$app/MacOS/JurivaBrief"
@@ -22,6 +24,7 @@ cat > "$app/Info.plist" <<'PLIST'
   <key>CFBundleShortVersionString</key><string>0.1</string>
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>NSCameraUsageDescription</key><string>Scan a Juriva pairing code or case document.</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 PLIST

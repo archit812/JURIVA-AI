@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';script-src 'unsafe-inline';img-src data:;media-src blob:;connect-src https:;form-action 'none';base-uri 'none'">
+<title>Juriva</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);font:16px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:#171719;color:#f3f3f4;color-scheme:dark;overflow-wrap:anywhere}
+header,main,#status{max-width:1050px;margin:auto;padding:18px 22px}
+header,#top,.actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header{padding-block:10px}#top button,.utility{background:transparent;border:0;color:#c9cbd1;padding:9px 8px}
+header{border-bottom:1px solid #ffffff18;justify-content:space-between}header strong{font-size:20px;letter-spacing:-.7px}
+h1{letter-spacing:-.6px;font-size:24px;line-height:1.2}h2{font-size:16px}p,small,#status{color:#b3b4bc}small{display:block}
+#status:empty{display:none}#status{padding-block:10px;background:#25262b;font-size:14px}section{padding:14px 0}
+button,input,select,.file{font:inherit;font-size:15px;background:#303136;border:1px solid #ffffff16;color:inherit;min-height:44px;padding:10px 14px;border-radius:10px;cursor:pointer}
+button.primary,.primary.file{background:#e7ecfa;color:#14161d;font-weight:600}
+button:disabled{opacity:.5}input:not([type=checkbox]){display:block;width:100%;margin:10px 0}input[type=checkbox]{min-height:auto}
+.file input[type=file],[hidden]{display:none!important}.file{display:inline-block}article{border-top:1px solid #ffffff19;padding:15px 0;white-space:pre-wrap}
+article b{color:#b3b4bc;display:block;font-size:13px;margin-bottom:5px}article small{margin-top:8px}
+.large article{font-size:21px}canvas,video,img{display:block;max-width:100%;max-height:65vh;margin:14px auto;border-radius:5px}canvas{touch-action:none}
+.toolbar{padding-top:0;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.toolbar button{padding:10px 12px;font-size:14px}
+#reader h1{font-size:clamp(24px,3vw,31px);margin:10px 0 6px}
+#reader p{margin-top:0}#reader small{font-size:13px}
+#reader article{padding:20px 0;line-height:1.65}
+#reader article b{font-size:14px;margin-bottom:6px}
+#reader input[type=search]{margin:18px 0}
+#reader .sheet{background:#212124;padding:16px;border-radius:14px;display:flex;flex-direction:column;align-items:center}
+.sheet h2{margin:0;font-weight:500}
+.sheet img{border-radius:2px;max-height:58vh;object-fit:contain}
+#reader{display:grid;gap:18px}.intro{max-width:510px;margin:6vh auto}#reader>div{min-width:0}
+@media(min-width:760px){#reader:has(.sheet){grid-template-columns:2fr 3fr}.sheet{position:sticky;top:10px;align-self:start}}
+#reader.expanded{display:block}
+#reader.expanded .sheet{position:static;padding:8px 0}
+#reader.expanded .sheet img{width:100%;max-height:none}
+#reader.expanded .sheet .actions{position:sticky;bottom:8px}
+</style></head>
+<body><header><strong>Juriva</strong><div id="top"></div></header>
+<div id="status" role="status"></div><main><p>Unlock on this device to continue.</p></main><script>/*BUNDLE*/</script></body></html>

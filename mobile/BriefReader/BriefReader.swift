@@ -4,9 +4,15 @@ import UniformTypeIdentifiers
 #if !BRIEF_TEST
 @main
 struct BriefReader: App {
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(DeviceDelegate.self) var delegate
+    #endif
     var body: some Scene {
         WindowGroup {
-            ReaderWindow()
+            TabView {
+                ReaderWindow().tabItem { Label("Brief", systemImage: "doc.text") }
+                DeviceWorkspace().tabItem { Label("Paired case", systemImage: "iphone") }
+            }
                 #if os(macOS)
                 .frame(minWidth: 350, minHeight: 460)
                 #endif
@@ -105,6 +111,7 @@ struct ReaderWindow: View {
             }
         }
         .privacySensitive()
+        .onDisappear { session.lock() }
         .onChange(of: phase) { _, state in
             session.transition(to: state)
         }

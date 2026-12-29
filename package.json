@@ -20,6 +20,7 @@
     "esbuild": "0.28.2",
     "fflate": "0.8.4",
     "hyparquet": "1.35.3",
+    "jsqr": "1.4.0",
     "prosemirror-commands": "1.7.3",
     "prosemirror-history": "1.5.3",
     "prosemirror-keymap": "1.2.3",
@@ -28,6 +29,7 @@
     "prosemirror-state": "1.4.4",
     "prosemirror-tables": "1.8.5",
     "prosemirror-view": "1.45.0",
+    "qrcode": "1.5.4",
     "tesseract.js-core": "7.0.0"
   }
 }

@@ -4,6 +4,7 @@ pub mod backup;
 mod firm;
 pub mod links;
 pub mod mail;
+pub mod mobile;
 mod recovery;
 mod trash;
 use aes_gcm::{
@@ -245,6 +246,7 @@ impl Vault {
         mail::init(&db)?;
         firm::init(&db)?;
         links::init(&db)?;
+        mobile::init(&db)?;
         Ok(Vault(Mutex::new(State {
             db,
             challenge: None,

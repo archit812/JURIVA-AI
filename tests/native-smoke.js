@@ -78,6 +78,8 @@
       const [record,files]=sample()
       record.title='Temporary account only'
       await storage.save(record,files)
+      if((await invoke('mobile_device',{token:identity.token,data:{op:'list'}})).length)
+        throw Error('Device list leaked across accounts')
       await vault('auto_backup')
       location.hash='tool/security'
       await see('[data-manage="check_local"]')
@@ -111,6 +113,25 @@
       record.specialistReviews=[{area:'civil',issue:'proof',state:'Follow up',finding:'Verify signed register',
         clips:{left:{source:record.docs[0].id,offset,page:1,quote:reviewQuote}}}]
       await storage.save(record,files)
+      const device=data=>invoke('mobile_device',{token:identity.token,data})
+      const request={op:'create',label:'Fictional tablet',confirmed:true,cid:record.id}
+      for(const data of [{...request,confirmed:false},{...request,cid:'missing'}]){
+        if(await device(data).then(()=>true,()=>false))throw Error('Invalid pairing allowed')
+      }
+      const pair=await device(request)
+      const devices=await device({op:'list'})
+      if(devices.length!==1||devices[0].id!==pair.id||devices[0].key||devices[0].auth||
+        !pair.key||!pair.invite||pair.auth||!(await device({op:'status',id:pair.id})).claimed)
+        throw Error('Unexpected mobile device metadata')
+      if(await device({op:'approve',id:pair.id,code:'654321'}).then(()=>true,()=>false))throw Error('Incorrect code accepted')
+      await device({op:'approve',id:pair.id,code:'012345'})
+      const mobile=data=>device({id:pair.id,cid:record.id,...data})
+      if(await mobile({op:'content_key',cid:'other'}).then(()=>true,()=>false))throw Error('Wrong case allowed')
+      const {seal}=await import('./exchange.js')
+      const payload=await seal(await mobile({op:'content_key'}),'brief/'+pair.id+'/1',{version:1,title:record.title})
+      if((await mobile({op:'publish',base:0,payload})).version!==1)throw Error('Mobile publish failed')
+      if(await mobile({op:'publish',base:0,payload}).then(()=>true,()=>false))throw Error('Stale publish allowed')
+      await progress('Native pairing, approval, key scope and update passed')
       await vault('auto_backup')
       location.hash='tool/security'
       ;(await see('[data-manage="check_local"]')).click()
@@ -125,6 +146,11 @@
       const attachment=await storage.getFile(copy.id,copy.docs[0].id)
       if(!attachment || await attachment.text()!==await files[0][1].text())throw Error('Restored attachment mismatch')
       if(copy.practiceArea!=='civil'||copy.specialistReviews[0].clips.left.source!==copy.docs[0].id)throw Error('Restored specialist links missing')
+      const afterRestore=await device({op:'list'})
+      if(afterRestore.length!==1||afterRestore[0].cid!==record.id)throw Error('Pairing copied during restore')
+      if(!(await mobile({op:'revoke'})).revoked||(await device({op:'list'})).length)
+        throw Error('Mobile revocation failed')
+      await progress('Backups exclude paired devices and native revocation passed')
       location.hash='case/'+copy.id+'/specialist'
       ;(await see('.specialist nav button:nth-child(3)')).click()
       if((await see('.area-clip blockquote')).textContent!==reviewQuote)throw Error('Restored excerpt mismatch')

@@ -12,6 +12,7 @@ from local_inbox import inbox
 from pypdf import PdfReader
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from relay.server import serve
 from owner_server import Backend, PrivateAPI
 
 
@@ -50,7 +51,16 @@ def fixture(req, timeout):
 with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlopen",side_effect=fixture) as upstream:
     folder=Path(d)/'juriva-ai'
     folder.mkdir(mode=0o700)
-    with Backend(str(folder/'service.sock'),PrivateAPI) as server, inbox(d) as mailbox:
+    with Backend(str(folder/'service.sock'),PrivateAPI) as server, inbox(d) as mailbox, serve(str(Path(d)/'relay.db'),'r'*32) as relay:
+        # Stand in for the handset only. Desktop requests still use the real native command.
+        original = relay.relay.call
+        def with_handset(data):
+            reply = original(data)
+            if data['op'] == 'create':
+                original(dict(op='claim', id=data['id'], auth=data['invite'], device='a'*43+'=', code='012345'))
+            return reply
+        relay.relay.call = with_handset
+        threading.Thread(target=relay.serve_forever,daemon=True).start()
         threading.Thread(target=mailbox.serve_forever,daemon=True).start()
         server.credential="fictional-test"
         server.live_key="test-live-credential"
@@ -66,7 +76,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
         live_api.urlopen=Mock(side_effect=live_fixture)
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
-            subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=360 if os.getenv('JURIVA_TEST_COURT_PDF') else 150,check=True)
+            subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_RELAY_URL=f'http://127.0.0.1:{relay.server_port}',JURIVA_RELAY_SECRET='r'*32,JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=360 if os.getenv('JURIVA_TEST_COURT_PDF') else 150,check=True)
             assert upstream.call_count==7 and mailbox.checked and live_api.urlopen.call_count==1
             from zipfile import ZipFile
             with ZipFile(Path(d) / "Revised fictional draft.docx") as archive:
@@ -105,10 +115,11 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
             for path in [database, *vault.glob("snapshots-*/*.juriva")]:
                 raw = path.read_bytes()
                 for marker in [b"fixture@example.test", b"fictional only 123!", b"Sharma Textiles", b"Private submission", b"Fictional practice",
-                               b"Delivery register", b"A fictional unsaved draft", b"Temporary account only", b"Fictional local template"]:
+                               b"Delivery register", b"A fictional unsaved draft", b"Temporary account only", b"Fictional local template", b"Fictional tablet"]:
                     assert marker not in raw, "Unexpected plaintext in fixture storage"
             print("Two-account isolation, scoped deletion, SQLite integrity and storage markers passed")
             print('Loopback inbox received one fictional message and verified delivery status')
         finally:
+            relay.shutdown()
             mailbox.shutdown()
             server.shutdown()

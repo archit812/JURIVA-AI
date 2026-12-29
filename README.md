@@ -211,13 +211,15 @@ Open a case and choose **Practice**. Court & filing checks cause lists, retrieve
 
 Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
 
-### Mobile hearing briefs · Phase 11A
+### Mobile hearing briefs and paired devices · Phase 11
 
 Open an active case with non-private notes or items marked for the hearing bundle. Choose **Prepare for court → Mobile brief**. Review the case heading and select the individual notes, checklist items and exhibit labels you need. **Save encrypted copy** writes a text file with a new access key. Keep that key separately before closing the dialog. No automatic transfer occurs.
 
 In **Juriva Brief Reader**, choose the file and enter its key. Search the text or source labels, enlarge the text and tick checklist items for this reading session. Locking clears temporary checks. This is a snapshot. Review the export time and confirm the current hearing date before relying on it. Anyone with both the key and the file can open it even if the case later changes or is deleted. If you lose the key, export another copy.
 
-See the [reader build and verification notes](mobile/README.md). The Mac development build is available. The iPhone and iPad target still needs an Apple SDK build and device testing.
+For a paired device, configure the [private relay](mobile/README.md) and open **Security & backups → Paired devices** in a signed-in personal workspace. Pair one case by QR and confirm the six digits from the phone. Choose **Device status → Send update** to share selected hearing material and an optional page. Review returning scans on the Mac. Use **Revoke** before removing an account or retiring a device. Disconnected devices can keep an offline copy until they reconnect.
+
+See the [build, setup and verification notes](mobile/README.md). The paired workflow is for fictional test matters until the hosting, device, delivery and security checks are complete.
 
 ### Specialist review · Phase 10
 
