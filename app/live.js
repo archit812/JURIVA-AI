@@ -1,5 +1,5 @@
 import {identity} from './session.js'
-import {invoke} from './native.js'
+import {invoke,aiScope} from './native.js'
 import {outline} from './voice-commands.js'
 
 // No case data enters session negotiation. Only the optional, reviewed excerpt
@@ -185,7 +185,9 @@ export function mountLive(panel,focused,review){
       await peer.setLocalDescription(offer)
       if(active!==s)return
       s.token=identity?.token
-      const answer=await invoke('live_session',{sdp:offer.sdp,consent:true})
+      const scope=await aiScope(focused)
+      if(active!==s)return
+      const answer=await invoke('live_session',{sdp:offer.sdp,consent:true,scope})
       const sdp=typeof answer==='string'?answer:answer.sdp
       if(typeof answer!=='string'){
         if(!answer.call)throw Error()
@@ -219,7 +221,8 @@ export function mountLive(panel,focused,review){
     excerpt.value=outline(focused,{kind:'last'}).text.slice(0,350)
     excerpt.focus()
   }
-  share.onclick=()=>{
+  share.onclick=async()=>{
+    try{await aiScope(focused)}catch(e){end(e.message);return}
     const s=active
     if(!s?.ready||s.pending||s.channel.readyState!=='open')return
     const content=excerpt.value.trim()

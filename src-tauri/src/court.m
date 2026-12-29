@@ -49,7 +49,7 @@ static NSDictionary *recognize(NSImage *image) {
                                 arrayByAddingObject:@(lround(candidate.confidence*100))]];
         [text appendString:candidate.string];
         sum+=candidate.confidence;
-        if(lround(candidate.confidence*100)<80) uncertain++;
+        if(lround(candidate.confidence*100)<90) uncertain++;
         count++;
     }
     return @{@"text":text,@"regions":regions,@"engine":@"Apple Vision",

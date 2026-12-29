@@ -24,7 +24,7 @@ self.onmessage=async({data:{lang,model,png}})=>{
       group=id
       regions.push([text.length,word.length,x/width,y/height,w/width,h/height,Math.round(score)])
       text+=word
-      if(Math.round(score)<80)uncertain++
+      if(Math.round(score)<90)uncertain++
     }
     if(!text)throw Error()
     self.postMessage({text,regions:regions.slice(0,3000),confidence:api.MeanTextConf(),uncertain,lang,engine:'Tesseract'})

@@ -1,3 +1,4 @@
+import {adverseReference} from './answer-review.js'
 import {icon} from './icons.js'
 import {pages} from './document-engine.js'
 import {esc} from './desk-text.js'
@@ -28,7 +29,7 @@ export function mountSources(root,c){
   list()
 }
 
-export function mountAssistant(root,suggest,error){
+export function mountAssistant(root,suggest,error,c){
   const $=q=>root.querySelector(q)
   const input=$('#studio-question'),attachment=$('#studio-quote'),preview=$('#studio-request')
   const thread=$('#studio-thread'),review=$('#studio-review')
@@ -83,11 +84,16 @@ export function mountAssistant(root,suggest,error){
       $('#studio-send').textContent='Sending…'
       $('#studio-cancel').textContent='Stop'
       try{
-        const result=await reviewedChat(question,context,signal)
+        const result=await reviewedChat(question,context,signal,c)
         if(signal.aborted||!root.isConnected)return
         if(!result.answer)throw Error('No answer was returned.')
         turn('You',question)
         turn('Juriva',result.answer)
+        if(adverseReference(c,result.answer)){
+          turn('Review required','This response mentions an authority marked overruled or reversed. Check Research before use.')
+          clear()
+          return
+        }
         const original=target
         input.value=''
         attach('')

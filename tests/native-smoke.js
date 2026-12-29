@@ -25,6 +25,12 @@
         await see('#email')
         const state=await invoke('account',{action:'status',data:{}})
         if(!state.registered || state.token) throw Error('Account deletion scope failed')
+        ;(await see('#email')).value='disposable@example.test'
+        ;(await see('form .primary')).click()
+        ;(await see('#password')).value='fictional only 123!'
+        ;(await see('form .primary')).click()
+        const confirm=await see('#restore')
+        if(!confirm.required||confirm.checked)throw Error('Missing restoration consent')
         await invoke('check_result',{result:'pass'})
         return
       }
@@ -402,9 +408,9 @@
         livePeer.createDataChannel('oai-events')
         const {sdp}=await livePeer.createOffer()
         let rejected=false
-        try{await invoke('live_session',{sdp,consent:false})}catch{rejected=true}
+        try{await invoke('live_session',{scope:{kind:'general'},sdp,consent:false})}catch{rejected=true}
         if(!rejected)throw Error('Live consent was not enforced')
-        const answer=await invoke('live_session',{sdp,consent:true})
+        const answer=await invoke('live_session',{scope:{kind:'general'},sdp,consent:true})
         if(answer!==sdp)throw Error('Unexpected Live test service response')
       }finally{livePeer.close()}
       await progress('WebKit Live offer and private socket negotiation passed')
@@ -574,9 +580,9 @@
     await see('[data-row]')
     if(document.querySelector('#generate').disabled||document.querySelector('#connect'))throw Error('Expected managed AI')
     const records=[{id:1,label:'Fictional note',kind:'Key facts'}]
-    const plan=await invoke('agent_step',{stage:'plan',task:'Summarise',records:JSON.stringify(records)})
+    const plan=await invoke('agent_step',{scope:{kind:'case',space:'desk-demo',cid:'demo-0'},stage:'plan',task:'Summarise',records:JSON.stringify(records)})
     if(plan.ids[0]!==1)throw Error('Agent did not receive the plan')
-    const draft=await invoke('agent_step',{stage:'write',task:'Summarise',records:JSON.stringify({skill:plan.skill,sources:[{...records[0],text:'Test'}]})})
+    const draft=await invoke('agent_step',{scope:{kind:'case',space:'desk-demo',cid:'demo-0'},stage:'write',task:'Summarise',records:JSON.stringify({skill:plan.skill,sources:[{...records[0],text:'Test'}]})})
     if(draft.title!=='Mock draft')throw Error('No draft')
     document.querySelector('#pick').click()
     document.querySelector('[data-skill="0"]').click()

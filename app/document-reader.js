@@ -1,4 +1,4 @@
-import {layout,languages,original,recognize,tables} from './document-engine.js'
+import {needsReview,unclearRegions,layout,languages,original,recognize,tables} from './document-engine.js'
 import {esc} from './desk-text.js'
 
 // Reading positions live only in this signed-in window. Never persist selections in web storage.
@@ -43,15 +43,16 @@ function drawImage(canvas,img,regions,ranges){
 }
 function quality(row){
   if(!row.text.trim())return 'No readable text. Check the original or try another OCR language.'
+  if(row.handwriting)return 'Handwriting flagged · Check this page against the original.'
   if(row.edited)return 'Manually corrected OCR · Check against the original.'
   if(!row.engine)return 'Extracted text'
-  const warning=row.confidence<80||row.uncertain?' · Uncertain text. Check handwriting and numbers.':' · Verify against the original.'
+  const warning=needsReview(row)?' · Uncertain text. Check handwriting and numbers.':' · Verify against the original.'
   return row.engine+' · '+row.confidence+'% OCR confidence'+warning
 }
 function uncertainText(row){
-  if(!row.uncertain)return ''
-  const words=(row.regions||[]).filter(box=>box[6]<80).map(([a,n])=>row.text.slice(a,a+n))
-  return '<details class="table-view"><summary>Check unclear text ('+row.uncertain+')</summary><p>'+
+  const words=unclearRegions(row).map(([a,n])=>row.text.slice(a,a+n))
+  if(!words.length&&!row.uncertain)return ''
+  return '<details class="table-view"><summary>Check unclear text ('+Math.max(words.length,row.uncertain||0)+')</summary><p>'+
     esc(words.slice(0,80).join(' · '))+'</p><p>Confidence is an OCR estimate. Inspect handwriting on the original page.</p></details>'
 }
 function tableView(text){
@@ -217,13 +218,13 @@ export async function readSource(c,ref,key='source'){
       })
       $('#ocr-lang').value=row.lang||'eng'
       const button=$('#ocr-run')
-      if(!c.archived){
+      if(!c.archived&&!row.handwriting){
         const flag=document.createElement('button')
         flag.textContent='Flag handwriting'
         flag.title='Add a private reminder to verify handwriting on this page'
         button.after(flag)
         flag.onclick=run(async()=>{
-          const note={id:crypto.randomUUID(),source:d.id,page,section:'Private notes',text:'Verify unclear handwriting against the original.',bookmark:true}
+          const note={id:crypto.randomUUID(),source:d.id,page,handwriting:true,section:'Private notes',text:'Verify unclear handwriting against the original.',bookmark:true}
           await persist({...c,notes:[note,...c.notes]},{source:d.id,page})
         })
       }

@@ -121,7 +121,7 @@ export function searchTexts(root,sources,open){
   return ()=>job?.abort()
 }
 
-export function summary(root,getText){
+export function summary(root,getText,c){
   root.innerHTML='<button type="button">Review AI summary request</button><div></div>'
   const [review,preview]=root.children
   let job
@@ -143,7 +143,7 @@ export function summary(root,getText){
       const {signal}=job
       try{
         e.target.nextElementSibling.textContent='Dismiss'
-        const answer=await reviewedChat(prompt,text,signal)
+        const answer=await reviewedChat(prompt,text,signal,c)
         if(!signal.aborted)preview.textContent='AI explanation · Review against source\n'+answer.answer
       }catch(e){if(!signal.aborted)preview.textContent=e.message}
     }
@@ -203,7 +203,7 @@ export function createReader(selected,save){
         assessment.value=''
       }
     }
-    const clear=summary($('#source-summary'),()=>quote.value)
+    const clear=summary($('#source-summary'),()=>quote.value,c)
     const stop=searchTexts($('.passage-search'),()=>doc.pages?[doc]:[],(_,p,t)=>render(p,t))
     let current=0,bytes,loading=true,saving=false
     function reset(){

@@ -1,3 +1,4 @@
+import {adverseReference} from './answer-review.js'
 import {skills,sources,readFile,numbered,offline,execute,exportDraft} from './agent-core.js'
 import {chatStatus,agentStep} from './native.js'
 import {icon as i} from './icons.js'
@@ -101,7 +102,7 @@ export function mountAgent(root,c,initial,save,notify){
     $('#pdf').textContent=config.mac?'Export PDF':'Print / Save PDF'
   }
   $('#generate').disabled=true
-  const currentConfig=chatStatus()
+  const currentConfig=c.aiDisabled?Promise.resolve({enabled:false}):chatStatus()
   currentConfig.then(status=>{
     if(!root.isConnected)return
     config=status||{}
@@ -152,6 +153,7 @@ export function mountAgent(root,c,initial,save,notify){
     const evidence=result.evidence.map(e=>({...e,label:records.find(r=>r.id===e.id).label}))
     const labels=[...new Set(evidence.map(e=>'[S'+e.id+'] '+e.label))]
     const body=result.body+(labels.length&&/\[S\d+\]/.test(result.body)?'\n\nSource key\n'+labels.join('\n'):'')
+    if(adverseReference(c,body))throw Error('This draft mentions an authority marked overruled or reversed. Check Research first.')
     if(body.length>100000)throw Error('Draft too long. Select fewer records.')
     show({...result,body,evidence,origin})
     if(personal()){
@@ -196,7 +198,7 @@ export function mountAgent(root,c,initial,save,notify){
     progress.innerHTML='<span>1 / 2 · Choosing sources…</span><button>Stop</button>'
     progress.querySelector('button').onclick=()=>{stop();error('Stopped. A request already sent may still incur charges.')}
     try{
-      const result=await execute(task,approved,(stage,task,records)=>agentStep(stage,task,records,controller.signal),
+      const result=await execute(task,approved,(stage,task,records)=>agentStep(stage,task,records,controller.signal,c),
         (skill,items)=>{progress.querySelector('span').textContent='2 / 2 · '+skill+' · Reading '+items.length+' sources…'},controller.signal)
       if(root.isConnected && job===controller)propose(result,approved,config.model==='openai/gpt-6.3-astra'?'Astra 6.3':config.model)
     }catch(e){if(!controller.signal.aborted)error(e)}

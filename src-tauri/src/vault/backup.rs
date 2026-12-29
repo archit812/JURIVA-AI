@@ -861,7 +861,9 @@ fn root(db: &Connection, s: &Session) -> Result<PathBuf> {
     Ok(parent.join(format!("snapshots-{label}")))
 }
 fn snapshots(db: &Connection, s: &Session) -> Result<Vec<(u64, String)>> {
-    let dir = root(db, s)?;
+    snapshot_files(&root(db, s)?)
+}
+fn snapshot_files(dir: &Path) -> Result<Vec<(u64, String)>> {
     if !dir.try_exists().map_err(io)? {
         return Ok(vec![]);
     }
@@ -929,9 +931,20 @@ pub(super) fn automatic(db: &Connection, s: &Session, t: u64) -> Result<Value> {
     log_event(db, s, "Automatic backup verified")?;
     Ok(result)
 }
-pub(super) fn purge(db: &Connection, s: &Session) -> Result<()> {
-    let dir = root(db, s)?;
-    for (_, name) in snapshots(db, s)? {
+pub(super) fn snapshot_id(db: &Connection, s: &Session) -> Result<String> {
+    Ok(root(db, s)?
+        .file_name()
+        .and_then(|v| v.to_str())
+        .ok_or(IO)?
+        .to_owned())
+}
+pub(super) fn purge(db: &Connection, label: &str) -> Result<()> {
+    if !label.starts_with("snapshots-") {
+        return Err(IO.into());
+    }
+    let parent = db.path().and_then(|p| Path::new(p).parent()).ok_or(IO)?;
+    let dir = parent.join(checked_id(label)?);
+    for (_, name) in snapshot_files(&dir)? {
         fs::remove_file(dir.join(name)).map_err(io)?;
     }
     Ok(())
@@ -1371,6 +1384,50 @@ mod tests {
         del["confirm"] = json!("alice@example.test");
         st.dispatch("delete_account", &del, T + 60).unwrap();
         assert!(st.session.is_none());
+        assert!(fs::read_dir(&folder).unwrap().count() > 0);
+        let creds = json!({"email":"alice@example.test","password":P});
+        let resume = st.dispatch("signin", &creds, T + 120).unwrap();
+        assert_eq!(resume["deleteAt"], (T + 60 + 30 * 86400) * 1000);
+        let code = st.challenge.as_ref().unwrap().otp.generate(T + 120);
+        assert!(st
+            .dispatch("verify", &json!({"code":code}), T + 120)
+            .is_err());
+        st.dispatch("signin", &creds, T + 120).unwrap();
+        st.dispatch("verify", &json!({"code":code,"restore":true}), T + 120)
+            .unwrap();
+        let token = st.session.as_ref().unwrap().token.clone();
+        assert_eq!(
+            st.dispatch("list", &json!({"space":"personal","token":token}), T + 120)
+                .unwrap()[0]["id"],
+            "one"
+        );
+        st.dispatch("logout", &json!({}), T + 120).unwrap();
+        st.dispatch("signin", &creds, T + 180).unwrap();
+        let otp = &st.challenge.as_ref().unwrap().otp;
+        let (first, second) = (otp.generate(T + 180), otp.generate(T + 240));
+        st.dispatch("verify", &json!({"code":first}), T + 180)
+            .unwrap();
+        del["token"] = json!(st.session.as_ref().unwrap().token);
+        del["code"] = json!(second);
+        st.dispatch("delete_account", &del, T + 240).unwrap();
+        let due = T + 240 + 30 * 86400;
+        assert!(st.dispatch("signin", &creds, due - 1).is_ok());
+        let temporarily_moved = folder.with_extension("moved");
+        fs::rename(&folder, &temporarily_moved).unwrap();
+        fs::write(&folder, b"unrelated file").unwrap();
+        assert!(st.dispatch("signin", &creds, due).is_err());
+        let count = |s: &State| {
+            s.db.query_row("SELECT COUNT(*) FROM expired_snapshots", [], |r| {
+                r.get::<_, usize>(0)
+            })
+            .unwrap()
+        };
+        assert_eq!(count(&st), 1);
+        assert_eq!(fs::read(&folder).unwrap(), b"unrelated file");
+        fs::remove_file(&folder).unwrap();
+        fs::rename(temporarily_moved, &folder).unwrap();
+        st.dispatch("status", &json!({}), due + 1).unwrap();
+        assert_eq!(count(&st), 0);
         assert_eq!(fs::read_dir(folder).unwrap().count(), 0);
         assert_eq!(
             st.db

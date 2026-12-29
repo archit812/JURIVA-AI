@@ -92,7 +92,7 @@ async function test(){
     await page.click('[data-find-workspace]')
     await field.waitFor()
     await page.keyboard.press('Escape')
-    await page.goto('http://127.0.0.1:5184/?demo=1&ui=desk#tool/acts')
+    await page.goto('http://127.0.0.1:5184/?demo=1&ui=desk#example/acts')
     await page.frameLocator('iframe').locator('body').press('Control+k')
     await field.waitFor()
     await page.keyboard.press('Escape')

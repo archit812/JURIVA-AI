@@ -27,10 +27,11 @@ async function main(){
         {pages:['2019 INSC 12']}
       ])
       if(mentions.length!==1||mentions[0].page!==2)throw Error('Incorrect later citation matching')
-      window.c={title:'Test case',research:[
+      window.c={id:'reader-test',title:'Test case',research:[
         {courtKey:'a',decisionDate:'2015-01-01',title:'Earlier reference'},
         {courtKey:'b',decisionDate:'2026-01-01',title:'Newer reference'}
       ]}
+      await (await import('/store.js')).save(window.c)
       const reader=window.reader=createReader(()=>window.c,(c,changes)=>Object.assign(c,changes))
       await reader.show({key:'test',title:'Fictional decision',date:'2020-01-01',url:'https://example.org/'})
     })
@@ -63,9 +64,10 @@ async function main(){
     await page.getByText('Review AI summary request').click()
     assert.equal(await page.evaluate(()=>window.sent),undefined)
     await page.getByText('Send to AI').click()
+    await page.waitForFunction(()=>window.sent)
     const sent=await page.evaluate(()=>window.sent)
     assert.equal(sent.context,record.evidence.excerpt)
-    assert.deepEqual(Object.keys(sent).sort(),['context','question'])
+    assert.deepEqual(Object.keys(sent).sort(),['context','question','scope'])
     await page.click('#law-prev')
     assert.equal(await page.inputValue('textarea'),'')
     assert.equal(await page.inputValue('#treatment select:first-child'),'')

@@ -45,7 +45,7 @@ fn issue(db: &Connection, s: &Session, fid: &str, key: &Key) -> Result<()> {
 }
 fn read(db: &Connection, key: &Key, fid: &str) -> Result<Value> {
     let blob: Vec<u8> = db
-        .query_row("SELECT sealed FROM folders WHERE fid=?", [fid], |r| {
+        .query_row("SELECT sealed FROM folders WHERE fid=? AND owner NOT IN (SELECT uid FROM account_deletions)", [fid], |r| {
             r.get(0)
         })
         .map_err(|_| DENIED)?;
@@ -55,6 +55,20 @@ fn project(mut f: Value, s: &Session) -> Result<Value> {
     let role = field(&f["members"][&s.uid], "role")?.to_owned();
     f["role"] = json!(role);
     f["me"] = json!(s.uid);
+    // Project from an allowlist. Legacy tasks were never explicitly shared as diary entries.
+    if role == "clerk" {
+        let entries: Vec<_> = f["tasks"]
+            .as_array()
+            .ok_or(INTEGRITY)?
+            .iter()
+            .filter(|x| x["assigned"] == s.uid && x["diary"] == true)
+            .map(|x| json!({"title":x["title"],"id":x["id"],"done":x["done"]}))
+            .collect();
+        return Ok(
+            json!({"fid":f["fid"],"name":f["name"],"firm":f["firm"],"role":role,
+            "revision":f["revision"],"tasks":entries}),
+        );
+    }
     if role == "client" {
         f["documents"]
             .as_array_mut()
@@ -124,7 +138,7 @@ pub(super) fn manage(db: &mut Connection, s: &Session, d: &Value, t: u64) -> Res
         .map_err(err)?;
     if op == "list" {
         let mut q = tx
-            .prepare("SELECT fid FROM grants WHERE uid=? AND pending=0 ORDER BY rowid DESC")
+            .prepare("SELECT fid FROM grants WHERE uid=? AND pending=0 AND fid IN (SELECT fid FROM folders WHERE owner NOT IN (SELECT uid FROM account_deletions)) ORDER BY rowid DESC")
             .map_err(err)?;
         let mut out = vec![];
         for row in q
@@ -291,7 +305,11 @@ pub(super) fn manage(db: &mut Connection, s: &Session, d: &Value, t: u64) -> Res
         "task" | "request" if partner => {
             let uid = field(d, "uid")?;
             let m = &f["members"][uid];
-            if m["pending"] == true || field(m, "role")? == "client" && op == "task" {
+            let target = field(m, "role")?.to_owned();
+            if m["pending"] == true
+                || target == "client" && op == "task"
+                || target == "clerk" && (op != "task" || d["diary"] != true)
+            {
                 return Err(BAD.into());
             }
             let email = field(m, "email")?.to_owned();
@@ -300,7 +318,7 @@ pub(super) fn manage(db: &mut Connection, s: &Session, d: &Value, t: u64) -> Res
                 add(
                     &mut f,
                     "tasks",
-                    json!({"id":URL_SAFE_NO_PAD.encode(bytes::<16>()),"title":title,"assigned":uid,"done":false}),
+                    json!({"id":URL_SAFE_NO_PAD.encode(bytes::<16>()),"title":title,"assigned":uid,"done":false,"diary":target=="clerk"}),
                 )?;
                 format!("Assigned {title} to {email}")
             } else {
@@ -318,13 +336,16 @@ pub(super) fn manage(db: &mut Connection, s: &Session, d: &Value, t: u64) -> Res
         }
         "complete" if role != "client" => {
             let task = item(&mut f, "tasks", d)?;
-            if task["assigned"] != s.uid || task["done"] == true {
+            if task["assigned"] != s.uid
+                || task["done"] == true
+                || role == "clerk" && task["diary"] != true
+            {
                 return Err(DENIED.into());
             }
             task["done"] = json!(true);
             format!("Completed {}", task["title"])
         }
-        "decide" => {
+        "decide" if role != "clerk" => {
             let doc = item(&mut f, "documents", d)?;
             if doc["reviewer"] != s.uid || doc["status"] != "Pending" {
                 return Err(DENIED.into());

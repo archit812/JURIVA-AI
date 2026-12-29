@@ -246,6 +246,13 @@ impl Vault {
         PRAGMA user_version=1;").map_err(err)?;
             tx.commit().map_err(err)?;
         }
+        db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS account_deletions(
+            uid TEXT PRIMARY KEY REFERENCES accounts(uid) ON DELETE CASCADE,
+            deadline INTEGER NOT NULL, snapshots TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS expired_snapshots(label TEXT PRIMARY KEY);",
+        )
+        .map_err(err)?;
         mail::init(&db)?;
         firm::init(&db)?;
         links::init(&db)?;
@@ -271,6 +278,11 @@ impl Vault {
             "{:x}",
             Sha256::digest(format!("{uid}/{}", checked_id(cid)?))
         ))
+    }
+    pub fn ai_session(&self, scope: &Value) -> Result<String> {
+        let mut st = self.0.lock().map_err(err)?;
+        st.expire(now())?;
+        st.authorize_ai(scope)
     }
     pub fn export_session(&self) -> Result<String> {
         let mut st = self.0.lock().map_err(err)?;
@@ -340,6 +352,40 @@ fn otp_step(auth: &TOTP, code: &str, t: u64) -> Option<u64> {
         .find(|n| code.len() == 6 && auth.check(code, n * 30))
 }
 impl State {
+    fn authorize_ai(&self, scope: &Value) -> Result<String> {
+        let s = self.session.as_ref().ok_or(LOCKED)?;
+        if scope == &json!({"kind":"general"}) {
+            return Ok(s.token.clone());
+        }
+        let denied = "Online AI is disabled or this case is unavailable.";
+        let space = field(scope, "space")?;
+        let cid = checked_id(field(scope, "cid")?)?;
+        if scope["kind"] != "case" || !matches!(space, "personal" | "demo" | "desk-demo") {
+            return Err(denied.into());
+        }
+        let raw: Vec<u8> = self
+            .db
+            .query_row(
+                "SELECT sealed FROM records WHERE uid=? AND space=? AND cid=?",
+                params![s.uid, space, cid],
+                |r| r.get(0),
+            )
+            .map_err(|_| denied)?;
+        let case: Value = serde_json::from_slice(&open(
+            &s.key,
+            &format!("case/{}/{space}/{cid}", s.uid),
+            &raw,
+        )?)
+        .map_err(err)?;
+        if case["id"] != cid
+            || case["archived"] == true
+            || case.get("aiDisabled").is_some_and(|v| v != false)
+        {
+            return Err(denied.into());
+        }
+        Ok(s.token.clone())
+    }
+
     fn change_password(&mut self, data: &Value, t: u64, delete: bool) -> Result<Value> {
         let s = self.session.as_ref().ok_or(LOCKED)?;
         let uid = &s.uid;
@@ -378,18 +424,19 @@ impl State {
         let counter = otp_step(&authenticator, field(data, "code")?, t)
             .ok_or_else(|| self.reject(uid, t, "Check the code in your authenticator."))?;
         if delete {
+            // Rotate the generation to keep old sessions locked even after recovery.
+            let salt = bytes::<16>();
+            let wrapped = seal(&derive(current, &salt)?, &context, &decoded)?;
             let tx = self.db.unchecked_transaction().map_err(err)?;
-            let changed=tx.execute("UPDATE accounts SET last_step=? WHERE uid=? AND salt=? AND last_step<? AND until<=?",params![counter,uid,s.generation,counter,t]).map_err(err)?;
+            let changed=tx.execute("UPDATE accounts SET salt=?,wrapped=?,last_step=? WHERE uid=? AND salt=? AND last_step<? AND until<=?",params![salt,wrapped,counter,uid,s.generation,counter,t]).map_err(err)?;
             if changed != 1 {
                 return Err("Wait for a fresh authenticator code.".into());
             }
-            tx.execute("DELETE FROM documents WHERE uid=?", [uid])
-                .map_err(err)?;
-            tx.execute("DELETE FROM records WHERE uid=?", [uid])
-                .map_err(err)?;
-            tx.execute("DELETE FROM accounts WHERE uid=?", [uid])
-                .map_err(err)?;
-            backup::purge(&tx, s)?;
+            tx.execute(
+                "INSERT INTO account_deletions VALUES(?,?,?)",
+                params![uid, t + 30 * 86400, backup::snapshot_id(&tx, s)?],
+            )
+            .map_err(err)?;
             tx.commit().map_err(err)?;
             self.session = None;
             return Ok(Value::Null);
@@ -438,6 +485,58 @@ impl State {
         }
         Ok(())
     }
+    fn purge_due(&mut self, t: u64) -> Result<()> {
+        let pending:bool=self.db.query_row("SELECT EXISTS(SELECT 1 FROM account_deletions WHERE deadline<=?) OR EXISTS(SELECT 1 FROM expired_snapshots)",[t],|r|r.get(0)).map_err(err)?;
+        if !pending {
+            return Ok(());
+        }
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(err)?;
+        let due = {
+            let mut q = tx
+                .prepare("SELECT uid,snapshots FROM account_deletions WHERE deadline<=?")
+                .map_err(err)?;
+            let rows = q
+                .query_map([t], |r| {
+                    Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+                })
+                .map_err(err)?;
+            rows.collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(err)?
+        };
+        for (uid, label) in due {
+            tx.execute("INSERT OR IGNORE INTO expired_snapshots VALUES(?)", [label])
+                .map_err(err)?;
+            for sql in [
+                "DELETE FROM documents WHERE uid=?",
+                "DELETE FROM records WHERE uid=?",
+                "DELETE FROM accounts WHERE uid=?",
+            ] {
+                tx.execute(sql, [&uid]).map_err(err)?;
+            }
+        }
+        tx.commit().map_err(err)?;
+        // A locked snapshot directory must not prevent other users from signing in.
+        let labels = {
+            let mut q = self
+                .db
+                .prepare("SELECT label FROM expired_snapshots")
+                .map_err(err)?;
+            let rows = q.query_map([], |r| r.get::<_, String>(0)).map_err(err)?;
+            rows.collect::<std::result::Result<Vec<_>, _>>()
+                .map_err(err)?
+        };
+        for label in labels {
+            if backup::purge(&self.db, &label).is_ok() {
+                self.db
+                    .execute("DELETE FROM expired_snapshots WHERE label=?", [label])
+                    .map_err(err)?;
+            }
+        }
+        Ok(())
+    }
     fn dispatch(&mut self, action: &str, data: &Value, t: u64) -> Result<Value> {
         if action == "logout" {
             // A second process may already have rotated or deleted this account.
@@ -449,6 +548,12 @@ impl State {
             return Ok(Value::Null);
         }
         self.expire(t)?;
+        if matches!(
+            action,
+            "status" | "signup" | "signin" | "recover" | "verify"
+        ) {
+            self.purge_due(t)?;
+        }
         if action == "status" {
             return Ok(match &self.session {
                 Some(s) => json!({"email":s.email,"token":s.token}),
@@ -466,7 +571,7 @@ impl State {
         if self.session.is_none() {
             match action {
                 "signup" | "signin" | "recover" => return self.begin(action, data, t),
-                "verify" => return self.verify(field(data, "code")?, t),
+                "verify" => return self.verify(field(data, "code")?, t, data["restore"] == true),
                 "cancel" => {
                     self.challenge = None;
                     return Ok(Value::Null);
@@ -647,11 +752,23 @@ impl State {
                 }),
             }
         };
+        let deadline: Option<u64> = self
+            .db
+            .query_row(
+                "SELECT deadline FROM account_deletions WHERE uid=?",
+                [&uid],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(err)?;
+        if let Some(deadline) = deadline {
+            result["deleteAt"] = json!(deadline * 1000);
+        }
         result["expiresAt"] = json!(challenge.expires * 1000);
         self.challenge = Some(challenge);
         Ok(result)
     }
-    fn verify(&mut self, code: &str, t: u64) -> Result<Value> {
+    fn verify(&mut self, code: &str, t: u64, restore: bool) -> Result<Value> {
         let mut c = self
             .challenge
             .take()
@@ -672,25 +789,44 @@ impl State {
             }
             return Err(message);
         };
+        let tx = self
+            .db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(err)?;
+        let pending: Option<u64> = tx
+            .query_row(
+                "SELECT deadline FROM account_deletions WHERE uid=?",
+                [&uid],
+                |r| r.get(0),
+            )
+            .optional()
+            .map_err(err)?;
+        if let Some(deadline) = pending {
+            if !restore || t >= deadline {
+                return Err("Restart sign-in and confirm account restoration.".into());
+            }
+            tx.execute("DELETE FROM account_deletions WHERE uid=?", [&uid])
+                .map_err(err)?;
+        }
         let event = match c.enrollment.as_ref() {
+            _ if pending.is_some() => "Account deletion cancelled",
             Some(e) if e.previous.is_some() => "Account recovered",
             Some(_) => "Account created",
             None => "Signed in",
         };
         if let Some(e) = c.enrollment {
             let changed=if let Some(old)=e.previous{
-                self.db.execute("UPDATE accounts SET salt=?,wrapped=?,recovery=?,last_step=?,failed=0,until=0
+                tx.execute("UPDATE accounts SET salt=?,wrapped=?,recovery=?,last_step=?,failed=0,until=0
                     WHERE uid=? AND salt=? AND until<=?",params![e.salt,e.wrapped,e.recovery,counter,uid,old,t])
             }else{
-                self.db.execute("INSERT OR IGNORE INTO accounts(uid,salt,wrapped,recovery,last_step) VALUES(?,?,?,?,?)",
+                tx.execute("INSERT OR IGNORE INTO accounts(uid,salt,wrapped,recovery,last_step) VALUES(?,?,?,?,?)",
                     params![uid,e.salt,e.wrapped,e.recovery,counter])
             }.map_err(err)?;
             if changed != 1 {
                 return Err("Account changed. Start sign-in again.".into());
             }
         } else {
-            let updated = self
-                .db
+            let updated = tx
                 .execute(
                     "UPDATE accounts SET last_step=?,failed=0,until=0
                 WHERE uid=? AND salt=? AND last_step<? AND until<=?",
@@ -702,6 +838,7 @@ impl State {
                 return Err("Wait for a fresh authenticator code or restart sign-in.".into());
             }
         }
+        tx.commit().map_err(err)?;
         self.session = Some(Session {
             activity_gap: false,
             legacy_until: 0,
@@ -927,6 +1064,30 @@ mod tests {
     fn signup(st: &mut State, name: &str) -> String {
         st.dispatch("signup", &user(name), T).unwrap();
         finish(st, T)
+    }
+    #[test]
+    fn ai_policy_reads_current_encrypted_case() {
+        let v = fixture();
+        let mut st = v.0.lock().unwrap();
+        let token = signup(&mut st, "caseowner");
+        let mut save = doc(&token);
+        let scope = json!({"kind":"case","space":"personal","cid":"one"});
+        assert!(st.authorize_ai(&scope).is_err());
+        st.dispatch("save", &save, T).unwrap();
+        assert_eq!(st.authorize_ai(&scope).unwrap(), token);
+        save["record"]["aiDisabled"] = json!(true);
+        save["record"]["revision"] = json!(1);
+        save["additions"] = json!([]);
+        st.dispatch("save", &save, T).unwrap();
+        assert!(st.authorize_ai(&scope).is_err());
+        assert!(st
+            .authorize_ai(&json!({"kind":"general","cid":"one"}))
+            .is_err());
+        assert!(st.authorize_ai(&json!({"kind":"general"})).is_ok());
+        assert_eq!(
+            st.dispatch("list", &save, T).unwrap()[0]["aiDisabled"],
+            true
+        );
     }
     fn doc(token: &str) -> Value {
         json!({"token":token,"space":"personal","record":{"id":"one","title":"private case name","archived":false},

@@ -132,8 +132,9 @@ pub async fn reviewed_chat(
     vault: tauri::State<'_, crate::vault::Managed>,
     question: String,
     context: String,
+    scope: Value,
 ) -> Result<Value, String> {
-    let session = vault.export_session()?;
+    let session = vault.ai_session(&scope)?;
     if question.trim().is_empty()
         || question.chars().count() > 2000
         || context.chars().count() > 30000
@@ -173,8 +174,9 @@ pub async fn agent_step(
     stage: String,
     task: String,
     records: String,
+    scope: Value,
 ) -> Result<Value, String> {
-    let session = vault.export_session()?;
+    let session = vault.ai_session(&scope)?;
     let mut result = request(
         &vault,
         &session,
@@ -211,8 +213,9 @@ pub async fn live_session(
     vault: tauri::State<'_, crate::vault::Managed>,
     sdp: String,
     consent: bool,
+    scope: Value,
 ) -> Result<Value, String> {
-    let session = vault.export_session()?;
+    let session = vault.ai_session(&scope)?;
     if !consent
         || !sdp.starts_with("v=0")
         || sdp.len() > 65536

@@ -49,7 +49,7 @@ export function sidebar(cases,view,origin,tab) {
       ${nav('billing','bill','Billing')}
       ${nav('moot','gavel','Moot court')}
       ${nav('plans','spark','Plans &amp; usage')}
-      ${nav('tools','book','All tools')}
+      ${nav('tools','book','All tools','',focused?origin:'')}
       ${nav('archive','history','Archived',cases.length-active.length)}
     </nav>
     <section class="pinned">${pinned.length?`<small>Pinned cases</small>${links(pinned)}`:''}

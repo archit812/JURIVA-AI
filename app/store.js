@@ -2,7 +2,7 @@ import {desktopVault, vault} from './session.js'
 // Documents have separate records so opening a folder never loads the file bodies.
 export const demoMode = new URLSearchParams(location.search).get('demo')==='1'
 export const deskDemo = demoMode && new URLSearchParams(location.search).get('ui')==='desk'
-const space = deskDemo ? 'desk-demo' : demoMode ? 'demo' : 'personal'
+export const space = deskDemo ? 'desk-demo' : demoMode ? 'demo' : 'personal'
 const open = desktopVault ? null : indexedDB.open(deskDemo ? 'juriva-ai.desk-demo' : demoMode ? 'juriva-ai.demo' : 'juriva-ai.workspace', 1)
 if (open) open.onupgradeneeded = () => {
   open.result.createObjectStore('cases', { keyPath: 'id' })

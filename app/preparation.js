@@ -1,3 +1,4 @@
+import {eligibleResearch} from './answer-review.js'
 import {esc} from './desk-text.js'
 import {dateLabel,sourceLabel} from './model.js'
 import {items,ordered,link,late} from './matter-data.js'
@@ -11,7 +12,7 @@ const categories=['Strength','Weakness','Missing document','Inconsistent stateme
 const positions={position:'Our position',opponent:'Possible opposing position',counter:'Counterargument',reply:'Rebuttal',alternative:'Alternative position',oral:'Oral submissions'}
 const profile={role:'Role and knowledge',comparison:'Statement comparison',questions:'Examination questions',notes:'Private examination notes'}
 const rows=(c,kind)=>(c.preparation||[]).filter(r=>r.kind===kind)
-const law=c=>(c.research||[]).filter(r=>r.evidence?.excerpt&&r.evidence.page&&r.evidence.key&&r.evidence.checked)
+const law=c=>eligibleResearch(c).filter(r=>r.evidence?.excerpt&&r.evidence.page&&r.evidence.key&&r.evidence.checked)
 const squash=text=>text.replace(/\s+/g,' ').trim()
 const href=(c,key)=>'#case/'+esc(c.id)+'/prepare/'+key
 const source=(c,r)=>r.source?jump(r.source,r.page||1,sourceLabel(c,r)||'Missing file'):''

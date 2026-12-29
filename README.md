@@ -79,10 +79,18 @@ Open **Security & backups** in the sidebar while signed in to the personal works
 - **Import earlier cases** requests macOS owner authentication and copies the pre-account WebKit workspace for this Mac user. Only import cases you are authorized to use. The import commits each case with its attachments. If it stops, retrying skips IDs already present. Earlier copies remain in their original storage. Browser profiles use separate storage.
 - **Export readable files** writes unencrypted JSON and original attachment bytes to a new folder. Each case JSON maps document IDs to original filenames. Protect the destination and remove readable copies when no longer needed.
 - **Recent account activity** shows the latest 30 events from up to 200 encrypted local records. This is a convenience history of successful actions. It does not provide a tamper-proof audit trail.
-- **Delete account** requires the exact local email, current password and a fresh authenticator code. Deletion removes the account, personal and demo records, recovery drafts, activity and local snapshots. Portable backups, readable exports, old app data and operating system backups remain separate.
+- **Delete account** requires the exact local email, current password and a fresh authenticator code. The account locks immediately. Sign in with a fresh authenticator code and confirm restoration within 30 days to keep the account. After the deadline, the next account check on this Mac clears the account, owned shared folders, personal and demo records, drafts and activity. Juriva retries cleanup of unavailable local snapshots on later checks. Portable backups, readable exports, old app data and operating system backups remain separate.
 
+
+### Case privacy and source review
+
+In **New case** or **Edit case**, select **Disable online AI and Live for this case**. This is separate from excluding the case from global search. Existing cases retain their prior behaviour until you enable the switch. Local record lookup, files, drafts and diary remain available. General chat is separate. Avoid manually pasting sensitive information in other workspaces.
+
+Open a chat point marked **Exact text match** to compare the excerpt with the selected record. This only confirms the wording. Check the interpretation, jurisdiction and later decisions yourself. Changes to source text can invalidate a matching excerpt. A saved assessment of **Overruled** or **Reversed** excludes the linked earlier decision from supporting authorities. Free text can contain references Juriva cannot recognise.
 
 ### Document index and reader
+
+Scans with page or word confidence below 90% are flagged for review. Use **Flag handwriting** for handwritten pages. This creates a private reminder.
 
 Open **Documents → Index** to check files on this device. Juriva compares file bytes within this case, flags duplicates, counts pages and suggests editable types from filenames and the opening text. Check the suggestions, edit the names, then choose **Save index**. Renaming preserves the file ID, attachment bytes and existing links.
 
@@ -278,7 +286,7 @@ Run `node tests/phase9-work.cjs`, `node tests/phase9-voice.cjs` and `node tests/
 
 Sign in to the personal Mac workspace. Select **Firm workspace → New shared folder**, choose the private matter and give the shared folder a name that every invited user may see. Staff receive only the shared copies. Open **Members**, choose a role and generate a one-time invitation for an existing Juriva account on this Mac. Give the code privately to that person. The code expires after 24 hours. The recipient signs in separately and uses **Join a folder**. Cancel a lost invitation with **Revoke**.
 
-Owners manage members. Partners can assign tasks and request approval. Associates and partners can publish and revise shared text. Clerks can read the shared materials and complete assigned tasks. A designated reviewer can approve a version or request changes. Clients see only current documents addressed to them, the folder name and firm name. Editing a reviewed document withdraws its review and requires a new request.
+Owners manage members. Partners can assign tasks and request approval. Associates and partners can publish and revise shared text. Clerks see only their assigned diary entries. Partners and owners must mark these explicitly. A designated reviewer can approve a version or request changes. Clients see only current documents addressed to them, the folder name and firm name. Editing a reviewed document withdraws its review and requires a new request.
 
 Use **Refresh** to see changes. If two people edit a document, the second save is refused. Copy pending edits before refreshing, compare versions and reconcile manually. An owner can save shared text as a new private draft. Closing a shared folder permanently removes the shared versions and activity. Shared folders are separate from personal backups. Save the revisions you need before closing a folder or deleting the owner's account.
 
@@ -380,7 +388,7 @@ The local chat looks up saved case details and non-private records using keyword
 
 ## All tools
 
-**All tools → Legal research** searches saved research, notes, drafts and filenames. It excludes private notes. Searches across cases also exclude archived and search-excluded cases. From **Case tools** the search is limited to that case. Use **Add research** to save a source and findings. Judgment search and the other tool previews run in a sandboxed frame on fictional examples, with no access to the local workspace. Run `node tests/research.cjs` for search and isolation checks. The working diary, files, notes and hearing brief remain in the main workspace. Preview controls do not connect to AI, account settings or other services.
+**All tools → Legal research** searches saved research, notes, drafts and filenames. It excludes private notes. Searches across cases also exclude archived and search-excluded cases. From **Case tools** the search is limited to that case. Use **Add research** to save a source and findings. Desktop tools open their working screens or prompt for a case. Access and security need a signed-in personal desktop account. The translation example and explicitly requested examples use sandboxed fictional previews. Run `node tests/research.cjs` for search and isolation checks. The working diary, files, notes and hearing brief remain in the main workspace. Preview controls do not connect to AI, account settings or other services.
 
 Run `npm ci` before preparing the app. The server copies the prototype assets into `app/premium/` and builds the offline OCR packs in `app/ocr/` from the installed dependencies at startup. Both output directories are ignored by Git. Run `python3 serve.py --prepare` after changing the prototype while the server is running.
 

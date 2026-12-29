@@ -15,12 +15,31 @@ async function audit(){
       await p.goto(base+'#tools'+origin)
       await p.waitForSelector('.tool-card')
       const hrefs=await p.locator('.tool-card').evaluateAll(links=>links.map(a=>a.hash))
-      assert(hrefs.length>0)
+      assert.equal(hrefs.length,18)
       const results={}
       for(const href of hrefs){
         await p.locator('.tool-card[href="'+href+'"]').click()
         await p.waitForFunction(()=>!document.querySelector('.tool-card')&&document.querySelector('main'))
         const category=await p.evaluate(()=>document.querySelector('main .preview-bar')?'preview':document.querySelector('main').className||'unknown')
+        const key=href.split('/')[1]
+        assert.equal(category==='preview',key==='translate',key)
+        if(key==='acts')await p.getByRole('button',{name:'Bare Acts',exact:true,pressed:true}).waitFor()
+        if(origin&&['drafting','templates'].includes(key)){
+          await p.waitForSelector('dialog.studio[open]')
+          if(key==='templates')await p.waitForSelector('#studio-versions:not([hidden])')
+          await p.keyboard.press('Escape')
+        }
+        if(origin&&['summary','docqa'].includes(key)){
+          await p.waitForSelector('dialog.document-review[open]')
+          if(key==='summary')assert(await p.isVisible('#summary[open]'))
+          await p.click('#review-close')
+        }
+        if(origin&&key==='scan'){
+          await p.waitForSelector('#phone-scan')
+          assert.equal(await p.inputValue('dialog [name=caseId]'),origin.slice(1))
+          await p.keyboard.press('Escape')
+        }
+        if(key==='notifications')await p.waitForSelector('.agenda')
         if(category==='preview'){
           const frame=p.frameLocator('main iframe')
           await frame.locator('body').waitFor()

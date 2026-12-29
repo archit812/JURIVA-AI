@@ -178,7 +178,7 @@ export function mountSummary(root,c,files,commit){
         for(const [k,group] of groups.entries()){
           signal.throwIfAborted()
           output.querySelector('[role=status]').textContent='Checking '+(k+1)+' of '+groups.length+'…'
-          const result=await agentStep('digest',task,JSON.stringify({skill:'Case summary',sources:group.sources}),signal)
+          const result=await agentStep('digest',task,JSON.stringify({skill:'Case summary',sources:group.sources}),signal,c)
           signal.throwIfAborted()
           points.push(...verify(result,group.rows))
         }

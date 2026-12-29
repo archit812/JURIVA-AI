@@ -147,7 +147,7 @@ export function openStudio(c,id,write,refresh,startPreview=false){
   editor=makeEditor(sheet.querySelector('.studio-prose'),entry,changed,selection,book,error)
   document.body.append(box)
   box.showModal()
-  const assistant=mountAssistant(assist,book.suggest,error)
+  const assistant=mountAssistant(assist,book.suggest,error,c)
   mountSources(sources,c)
   const track=$('#studio-track')
   function toggleTracking(enable){

@@ -3,6 +3,8 @@ import {native,invoke} from './native.js'
 import {esc,amount} from './desk-text.js'
 
 // Keep the raw extraction transient. Approved OCR corrections come from the current case revision.
+export const unclearRegions=row=>(row.regions||[]).filter(box=>box[6]<90)
+export const needsReview=row=>!row.text.trim()||!!row.uncertain||row.confidence<90||!!row.handwriting||unclearRegions(row).length>0
 const cache=new Map()
 let folder
 export function clearPages(id){
@@ -30,7 +32,11 @@ export async function layout(c,d){
     cache.set(d.id,extract(c,d).catch(e=>{if(folder===c.id)cache.delete(d.id);throw e}))
   }
   const rows=await cache.get(d.id)
-  return rows.map((row,k)=>d.scans?.[k+1]?.text?d.scans[k+1]:row)
+  const marked=new Set((c.notes||[]).filter(n=>n.source===d.id&&n.handwriting).map(n=>Number(n.page)))
+  return rows.map((row,k)=>{
+    const scan=d.scans?.[k+1]?.text?d.scans[k+1]:row
+    return marked.has(k+1)?{...scan,handwriting:true}:scan
+  })
 }
 export async function pages(c,d){return (await layout(c,d)).map(row=>row.text)}
 
@@ -145,7 +151,7 @@ export function indexFiles(c,commit){
       const duplicate=digest&&seen.get(digest)
       if(digest&&!duplicate)seen.set(digest,d.name)
       const kind=classify(d,rows[0]?.text||'')
-      const info=[amount(rows.length,'page'),amount(rows.filter(r=>!r.text.trim()||r.uncertain||r.confidence<80).length,'page')+' to check',error].filter(Boolean)
+      const info=[amount(rows.length,'page'),amount(rows.filter(needsReview).length,'page')+' to check',error].filter(Boolean)
       docs.push({...d,kind,pageCount:rows.length})
       form.firstElementChild.insertAdjacentHTML('beforeend','<fieldset><legend>'+esc(d.name)+'</legend><p>'+esc(info.join(' · '))+'</p>'+
         (duplicate?'<strong>Identical file · '+esc(duplicate)+'</strong>':'')+

@@ -3,7 +3,7 @@ import {account} from '../session.js'
 const $ = selector => document.querySelector(selector)
 const step = $('#step')
 const home = () => location.replace('../index.html#cases')
-let mode, email = '', enrollment, timeout, deadline = 0, busy = false
+let deleteAt=0, mode, email = '', enrollment, timeout, deadline = 0, busy = false
 const link = (action,text) => `<button type="button" class="link" data-go="${action}">${text}</button>`
 const input = (name,title,type,autocomplete,limit) => `<label class="field">
   <input id="${name}" type="${type}" autocomplete="${autocomplete}" maxlength="${limit}" spellcheck="false"
@@ -70,9 +70,10 @@ function codeStep() {
     (setup ? `<img id="qr" alt="Juriva authenticator setup QR code">
       <details><summary>Enter setup key manually</summary>
         <input class="key" id="manual" aria-label="Setup key" readonly></details>` : '') +
+    (deleteAt?`<label class="confirm"><input id="restore" type="checkbox" required>Cancel deletion scheduled for ${new Date(deleteAt).toLocaleString()} and restore this account</label>`:'')+
     `<label class="digits"><input type="text" id="code" inputmode="numeric" autocomplete="one-time-code"
         aria-label="Six-digit authenticator code" required pattern="[0-9]{6}" maxlength="12">${'<span aria-hidden="true"></span>'.repeat(6)}</label>`,
-    setup ? (mode==='recover'?'Reset and sign in':'Create account') : 'Sign in',
+    deleteAt?'Restore and sign in':setup ? (mode==='recover'?'Reset and sign in':'Create account') : 'Sign in',
     link('back','Start over') + (setup?'':' · '+link('recover','Recover account')))
   if (setup) {
     $('#qr').src = 'data:image/png;base64,' + enrollment.qr
@@ -167,6 +168,7 @@ step.onsubmit = e => {
         const password = $('#password').value
         if ($('#confirm') && $('#confirm').value!==password) throw Error('Passwords don’t match.')
         const result = await account(mode,{email,password,recovery:$('#recovery')?.value})
+        deleteAt = Number.isSafeInteger(result.deleteAt)?result.deleteAt:0
         enrollment = mode==='signin' ? null : result
         deadline = result.expiresAt
         if (!Number.isSafeInteger(deadline) || deadline <= Date.now()) return expireVerification()
@@ -175,7 +177,7 @@ step.onsubmit = e => {
       }
       case 'backup': return codeStep()
       case 'otp':
-        try { await account('verify',{code:$('#code').value}) }
+        try { await account('verify',{code:$('#code').value,restore:!!$('#restore')?.checked}) }
         catch (e) {
           if (!deadline || checkDeadline()) return
           const status = await account('status').catch(() => null)

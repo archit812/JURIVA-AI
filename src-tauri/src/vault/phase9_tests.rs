@@ -74,10 +74,45 @@ fn shared_folders_require_local_identity_and_secret_and_enforce_roles() {
     assert_eq!(f["documents"][0]["history"][0]["text"], "Notice");
     let task = json!({"uid":sessions[4].uid,"title":"Check index"});
     assert!(op(3, "task", &f, task.clone()).is_err());
+    assert!(op(2, "task", &f, task.clone()).is_err());
+    assert!(op(
+        2,
+        "request",
+        &f,
+        json!({"uid":sessions[4].uid,"id":id,"confirmed":true})
+    )
+    .is_err());
+    let task = json!({"uid":sessions[4].uid,"title":"Hearing Friday 10am","diary":true});
     f = op(2, "task", &f, task).unwrap();
     let tid = f["tasks"][0]["id"].clone();
     assert!(op(3, "complete", &f, json!({"id":tid})).is_err());
-    f = op(4, "complete", &f, json!({"id":tid})).unwrap();
+    f = op(
+        2,
+        "task",
+        &f,
+        json!({"uid":sessions[3].uid,"title":"Private assignment"}),
+    )
+    .unwrap();
+    let clerk = op(4, "read", &f, json!({})).unwrap();
+    assert_eq!(
+        clerk["tasks"],
+        json!([{"id":tid,"title":"Hearing Friday 10am","done":false}])
+    );
+    for key in ["documents", "members", "audit", "cid", "me"] {
+        assert!(clerk.get(key).is_none());
+    }
+    for secret in [
+        "Notice",
+        "Review first",
+        "Private assignment",
+        "@example.test",
+    ] {
+        assert!(!clerk.to_string().contains(secret));
+    }
+    let done = op(4, "complete", &f, json!({"id":tid})).unwrap();
+    assert_eq!(done["tasks"][0]["done"], true);
+    assert!(done.get("documents").is_none());
+    f = op(0, "read", &f, json!({})).unwrap();
     assert_eq!(
         op(1, "read", &f, json!({})).unwrap()["documents"],
         json!([])

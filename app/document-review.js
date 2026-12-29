@@ -177,7 +177,7 @@ export function openReview(c,commit){
       $('#review-send').disabled=true
       $('#review-back').textContent='Stop'
       try{
-        const response=await agentStep('write',question,JSON.stringify({skill:'Custom draft',sources}),controller.signal)
+        const response=await agentStep('write',question,JSON.stringify({skill:'Custom draft',sources}),controller.signal,c)
         if(controller.signal.aborted||!box.open)return
         const result=checked(response,sources)
         if(!result.evidence.length||!result.body.match(/\[S\d+\]/)){

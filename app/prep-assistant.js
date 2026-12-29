@@ -1,3 +1,4 @@
+import {adverseReference} from './answer-review.js'
 import {reviewedChat} from './native.js'
 import {pages} from './document-engine.js'
 import {sourceLabel} from './model.js'
@@ -63,8 +64,9 @@ export function assist(form,c,kind,facts,authorities){
         send.disabled=true
         send.textContent='Sending…'
         try{
-          const {answer}=await reviewedChat(prompt,context,signal)
+          const {answer}=await reviewedChat(prompt,context,signal,c)
           if(!active(signal))return
+          if(answer&&adverseReference(c,answer))throw Error('This suggestion mentions an authority marked overruled or reversed. Review Research first.')
           if(!answer?.trim())throw Error('No answer was returned.')
           output.innerHTML='<p>Check all statements against the originals before using this suggestion.</p><div></div><button type="button">Append to draft</button><button type="button">Discard</button>'
           output.querySelector('div').textContent=answer

@@ -39,6 +39,20 @@ export function daily(live){
     ${scans.map(({c,d})=>`<a href="#case/${c.id}/documents">${esc(d.name)} · ${esc(c.title)}</a>`).join('')||'<p>No scans filed yet.</p>'}
   </section>`
 }
+export function alerts(cases,origin){
+  const visible=cases.filter(c=>!c.archived&&(origin?origin==='/'+c.id:!c.confidential))
+  const week=today(6)
+  const entries=visible.filter(c=>c.date&&c.date<=week&&(c.date>=today()||needsOutcome(c)))
+    .map(c=>({c,label:needsOutcome(c)?'Record hearing outcome':'Hearing',url:link(c,'hearings'),date:c.date,time:c.time}))
+  for(const {c,t} of tasksFor(visible)){
+    if(t.date&&t.date<=week)entries.push({c,label:t.title,url:link(c,'tasks'),date:t.date,time:t.time})
+  }
+  entries.sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))
+  return `<a href="#tools${origin}">← All tools</a><h1>Notifications</h1>
+    <section class="block agenda"><h2>Pending and next seven days</h2>
+      ${entries.map(r=>`<a href="${r.url}"><span>${esc(r.label)}<em>${esc(r.c.title)}</em></span><span>${dateLabel(r.date)} ${esc(r.time)}</span></a>`).join('')||'<p>No pending hearings or tasks in this period.</p>'}
+    </section>`
+}
 export function remind(getCases,notify){
   let seen=new Set()
   function check(){
@@ -211,7 +225,7 @@ export async function handle(b,cases,current,{modal,commit,saveFiles,notify}){
     return
   }
   if(key==='scan'){
-    return modal('File phone scans',select('caseId','Case',live[0].id,choices)+
+    return modal('File phone scans',select('caseId','Case',c?.id||live[0].id,choices)+
       `${native?tool('capture','Import from iPhone or paste scan'):''}<label>Scans<input id="phone-scan" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple required></label>
       <p>Select PDF or image scans from your Mac, AirDrop or iCloud Drive. Search the case to read scanned text locally.</p>`,'File scans',data=>{
         const target=live.find(x=>x.id===data.caseId)

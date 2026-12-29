@@ -1,3 +1,4 @@
+import {eligibleResearch} from './answer-review.js'
 import {contextRows} from './matter-data.js'
 import {dateLabel,sourceLabel} from './model.js'
 import {pages as documentPages} from './court-file.js'
@@ -18,7 +19,7 @@ export function sources(c){
     {label:'Case details',text:details,kind:'details'},
     ...c.notes.filter(n=>n.section!=='Private notes').map(n=>({
       note:true,label:[n.section,sourceLabel(c,n)].filter(Boolean).join(' · '),text:n.text,kind:n.section})),
-    ...(c.research||[]).map(r=>({label:'Research · '+r.title,text:[r.source,r.text].filter(Boolean).join('\n'),kind:'Research'})),
+    ...eligibleResearch(c).map(r=>({label:'Research · '+r.title,text:[r.source,r.text].filter(Boolean).join('\n'),kind:'Research'})),
     ...(c.drafts||[]).map(d=>({label:'Draft · '+d.title,text:d.text,kind:'Draft'})),
     ...contextRows(c),
     ...c.docs.map(d=>({label:d.name,file:d,kind:'File'}))

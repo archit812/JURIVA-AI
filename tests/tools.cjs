@@ -44,14 +44,15 @@ async function verify() {
     const client = page.locator('#client-choice')
     assert.equal(await client.inputValue(),'')
     await page.locator('dialog [name=practiceArea]').waitFor()
-    assert.equal(await checkFields(page.locator('dialog')),13)
+    await page.locator('dialog [name=aiDisabled]').waitFor()
+    assert.equal(await checkFields(page.locator('dialog')),14)
     await client.selectOption('new')
     assert.equal(await page.locator('#client-details input:visible').count(),2)
-    assert.equal(await checkFields(page.locator('dialog')),15)
+    assert.equal(await checkFields(page.locator('dialog')),16)
     await client.selectOption('')
     assert.equal(await page.locator('#client-details input:visible').count(),0)
     await page.click('dialog .record-more:last-of-type summary')
-    assert.equal(await checkFields(page.locator('dialog')),19)
+    assert.equal(await checkFields(page.locator('dialog')),20)
     await click('Close')
     await click('Try a sample case')
     await click('Add note')
@@ -66,11 +67,10 @@ async function verify() {
       await page.setViewportSize({width,height:840})
       let count = 0
       for (const link of links) {
-        await page.goto(link)
+        await page.goto(link.replace('#tool/','#example/'))
         const key=link.split('/').at(-2)
         if(key==='research'){
-          await page.locator('.research-workspace').waitFor()
-          await page.locator('.example-link').click()
+          await page.locator('.preview-bar').waitFor()
         }
         const frame = page.frameLocator('iframe')
         await frame.locator('html[data-desk]').waitFor()

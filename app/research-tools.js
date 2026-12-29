@@ -126,7 +126,7 @@ export function webResearch(root,{web},selected,save,reader){
   select.onchange()
   const [title,url,excerpt]=form.elements
   const message=form.lastChild
-  const clear=summary(form.querySelector('div'),()=>excerpt.value)
+  const clear=summary(form.querySelector('div'),()=>excerpt.value,selected())
   let active=true,opening=false
   form.oninput=()=>{clear();message.textContent=''}
   const webForm=root.querySelector('.text-query')

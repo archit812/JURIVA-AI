@@ -15,7 +15,7 @@ const source=r=>'https://indian-'+(r[0]==='India'?'supreme':'high')+'-court-judg
 const title=r=>r[2].replace(/ versus /i,' v. ')
 const fields=['q','mode','court','bench','judge','size','from','to']
 
-export async function mountLaw(main,cases,origin,modal,persist,preset){
+export async function mountLaw(main,cases,origin,modal,persist,preset,acts=false){
   const scope=origin.slice(1)
   const locations={
     arghccis:'Itanagar',asghccis:'Guwahati',azghccis:'Aizawl',nlghccis:'Kohima',
@@ -438,7 +438,7 @@ export async function mountLaw(main,cases,origin,modal,persist,preset){
       saved()
       const key=preset?.courtKey||preset?.evidence?.key
       const cached=preset?.courtRow||preset?.evidence?.courtRow
-      if(key?.startsWith('ibbi:')&&preset?.evidence?.document){
+      if(acts){switchTo(2);run()}else if(key?.startsWith('ibbi:')&&preset?.evidence?.document){
         switchTo(6)
         if(native)pdf.show({...preset.evidence.document,key},preset.evidence.page,preset.evidence.excerpt,preset.evidence.digest)
         run()

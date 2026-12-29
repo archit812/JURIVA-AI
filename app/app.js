@@ -25,7 +25,7 @@ import { research } from './research.js'
 import {mountLaw} from './law-library.js'
 import { startPreviews, demoHeader, compareColors } from './looks.js'
 import { caseAnswer } from './case-chat.js'
-import { tools, shortcuts, directory, preview } from './tools.js'
+import { tools, shortcuts, directory, preview, destination, toolPage, readingStyle } from './tools.js'
 import { icon as i } from './icons.js'
 import * as threads from './threads.js'
 import {listDeleted,confirmDelete} from './trash.js'
@@ -36,12 +36,14 @@ import {mountPacket} from './court-packet.js'
 import {preparation,checkPassages,handlePreparation} from './preparation.js'
 import { sample, newCase, describe, sections, dateLabel, today, briefSections, sourceLabel, sortByDate, matches } from './model.js'
 
-import { bindContext } from './ai-review.js'
+import {reviewAnswer,renderAnswer,adverseReference,adverseKeys,flagged} from './answer-review.js'
+import { bindContext, records as contextRecords } from './ai-review.js'
 import * as desk from './desk.js'
 import {openSearch} from './workspace-search.js'
 import * as hearingHome from './hearing-home.js'
 import * as practice from './practice.js'
 if (demoMode && !desk.desktop) startPreviews()
+if(desk.desktop)readingStyle()
 const $ = selector => document.querySelector(selector)
 const dialog = $('dialog')
 const esc = (s = '') => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]))
@@ -213,7 +215,7 @@ async function submitChat(c,text,shortcut=false){
     error.textContent='Remove the secret before sending.'
     return
   }
-  if(!general&&!useAI) return run(()=>sendMessage(c,text,null,shortcut,thread,general))
+  if(!general&&(!useAI||c.aiDisabled)) return run(()=>sendMessage(c,text,null,shortcut,thread,general))
   if(context.length>30000){
     error.textContent='Select fewer records. Context is limited to 30,000 characters.'
     return
@@ -238,7 +240,10 @@ async function submitChat(c,text,shortcut=false){
   log.append(pending)
   log.scrollTop=log.scrollHeight
   try {
-    const result=await reviewedChat(question,context,controller.signal)
+    const sources=general?(context?[['Conversation history',context]]:[]):area.querySelector('.chat-modes').selectedRecords()
+    const started=performance.now()
+    const result=await reviewedChat(question,context,controller.signal,general?null:c)
+    result.review=reviewAnswer(result.answer,sources,performance.now()-started)
     if(controller.signal.aborted || !area.isConnected) return
     stop.disabled=true
     await sendMessage(c,text,result,shortcut,thread,general)
@@ -267,6 +272,7 @@ function chatPanel(c) {
   const general=view==='assistant'
   const thread=threads.selected(c,route())
   const history=threads.entries(c,thread)
+  const sources=general?[]:contextRecords(c)
   const prompts = ['Case summary','Next hearing','List documents','Arguments']
   return `<section class="card chat-panel no-print">
     ${desk.desktop&&panel==='chat'?threads.controls(c,thread):''}
@@ -278,19 +284,19 @@ function chatPanel(c) {
     <div id="messages" role="log" aria-label="${general?'General':'Case'} conversation">
     ${history.length ? history.map(({turn:m,index})=>`<div class="turn" data-turn="${index}"><div class="question">${esc(m.question)}</div>
       <div class="answer"><small>${desk.logo} ${m.model?'Juriva · '+esc(m.model==='openai/gpt-6.3-astra'?'Astra 6.3':m.model):'Juriva · Local'} · ${esc(new Date(m.at).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small>
-      <div class="copy">${esc(m.answer)}</div>
-      ${!general&&!c.archived&&desk.desktop?action('reply-draft','pen','Save as draft','flat reply-draft',String(index)):''}
-      ${!general && !c.archived && desk.desktop && !m.model && m.answer.startsWith('No matching record')?action('retry-ai','spark','Ask AI','flat reply-draft',String(index)):''}</div></div>`).join('') :
+      ${renderAnswer(c,m,sources)}
+      ${!general&&!c.archived&&desk.desktop&&!adverseReference(c,m.answer)?action('reply-draft','pen','Save as draft','flat reply-draft',String(index)):''}
+      ${!general && !c.archived && desk.desktop && !c.aiDisabled && !m.model && m.answer.startsWith('No matching record')?action('retry-ai','spark','Ask AI','flat reply-draft',String(index)):''}</div></div>`).join('') :
       desk.desktop && panel==='chat'?`<div class="chat-empty">${desk.logo}<h3>How can I help?</h3><p>${general?'Ask a legal question without attaching a case.':'Ask about '+esc(c.title)+' or choose a starting point.'}</p></div>`:
       `<div class="chat-empty">${desk.logo}<h3>Ask about this case</h3><p>Look up details, notes, filenames, research and drafts. Private notes and file contents stay out.</p></div>`}
     </div>
     ${c.archived ? '<p>Archived · Chat is read-only.</p>':
     `${general?threads.generalNotice(history.length):`<div class="prompts">${prompts.map(t=>`<button data-action="ask" data-id="${t}">${t}</button>`).join('')}</div>
-      ${desk.desktop?chatControls():''}`}
+      ${desk.desktop?c.aiDisabled?'<p class="local-label">Online AI disabled · Local lookup only</p>':chatControls():''}`}
       <div id="chat-error" role="alert"></div>
       <form id="chat-form">
         <textarea id="question" aria-label="${general?'Ask Juriva':'Ask about this case'}" maxlength="2000" rows="2" placeholder="${general?'Ask Juriva…':'Ask about this case…'}" required>${esc(pendingMessages.get(threads.key(c,thread)))}</textarea>
-        <button type="submit" class="primary" aria-label="Send message" title="${general||useAI?'Send to Juriva AI':'Search saved records'}">${i('send')}</button>
+        <button type="submit" class="primary" aria-label="Send message" title="${general||useAI&&!c.aiDisabled?'Send to Juriva AI':'Search saved records'}">${i('send')}</button>
       </form>`}
     </section>`
 }
@@ -354,6 +360,7 @@ function contents() {
     area.innerHTML = (c[key]||[]).filter(r=>matches(q,r.title,r.source,r.text)).map(r=>`<article class="entry" data-resource="${esc(r.id)}">
       <div class="row"><h3>${esc(r.title)}</h3>
         ${c.archived?'':action(key==='research'?key:'studio','pen',key==='research'?'Edit research':'Edit draft','icon',r.id)}</div>
+      ${key==='research'&&flagged(adverseKeys(c),r)?'<p role="alert">Marked overruled or reversed · excluded from supporting authorities</p>':''}
       ${r.source?`<p>${esc(r.source)}</p>`:''}
       <div class="copy">${esc(r.text)}</div>
       ${key==='research'&&desk.desktop&&(r.courtKey||r.evidence?.key)?'<a class="btn" href="#tool/research/'+esc(c.id)+'/courts/'+esc(r.id)+'">'+(r.courtKey?'View court record':'View source')+'</a>':''}
@@ -416,9 +423,18 @@ function renderView(invoiceFilter) {
   current = ['case','brief','packet'].includes(page) && cases.find(c=>c.id===id)
   panel = page==='case' && tabs.some(([key])=>key===source) ? source : 'overview'
   if(panel==='agent' && current?.archived)panel='overview'
-  const selected = (page==='tool'||(page==='example'&&id==='research')) && tools.find(t=>t.key===id)
-  const parentId = selected ? source : ['tools','billing'].includes(page) ? id : current?.id
+  const selected = (page==='tool'||page==='example') && tools.find(t=>t.key===(id==='contract'?'specialist':id))
+  const parentId = selected ? source : ['tools','billing','diary'].includes(page) ? id : current?.id
   const origin = cases.some(c=>c.id===parentId) ? '/'+parentId : ''
+  if(desk.desktop&&selected&&page==='tool'&&!['research','acts','translate'].includes(id)&&!(id==='security'&&personal())){
+    const target=destination(selected.key,origin,cases)
+    if(target){location.replace(target);return}
+    view='tools'
+    document.title='Juriva · '+selected.name
+    $('#app').innerHTML=sidebar(null,origin)+'<main class="catalogue">'+(id==='notifications'?practiceTools.alerts(cases,origin):toolPage(selected,cases,origin,target===''))+'</main>'
+    if(id==='themes')readingStyle($('[data-reading]'))
+    return
+  }
   if(page==='plans'){
     view='plans'
     document.title='Juriva · Plans & usage'
@@ -535,11 +551,11 @@ function renderView(invoiceFilter) {
     return
   }
   if(desk.desktop && current) desk.visit(current)
-  if (desk.desktop && page==='tool' && id==='research') {
+  if (desk.desktop && page==='tool' && ['research','acts'].includes(id)) {
     view='tools'
     $('#app').innerHTML=sidebar(null,origin)+'<main class="research-workspace"></main>'
     document.title='Juriva · Legal research'
-    if(route()[3]==='courts'&&(!source||origin)){
+    if(id==='acts'||route()[3]==='courts'&&(!source||origin)){
       document.title='Juriva · Indian courts'
       const preset=cases.find(c=>c.id===source)?.research?.find(r=>r.id===route()[4])
       return mountLaw($('main'),cases,origin,modal,async item=>{
@@ -549,7 +565,7 @@ function renderView(invoiceFilter) {
         if(!updated)throw Error('Reopen this case.')
         notify('Saved to case research')
         return updated
-      },preset)
+      },preset,id==='acts')
     }
     research($('main'),cases,origin,modal,async item=>{
       await save(item)
@@ -559,7 +575,7 @@ function renderView(invoiceFilter) {
     })
     return
   }
-  if (identity && selected?.key==='security') {
+  if (identity && page==='tool' && selected?.key==='security') {
     view='tools'
     document.title='Juriva · Security & backups'
     $('#app').innerHTML=sidebar('security',origin)+`<main class="catalogue">
@@ -631,6 +647,27 @@ function renderView(invoiceFilter) {
       revealResource()
     }
     if ($('#file')) $('#file').onchange = e => upload(Array.from(e.target.files))
+    const entry=route()[3]
+    if(panel==='documents'&&entry==='scan'&&!current.archived){
+      history.replaceState(history.state,'','#case/'+current.id+'/documents')
+      run(()=>practiceTools.handle({dataset:{practice:'scan'}},cases,current,{modal,commit,saveFiles,notify}))
+    }
+    if(panel==='documents'&&['summary','docqa'].includes(entry)){
+      history.replaceState(history.state,'','#case/'+current.id+'/documents')
+      if(current.docs.length){
+        openReview(current,commit)
+        if(entry==='summary')$('.document-review #summary').open=true
+      }else notify('Add a document to begin.')
+    }
+    if(panel==='drafts'&&!current.archived&&['new','templates'].includes(entry)){
+      history.replaceState(history.state,'','#case/'+current.id+'/drafts')
+      const create=$('[data-action="studio"]:not([data-id]),[data-action="studio"][data-id=""]')
+      if(create){
+        create.dataset.templates=String(entry==='templates')
+        create.click()
+        delete create.dataset.templates
+      }
+    }
   }
 }
 
@@ -670,6 +707,7 @@ function caseForm(c) {
       ${pair(field('room','Courtroom'),field('bench','Bench'))}${pair(field('purpose','Purpose of hearing'),field('owner','Case lead'))}
     </details>
     ${c?'':'<label>Initial documents (optional)<input id="initial-files" type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" multiple></label>'}
+    <label class="row"><input type="checkbox" name="aiDisabled" ${c?.aiDisabled?'checked':''}>Disable online AI and Live for this case</label>
     <label class="row"><input type="checkbox" name="confidential" ${c?.confidential?'checked':''}>Exclude from global search</label>
     <p>${identity?'Cases and attachments are encrypted on this Mac. No cloud backup.':'Use fictional cases only. Files are stored locally without app-level encryption or backup.'}</p>
     ${c?action('delete-case','trash','Delete case','flat danger'):''}`,c?'Save changes':'Create folder', data=>{
@@ -684,6 +722,7 @@ function caseForm(c) {
         $('#error').append(jump)
         return
       }
+      data.aiDisabled = !!data.aiDisabled
       data.confidential = !!data.confidential
       const {record,linked}=applyClient(c?data:newCase(data))
       if(c)return commit(record,[],[],undefined,linked)
@@ -740,7 +779,7 @@ function itemForm(c,key,id,copy) {
 async function sendMessage(c,text,result,shortcut,thread,general) {
   const question = text.trim()
   if (!question || c.archived) return
-  const message = result ? {question,answer:result.answer,model:result.model,at:Date.now()}
+  const message = result ? {question,answer:result.answer,model:result.model,review:result.review,at:Date.now()}
     : {question,answer:caseAnswer(c,question),at:Date.now()}
   const input = $('#question')
   input.readOnly = true
@@ -781,7 +820,7 @@ function bindChat(c) {
   }
   const input = $('#question')
   if (!input) return
-  if(desk.desktop&&!general){
+  if(desk.desktop&&!general&&!c.aiDisabled){
     bindContext({...c,chat:threads.entries(c,thread).map(r=>r.turn)},$('.chat-modes'))
     showMode(input,undefined)
     chatStatus().catch(()=>null).then(status=>{
@@ -961,6 +1000,7 @@ document.addEventListener('click', event=>{
       case 'note': return noteForm(c,id)
       case 'reply-draft': {
         const turn=c.chat[Number(id)]
+        if(adverseReference(c,turn.answer))throw Error('Review the adverse decision in Research first.')
         itemForm(c,'drafts')
         dialog.querySelector('[name=title]').value=turn.question.slice(0,180)
         dialog.querySelector('[name=text]').value=turn.answer
@@ -976,9 +1016,10 @@ document.addEventListener('click', event=>{
             return
           }
         }
+        const templates=button.dataset.templates==='true'
         const {openStudio}=await import('./studio.js')
         if(current!==c)return
-        return openStudio(c,id,async(next,slot)=>{
+        openStudio(c,id,async(next,slot)=>{
           const saved=await save(next,[],[],slot)
           // Both stores advance exactly one revision. Never silently rebase onto another tab's changes.
           const updated={...saved,revision:(next.revision||0)+1,updated:Date.now()}
@@ -986,6 +1027,8 @@ document.addEventListener('click', event=>{
           if(current?.id===next.id)current=updated
           return updated
         },()=>{if(current?.id===c.id)render()},key==='export-pdf')
+        if(templates)$('#studio-library')?.click()
+        return
       }
       case 'drafts':
       case 'research': return itemForm(c,key,id)

@@ -9,7 +9,7 @@ import {native,invoke} from './native.js'
 import {command,findMatters,outline} from './voice-commands.js'
 
 export function mountVoice(host,cases,focused,{run,save}){
-  const modeLabels={command:'Command',note:'Private note',draft:'Draft',meeting:'Meeting',...(native?{live:'GPT Live'}:{})}
+  const modeLabels={command:'Command',note:'Private note',draft:'Draft',meeting:'Meeting',...(native&&!focused?.aiDisabled?{live:'GPT Live'}:{})}
   const sample=focused?'Prepare a hearing brief for this case':'Open Sharma versus Kapoor and prepare a printable brief'
   host.innerHTML=top('Voice assistant',`<a href="${focused?'#case/'+esc(focused.id):'#cases'}">${focused?'Back to case':'Case folders'}</a>`)+`
     <div class="voice-page">
@@ -46,7 +46,7 @@ export function mountVoice(host,cases,focused,{run,save}){
   let mode='command',active,disposed=false
   const clear=()=>{result.replaceChildren();status.textContent=''}
   const modeText=()=>mode==='command'?'Review command':mode==='meeting'?'Review meeting':mode==='note'?'Review note':'Review draft'
-  const live=native?mountLive($('.voice-live'),focused,text=>{
+  const live=native&&!focused?.aiDisabled?mountLive($('.voice-live'),focused,text=>{
     changeMode('command')
     input.value=text
     planAction()

@@ -1,3 +1,4 @@
+import {adverseKeys,flagged} from './answer-review.js'
 import {esc} from './desk-text.js'
 import {today,dateLabel} from './model.js'
 import {ordered,scheduleText} from './matter-data.js'
@@ -186,7 +187,9 @@ async function compose(c,form,options,host){
     }
     return key
   }
+  const adverse=adverseKeys(c)
   function judgment(r){
+    if(flagged(adverse,r))throw Error('Remove the overruled or reversed authority in Preparation before generating this packet.')
     const e=r?.evidence
     if(!e?.checked||!e.key||!clean(e.excerpt)||!Number.isInteger(e.page)||e.page<1)throw Error('Check the missing authority in Research.')
     const key='L'+r.id
