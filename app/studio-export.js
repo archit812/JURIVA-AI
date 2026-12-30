@@ -57,7 +57,7 @@ const props={STRONG:'<w:b/>',EM:'<w:i/>',U:'<w:u w:val="single"/>',S:'<w:strike/
 function run(text,{font=0,size=12,style='',deleted=false}={}){
   const tag=deleted?'w:delText':'w:t'
   const content=text.split(/\r?\n/).map(s=>'<'+tag+' xml:space="preserve">'+safe(s)+'</'+tag+'>').join('<w:br/>')
-  return '<w:r><w:rPr><w:rFonts w:ascii="'+fonts[font]+'" w:hAnsi="'+fonts[font]+'"/><w:sz w:val="'+size*2+'"/>'+style+'</w:rPr>'+content+'</w:r>'
+  return '<w:r><w:rPr><w:rFonts w:ascii="'+fonts[font]+'" w:hAnsi="'+fonts[font]+'"/><w:sz w:val="'+size*2+'"/><w:szCs w:val="'+size*2+'"/>'+style+'</w:rPr>'+content+'</w:r>'
 }
 export function wordFile(root,page){
   let revision=0
@@ -75,7 +75,7 @@ export function wordFile(root,page){
   }
   function block(el,num='',level=0){
     if(el.matches('ol,ul')){
-      const id=lists.push(el.tagName==='OL'?1:0)
+      const id=lists.push({type:el.tagName==='OL'?1:0,start:el.start||1})
       const bullet='<w:numPr><w:ilvl w:val="0"/><w:numId w:val="'+id+'"/></w:numPr>'
       return [...el.children].map(li=>[...li.children].map((b,i)=>block(b,i?'':bullet,level+1)).join('')).join('')
     }
@@ -87,6 +87,7 @@ export function wordFile(root,page){
     }
     const size={H1:24,H2:16}[el.tagName]||12
     const align=el.dataset.align==='justify'?'both':el.dataset.align||'left'
+    level+=Number(el.dataset.indent)||0
     const indent=level?'<w:ind w:left="'+level*600+'" w:hanging="'+(num?300:0)+'"/>':''
     return '<w:p><w:pPr>'+num+spacing+indent+'<w:jc w:val="'+align+'"/></w:pPr>'+
       [...el.childNodes].map(n=>inline(n,{size,style:size>12?'<w:b/>':''})).join('')+'</w:p>'
@@ -96,7 +97,8 @@ export function wordFile(root,page){
   const section='<w:sectPr><w:headerReference w:type="default" r:id="head"/><w:footerReference w:type="default" r:id="foot"/>'+
     '<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="'+margin+'" w:right="'+margin+'" w:bottom="'+margin+'" w:left="'+margin+'" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr>'
   const numbering=['bullet','decimal'].map((fmt,i)=>'<w:abstractNum w:abstractNumId="'+i+'"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="'+fmt+'"/><w:lvlText w:val="'+(i?'%1.':'•')+'"/></w:lvl></w:abstractNum>').join('')+
-    lists.map((type,i)=>'<w:num w:numId="'+(i+1)+'"><w:abstractNumId w:val="'+type+'"/></w:num>').join('')
+    lists.map(({type,start},i)=>'<w:num w:numId="'+(i+1)+'"><w:abstractNumId w:val="'+type+'"/>'+
+      (start===1?'':'<w:lvlOverride w:ilvl="0"><w:startOverride w:val="'+start+'"/></w:lvlOverride>')+'</w:num>').join('')
   const parts={document:'document.main',header:'header',footer:'footer',numbering:'numbering'}
   const overrides=Object.entries(parts).map(([name,type])=>'<Override PartName="/word/'+name+'.xml" ContentType="'+types+type+'+xml"/>').join('')
   return new Blob([zipSync({

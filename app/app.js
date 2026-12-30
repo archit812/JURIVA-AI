@@ -64,9 +64,17 @@ async function moveCase(c,deleting){
   location.hash=deleting?'#trash':'#case/'+c.id
   notify(deleting?'Moved to Recently deleted':'Case recovered')
 }
+// Both stores advance one revision. Keep a stale editor on its own revision.
+async function saveWork(next,slot){
+  const saved=await save(next,[],[],slot)
+  const updated={...saved,revision:(next.revision||0)+1,updated:Date.now()}
+  cases=cases.map(item=>item.id===next.id?updated:item)
+  if(current?.id===next.id)current=updated
+  return updated
+}
 function save(c,additions,removals,completed,linked=[]){
   const previous=cases.find(x=>x.id===c.id)
-  const areas={practiceArea:'Practice area',specialistReviews:'Specialist review',specialistEntries:'Specialist register',ledger:'Time and fees',communications:'Communications',exchanges:'Client portal',docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing',preparation:'Court preparation'}
+  const areas={contractReview:'Contract review',translationReview:'Translation',practiceArea:'Practice area',specialistReviews:'Specialist review',specialistEntries:'Specialist register',ledger:'Time and fees',communications:'Communications',exchanges:'Client portal',docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing',preparation:'Court preparation'}
   let label='Case details updated'
   if(!previous)label='Case created'
   else if(previous.archived!==c.archived)label=c.closed?'Case closed':c.archived?'Case archived':'Case restored'
@@ -342,6 +350,7 @@ function matter(c) {
       ${overview||panel==='file'?'<div id="register"></div>':''}
       ${showDocs?`<section class="card"><div class="row"><h2>Documents</h2>${c.docs.length?action('file-index','doc','Index','flat')+action('document-review','search','Ask documents','flat'):''}${edit?action('upload','upload','Add files'):''}</div>
         <input type="file" multiple hidden id="file" accept=".pdf,.png,.jpg,.jpeg,.docx,.txt">
+        ${edit&&desk.desktop&&panel==='documents'?`<div class="row"><a class="btn" href="#case/${c.id}/contract">Contract review</a><a class="btn" href="#case/${c.id}/translate">Legal translation</a></div>`:''}
         <div id="docs"></div><div id="file-results"></div></section>`:''}
       ${overview?practiceTools.recent(c):''}
       ${overview?`<section class="card"><div class="row"><h2>Case notes</h2>${edit?action('note','plus','Add note'):''}</div><div id="notes"></div></section>`:''}
@@ -409,6 +418,7 @@ function render(invoiceFilter) {
 }
 
 function renderView(invoiceFilter) {
+  $('.case-work')?.dispose?.()
   $('.voice-workspace')?.dispose?.()
   $('.moot')?.dispose?.()
   court.resetIndex(route()[1])
@@ -423,10 +433,20 @@ function renderView(invoiceFilter) {
   current = ['case','brief','packet'].includes(page) && cases.find(c=>c.id===id)
   panel = page==='case' && tabs.some(([key])=>key===source) ? source : 'overview'
   if(panel==='agent' && current?.archived)panel='overview'
-  const selected = (page==='tool'||page==='example') && tools.find(t=>t.key===(id==='contract'?'specialist':id))
+  const selected = (page==='tool'||page==='example') && tools.find(t=>t.key===id)
   const parentId = selected ? source : ['tools','billing','diary'].includes(page) ? id : current?.id
   const origin = cases.some(c=>c.id===parentId) ? '/'+parentId : ''
-  if(desk.desktop&&selected&&page==='tool'&&!['research','acts','translate'].includes(id)&&!(id==='security'&&personal())){
+  if(desk.desktop&&page==='case'&&current&&!current.archived&&['contract','translate'].includes(source)){
+    view='case'
+    document.title='Juriva · '+tools.find(t=>t.key===source).name
+    $('#app').innerHTML=sidebar(null,origin)+'<main class="case-work catalogue"></main>'
+    const host=$('.case-work'),matter=current
+    import('./case-work.js').then(({mountWork})=>{
+      if(host.isConnected)mountWork(host,matter,source,saveWork)
+    }).catch(e=>{if(host.isConnected)host.textContent=e.message})
+    return
+  }
+  if(desk.desktop&&selected&&page==='tool'&&!['research','acts'].includes(id)&&!(id==='security'&&personal())){
     const target=destination(selected.key,origin,cases)
     if(target){location.replace(target);return}
     view='tools'
@@ -1019,14 +1039,7 @@ document.addEventListener('click', event=>{
         const templates=button.dataset.templates==='true'
         const {openStudio}=await import('./studio.js')
         if(current!==c)return
-        openStudio(c,id,async(next,slot)=>{
-          const saved=await save(next,[],[],slot)
-          // Both stores advance exactly one revision. Never silently rebase onto another tab's changes.
-          const updated={...saved,revision:(next.revision||0)+1,updated:Date.now()}
-          cases=cases.map(item=>item.id===next.id?updated:item)
-          if(current?.id===next.id)current=updated
-          return updated
-        },()=>{if(current?.id===c.id)render()},key==='export-pdf')
+        openStudio(c,id,saveWork,()=>{if(current?.id===c.id)render()},key==='export-pdf')
         if(templates)$('#studio-library')?.click()
         return
       }

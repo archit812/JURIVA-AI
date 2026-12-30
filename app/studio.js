@@ -1,3 +1,4 @@
+import {adverseReference} from './answer-review.js'
 import {openLibrary} from './studio-library.js'
 import {reviewBook,comparison} from './studio-review.js'
 import {exportPage,saveWord} from './studio-export.js'
@@ -31,6 +32,8 @@ const markup=`
     ${tool('bold','Bold','<b>B</b>')}${tool('italic','Italic','<em>I</em>')}${tool('underline','Underline','<u>U</u>')}${tool('strike','Strikethrough','<s>S</s>')}${tool('highlight','Highlight','<mark>A</mark>')}<i></i>
     <select data-style="align" aria-label="Alignment">${options([['left','Left'],['center','Center'],['right','Right'],['justify','Justify']])}</select>
     ${tool('bullets','Bulleted list','• ☰')}${tool('numbers','Numbered list','1. ☰')}${tool('table','Insert 3 by 3 table','▦')}
+    ${tool('outdent','Decrease indent','⇤')}${tool('indent','Increase indent','⇥')}
+    <input type="number" id="studio-start" min="1" max="9999" aria-label="List starting number" title="List starting number" hidden>
     <i></i>${button('find','Find and replace','search')}
   </div>
   <div id="studio-preview-tools" hidden><button id="studio-edit">Return to editing</button><button id="studio-print">Print / Save PDF</button></div>
@@ -138,6 +141,8 @@ export function openStudio(c,id,write,refresh,startPreview=false){
     const ui=editor.status()
     for(const el of all('[data-style]'))el.value=String(ui[el.dataset.style])
     for(const el of all('[data-tool]'))el.classList.toggle('chosen',ui.active.includes(el.dataset.tool))
+    $('#studio-start').hidden=!ui.start
+    $('#studio-start').value=ui.start||1
     $('#studio-table').hidden=tracking||sheet.hidden||!ui.table
     $('#studio-attach').disabled=!ui.selected
     $('#studio-ai').classList.toggle('chosen',!assist.hidden)
@@ -148,7 +153,16 @@ export function openStudio(c,id,write,refresh,startPreview=false){
   document.body.append(box)
   box.showModal()
   const assistant=mountAssistant(assist,book.suggest,error,c)
-  mountSources(sources,c)
+  $('#studio-start').onchange=e=>{
+    if(e.target.validity.valid&&e.target.value)editor.action('start',e.target.valueAsNumber)
+    else selection()
+  }
+  mountSources(sources,c,text=>{
+    if(tracking||sheet.hidden)return error(Error('Return to editing and finish tracking before inserting a reference.'))
+    const {view}=editor
+    view.dispatch(view.state.tr.insertText(' ['+text+']',view.state.selection.to).scrollIntoView())
+    view.focus()
+  })
   const track=$('#studio-track')
   function toggleTracking(enable){
     try{editor.tracking(enable)}catch(e){error(e);return}
@@ -256,6 +270,14 @@ export function openStudio(c,id,write,refresh,startPreview=false){
   }
   $('#studio-export').onclick=()=>{
     openPanel('Export draft')
+    const text=editor.text(),checks=[]
+    if(/_{3,}|\b(TODO|TBD|FIXME)\b|\{\{[^}]+\}\}|\[(?:name|date|insert|address|court|recipient|amount|client|case number)\b[^\]]*\]/i.test(text))checks.push('Resolve possible placeholders.')
+    if(adverseReference(c,text))checks.push('Check references to authorities marked reversed or overruled in this case.')
+    for(const [,d,m,y] of text.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/g)){
+      const date=new Date(Date.UTC(+y,+m-1,+d))
+      if(date.getUTCDate()!==+d||date.getUTCMonth()!==m-1){checks.push('Check dates using day/month/year.');break}
+    }
+    if(checks.length)versions.insertAdjacentHTML('beforeend','<p id="export-checks">Before export · '+checks.join(' ')+'</p>')
     versions.insertAdjacentHTML('beforeend','<div class="studio-form"><select id="export-mode" aria-label="Export copy"><option value="clean">Clean copy</option><option value="tracked">Tracked copy</option></select>'+
       '<p>Clean copies contain accepted text only. Tracked copies show pending edits. Both omit private comments and version history.</p>'+
       '<button id="export-word">Save Word document</button><button id="export-pdf">Preview PDF / Print</button><p role="status" id="export-status"></p></div>')

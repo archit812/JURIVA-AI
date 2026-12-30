@@ -203,7 +203,7 @@ export async function handle(b,cases,current,{modal,commit,saveFiles,notify}){
   if(key==='parse')return preview()
   if(key==='share'||key==='offline-copy'){
     if(!identity||demoMode||!c)return
-    return modal(key==='share'?'Share encrypted case':'Save encrypted offline copy',`<p>Creates a separate .juriva copy of <strong>${esc(c.title)}</strong>, including all files, private notes, contacts, chats and billing. Restore it through Security & backups. Keep the password separately. Changes won’t sync.</p>
+    return modal(key==='share'?'Share encrypted case':'Save encrypted offline copy',`<p>Creates a separate .juriva copy of <strong>${esc(c.title)}</strong>, including all files, private notes, contacts, chats, saved contract reviews, translations and billing. Restore it through Security & backups. Keep the password separately. Changes won’t sync.</p>
       ${field('password','File password','','password','required minlength="12" maxlength="128" autocomplete="new-password"')}
       ${field('confirm','Confirm password','','password','required autocomplete="new-password"')}`,'Save encrypted copy',async data=>{
         if(data.password!==data.confirm)throw Error('Passwords do not match.')

@@ -21,7 +21,8 @@ const groups = [
     ['templates', 'files', 'Drafting templates', 'Browse legal document templates', 'templates'],
     ['editor', 'doc-check', 'Draft editor', 'Review revisions and export a draft'],
     ['specialist', 'shield-check', 'Specialist review', 'Review evidence by practice area', 'm/sharma/contract'],
-    ['translate', 'lang', 'Legal translation', 'Preview only · Fictional example'],
+    ['contract', 'doc-check', 'Contract review', 'Check clauses and propose changes'],
+    ['translate', 'lang', 'Legal translation', 'Review a bilingual draft side by side'],
     ['scan', 'scan', 'Scan from phone', 'Import phone scans into a case', 'scan']
   ]],
   ['Chamber & preferences', [
@@ -58,7 +59,7 @@ export function directory(origin) {
 }
 
 export function destination(key,origin,cases){
-  const scoped={scan:'documents/scan',arguments:'prepare',summary:'documents/summary',docqa:'documents/docqa',drafting:'drafts/new',templates:'drafts/templates',editor:'drafts',specialist:'specialist',hearing:'file/hearings'}
+  const scoped={contract:'contract',translate:'translate',scan:'documents/scan',arguments:'prepare',summary:'documents/summary',docqa:'documents/docqa',drafting:'drafts/new',templates:'drafts/templates',editor:'drafts',specialist:'specialist',hearing:'file/hearings'}
   if(Object.hasOwn(scoped,key)){
     if(origin&&cases.some(c=>'/'+c.id===origin&&!c.archived))return '#case'+origin+'/'+scoped[key]
     return ''

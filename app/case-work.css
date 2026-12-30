@@ -1,0 +1,41 @@
+.case-work{overflow-wrap:anywhere}
+.case-work nav,.work-head,.work-bar,.work-pair,.case-work .work-check{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.case-work nav{gap:20px;color:var(--muted);font-size:13px}
+.work-head{margin:24px 0 16px;gap:18px}
+.case-work :is(h1,h2,h3){margin:0}
+.work-head span,.case-work :is(p,small){color:var(--muted)}
+.case-work p{font-size:13px;line-height:1.55;margin:10px 0}
+.case-work p:empty{display:none}
+.case-work .warning{color:#eec48e}
+.work-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,3vw,48px);border-block:1px solid var(--line);padding:24px 0}
+.work-grid>*{min-width:0}
+.work-grid section h2{margin-bottom:18px}
+.case-work label{display:grid;gap:7px;color:#bfc1ca;font-size:13px;min-width:0}
+.case-work :is(input,textarea,select){width:100%;max-width:100%;min-width:0;color:var(--text)}
+.case-work textarea{resize:vertical;line-height:1.6;font-size:15px;font-weight:400}
+.case-work .work-check{gap:8px;flex-wrap:nowrap;cursor:pointer}
+.case-work .work-check input{width:15px;min-height:15px;flex:none;margin:0}
+.work-grid :is(label+label,textarea+label,.work-pair+label),#work-paste,.work-grid label.work-check{margin-top:14px}
+.work-pair>label{flex:1}
+.work-pair label+label{margin-top:0}
+.work-bar{margin:14px 0}
+.work-bar>span,.work-bar>label{flex:1 1 200px}
+.work-bar strong{font-size:13px;font-weight:500}
+.work-actions{align-items:end}
+.case-work details{margin:12px 0;color:#c3c5ce}
+.case-work summary{cursor:pointer}
+.clause-list{max-height:55vh;overflow:auto}
+.clause-list>div{padding:10px 14px;border-left:2px solid transparent}
+.clause-list .current{background:var(--panel);border-left-color:var(--blue)}
+.clause-list>div>div,.work-original{white-space:pre-wrap;font:17px/1.65 Georgia,serif;margin-top:5px}
+#work-queue{display:flex;gap:6px;flex-wrap:wrap;max-height:135px;overflow:auto;margin-bottom:18px}
+#work-queue button[aria-pressed=true]{background:#393b41;color:white}
+#work-pairs .work-grid+.work-grid{border-top:0}
+#work-message:not(:empty){position:sticky;bottom:12px;background:var(--panel);padding:12px;border-radius:9px;box-shadow:0 2px 10px #0004}
+@media(max-width:900px){.work-grid{grid-template-columns:1fr}.clause-list{max-height:32vh}}
+
+.case-work [hidden]{display:none!important}
+.case-work button:disabled{cursor:default;opacity:.5}
+#work-suggest{margin-bottom:12px}
+.case-work .work-actions{position:sticky;bottom:0;background:var(--surface);padding:12px 0;border-top:1px solid var(--line)}
+@media(max-height:620px),(max-width:900px){.case-work .work-actions{position:static}}

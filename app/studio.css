@@ -165,3 +165,11 @@ dialog.studio #studio-track[aria-pressed=true]{background:#e9ecf1;color:#24252a}
  .studio .studio-heading{min-width:calc(100% - 48px)}
  .studio-top button{font-size:12px}
 }
+#studio-start{width:76px;flex:none}
+#export-checks{color:#edbd85}
+.studio-prose [data-indent="1"]{padding-inline-start:30pt}
+.studio-prose [data-indent="2"]{padding-inline-start:60pt}
+.studio-prose [data-indent="3"]{padding-inline-start:90pt}
+.studio-prose [data-indent="4"]{padding-inline-start:120pt}
+.studio-prose [data-indent="5"]{padding-inline-start:150pt}
+.studio-prose [data-indent="6"]{padding-inline-start:180pt}

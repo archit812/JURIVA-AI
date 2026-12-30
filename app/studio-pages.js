@@ -30,7 +30,7 @@ export function previewPages(host,editor,settings){
       if(!container.children.length)group.remove()
       if(body.children.length)page()
       group=node.cloneNode(false)
-      if(group.tagName==='OL')group.start=i+1
+      if(group.tagName==='OL')group.start=i+node.start
       body.append(group)
       container=table?group.appendChild(document.createElement('tbody')):group
       container.append(child)

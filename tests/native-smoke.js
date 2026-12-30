@@ -265,6 +265,25 @@
       if(!(await see('#studio-pages h2')).textContent.includes('fictional unsaved draft'))throw Error('Native preview failed')
       ;(await see('#studio-exit')).click()
       for(let k=0;k<50&&document.querySelector('.studio');k++)await pause()
+      for(const kind of ['contract','translate']){
+        location.hash='case/'+record.id+'/'+kind
+        ;(await see('#work-paste')).value='Fictional termination on 7 days notice.'
+        ;(await see('#work-start')).click()
+        if(kind==='contract'){
+          ;(await see('#work-keep')).click()
+        }else{
+          const target=await see('[data-target="0"]')
+          target.value='सात दिन'
+          target.dispatchEvent(new Event('input',{bubbles:true}))
+        }
+        ;(await see('#work-save')).click()
+        const notice=await see('#work-message')
+        for(let k=0;k<90&&!notice.textContent;k++)await pause()
+        if(!notice.textContent.includes('Progress saved'))throw Error('Review save failed '+notice.textContent)
+      }
+      const reviews=(await storage.allCases()).find(c=>c.id===record.id)
+      if(reviews.contractReview?.decisions?.p0?.action!=='keep'||reviews.translationReview?.rows[0].target!=='सात दिन')throw Error('Review data missing from vault')
+      await progress('Contract and manual translation saved in Mac vault')
       location.hash='case/'+record.id+'/prepare/passage'
       ;(await see('[data-prep="passage"]')).click()
       ;(await see('dialog[open] [name="title"]')).value='Delivery'

@@ -62,7 +62,7 @@ async function verify() {
     await page.locator('.tool-card').first().waitFor()
     await snap('tools')
     const links = await page.locator('.tool-card').evaluateAll(links=>links.map(link=>link.href))
-    assert.equal(links.length,18)
+    assert.equal(links.length,19)
     for(const width of [1280,1034,390]) {
       await page.setViewportSize({width,height:840})
       let count = 0
@@ -88,7 +88,7 @@ async function verify() {
         assert(!overflowing, key+' overflows at '+width)
         assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       }
-      console.log(width,'px, 18 tools opened,', count,'visible preview inputs tested')
+      console.log(width,'px, 19 tools opened,', count,'visible preview inputs tested')
       await page.getByRole('link',{name:'Back to case'}).click()
       await page.getByText('Case notes',{exact:true}).waitFor()
       await page.getByRole('link',{name:'Case tools',exact:true}).click()

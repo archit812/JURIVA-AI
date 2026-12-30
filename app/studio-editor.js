@@ -7,10 +7,13 @@ import {
 export const fonts=['Times New Roman','Georgia','Arial','Courier New']
 export const sizes=[10,11,12,13,14,16,18,20,24,28,32,36]
 const choice=values=>value=>{if(!values.includes(value))throw Error('Unsupported text style.')}
+const bounded=(min,max)=>value=>{
+  if(!Number.isInteger(value)||value<min||value>max)throw Error('Invalid paragraph setting.')
+}
 const block=(tag,group='block')=>({
-  content:'inline*',group,attrs:{align:{default:'left',validate:choice(['left','center','right','justify'])}},
-  parseDOM:[{tag,getAttrs:el=>({align:el.dataset.align||'left'})}],
-  toDOM:n=>[tag,{'data-align':n.attrs.align},0]
+  content:'inline*',group,attrs:{indent:{default:0,validate:bounded(0,6)},align:{default:'left',validate:choice(['left','center','right','justify'])}},
+  parseDOM:[{tag,getAttrs:el=>({align:el.dataset.align||'left',indent:Number(el.dataset.indent)||0})}],
+  toDOM:n=>[tag,{'data-align':n.attrs.align,'data-indent':n.attrs.indent},0]
 })
 const list=tag=>({content:'item+',group:'block',parseDOM:[{tag}],toDOM:()=>[tag,0]})
 const simple=(tag,alias)=>({parseDOM:[{tag},...(alias?[{tag:alias}]:[])],toDOM:()=>[tag,0]})
@@ -27,7 +30,9 @@ const schema=new Schema({
   nodes:{
     doc:{content:'block+'},text:{group:'inline'},paragraph:block('p'),title:block('h1'),heading:block('h2'),
     break:{inline:true,group:'inline',selectable:false,parseDOM:[{tag:'br'}],toDOM:()=>['br']},
-    bullets:list('ul'),numbers:list('ol'),
+    bullets:list('ul'),numbers:{...list('ol'),attrs:{start:{default:1,validate:bounded(1,9999)}},
+      parseDOM:[{tag:'ol',getAttrs:el=>({start:Math.min(9999,Math.max(1,el.start))})}],
+      toDOM:n=>['ol',{start:n.attrs.start},0]},
     item:{content:'paragraph block*',defining:true,parseDOM:[{tag:'li'}],toDOM:()=>['li',0]},
     ...tableNodes({tableGroup:'block',cellContent:'paragraph+',cellAttributes:{}})
   },
@@ -61,11 +66,15 @@ function listCommand(type){
     return true
   }
 }
-function align(value){
+function paragraph(key,value){
   return (state,dispatch)=>{
     const {from,to}=state.selection,tr=state.tr
     state.doc.nodesBetween(from,to,(n,p)=>{
-      if(n.isTextblock)tr.setNodeMarkup(p,null,{align:value})
+      if(!n.isTextblock)return
+      const attrs={...n.attrs}
+      if(key==='align')attrs.align=value
+      else attrs.indent=Math.max(0,Math.min(6,attrs.indent+(key==='indent'?1:-1)))
+      tr.setNodeMarkup(p,null,attrs)
     })
     dispatch(tr)
   }
@@ -147,9 +156,15 @@ export function makeEditor(host,entry,onChange,onSelection,book,error){
   }
   function action(key,value){
     const {state,dispatch}=view
-    const command=commands[key]||(key==='block'?setBlockType(N[value],{align:state.selection.$from.parent.attrs.align}):
+    if(key==='start'){
+      const pos=state.selection.$from,depth=inside(pos,N.numbers)
+      if(depth&&Number.isInteger(value)&&value>=1&&value<=9999)dispatch(state.tr.setNodeMarkup(pos.before(depth),null,{start:value}))
+      view.focus()
+      return
+    }
+    const command=commands[key]||(key==='block'?setBlockType(N[value],state.selection.$from.parent.attrs):
       key==='size'||key==='font'?applyStyle(M[key],Number(value)):
-      key==='align'?align(value):toggleMark(M[key]))
+      ['align','indent','outdent'].includes(key)?paragraph(key,value):toggleMark(M[key]))
     command(state,dispatch)
     view.focus()
   }
@@ -160,7 +175,7 @@ export function makeEditor(host,entry,onChange,onSelection,book,error){
     const marks=storedMarks||pos.marks()
     const style=key=>marks.find(m=>m.type===M[key])?.attrs.value
     return {block:parent.type.name,font:style('font')??0,size:style('size')??({title:24,heading:16}[parent.type.name]||12),
-      align:parent.attrs.align||'left',selected:!selection.empty,table:!!inside(pos,N.table),
+      start:pos.node(inside(pos,N.numbers)).attrs.start,align:parent.attrs.align||'left',selected:!selection.empty,table:!!inside(pos,N.table),
       active:[...marks.map(m=>m.type.name),...['bullets','numbers'].filter(k=>inside(pos,N[k]))]}
   }
   function selection(){

@@ -10,6 +10,16 @@ The desktop workspace opens with active cases sorted by hearing date, time and c
 
 Use **Filters** for stage, client, matter type, case lead, team and scope. The selected week, date and filters stay in memory when you open a case and come back. Use the card menu to open case chat, hearings, documents or drafting and to pin or unpin the case. The Library shortcuts omit archived and private cases. **Refresh** reloads local records. It does not contact eCourts.
 
+### Contract review and legal translation
+
+Open an active case and choose **Documents → Contract review** or **Documents → Legal translation**. You can also start in **All tools** and choose a case. Work with fictional material during testing. Use **Save progress** before leaving. Each tool keeps one saved review per case. The review contains a text snapshot and does not follow later edits to the source. Full case copies include both reviews.
+
+- For a contract, choose the contract type, side and minimum notice period. Inspect the source alongside the English keyword checks. Confirm wording, keep the original or dismiss a possible omission. Switching sides keeps decisions separate. Enter the reviewer name after checking the queue. Export **Tracked Word** to review changes in Word, or choose **Save as new draft** for the revised text.
+- For translation, choose a language and direction. Add optional glossary pairs, one per line, using `original = translation`. Edit manually or explicitly approve sending blank paragraphs' source text and the matching terms to the configured AI service. Stop prevents subsequent requests. It cannot recall a request already submitted. Review every difference before acknowledging it. Enter the reviewer name and export **Bilingual Word** for paired paragraphs.
+- In **Drafting Studio**, use the files pane to insert references. Choose a numbered list to set its starting number. Review any warnings in **Export** before distributing a document.
+
+See [Phase 13C verification](Phase%2013C%20verification.md) for the current limits.
+
 ### Workspace search
 
 Choose **Search** in the desktop sidebar or press **⌘K** on Mac or **Ctrl K** on Windows. Type a client, case number, court, conversation title, filename, draft title or research citation. A case number or CNR also finds that case’s chats, documents, drafts and saved research. Use the arrow keys and Enter to open a result. Escape closes the search. Case results follow hearing order. The search bar within a case still filters that case.
@@ -46,7 +56,7 @@ See [Phase 3 verification](Phase%203%20verification.md) for test coverage and th
 ### Using the new case tools
 
 - **Case folders → Filters → Team** uses the assigned team entered under **Edit case**. Team names and members live in the signed-in workspace. **Recent activity** lists the most recent changes recorded since this update.
-- **Share case** creates a password-protected copy of one saved case including attachments, contacts, private notes, chats, drafts, case activity and invoices. Only give it to someone authorized for the complete file. Use a separate channel for its password. **Security & backups → Restore file** opens it as a new copy. Changes between copies do not sync.
+- **Share case** creates a password-protected copy of one saved case including attachments, contacts, private notes, chats, drafts, saved contract reviews, translations, case activity and invoices. Only give it to someone authorized for the complete file. Use a separate channel for its password. **Security & backups → Restore file** opens it as a new copy. Changes between copies do not sync.
 - **Dashboard** and **Court diary** show hearing dates, tasks, manually entered limitation dates and recent phone scans. Use **Scan document** for a file or the Mac scan panel. Phone capture depends on compatible Apple devices and Continuity Camera. File import also works independently. Missing times appear as all-day entries. Juriva checks due items and hearing outcomes while the workspace is open and visible. There are no alerts after quitting.
 - **Contacts** lists parties from active non-private folders. **Link to case** syncs the name, phone and email across linked active, non-private cases. Roles, counsel, service details and message history stay separate. **Updates & receipts** prepares a hearing message for review. Use the Mac mail composer or the configured Resend integration. Provider delivery is separate from client acknowledgement. Record acknowledgement dates manually. Payment receipts come from paid invoices for that case.
 - **Overview** and **Documents** search the current folder. Attachment text is extracted on demand and cached in memory for up to 24 files in the current case. Apple Vision reads images and PDF pages without embedded text. Text extraction may miss content on mixed pages, handwriting or low-quality scans. **Bookmark page** creates a private note with an optional link to a saved exchange. Review bookmarks from **Prepare for court**. They stay out of the printed brief and merged PDF.

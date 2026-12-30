@@ -1,16 +1,22 @@
-import {adverseReference} from './answer-review.js'
+import {adverseReference,eligibleResearch} from './answer-review.js'
 import {icon} from './icons.js'
 import {pages} from './document-engine.js'
 import {esc} from './desk-text.js'
 import {reviewedChat} from './native.js'
 
-export function mountSources(root,c){
+export function mountSources(root,c,insert){
+  const refs=eligibleResearch(c).filter(r=>r.source)
   const list=()=> {
     root.innerHTML='<div class="studio-caption">Case files <span>'+c.docs.length+'</span></div>'+
       c.docs.map((d,i)=>'<button data-file="'+i+'">'+icon('doc')+'<span>'+esc(d.name)+'</span></button>').join('')+
       (c.docs.length?'':'<p>Add a file in Documents to read it beside your draft.</p>')+
+      (refs.length?'<div class="studio-caption">Insert reference</div>'+refs.map((r,i)=>'<button data-ref="'+i+'">'+esc(r.title)+' · '+esc(r.source)+'</button>').join(''):'')+
       '<div class="studio-caption">Case details</div>'+
       [c.title,c.number,c.court,c.client].filter(Boolean).map(t=>'<p>'+esc(t)+'</p>').join('')
+    for(const button of root.querySelectorAll('[data-ref]'))button.onclick=()=>{
+      const r=refs[button.dataset.ref]
+      insert(r.title+' · '+r.source)
+    }
     for(const button of root.querySelectorAll('[data-file]'))button.onclick=async()=>{
       const d=c.docs[Number(button.dataset.file)]
       root.innerHTML='<button id="back-files">'+icon('arrow-left')+' Case files</button><h3>'+esc(d.name)+'</h3><select aria-label="Source page" hidden></select><div class="source-text">Reading…</div>'
@@ -21,6 +27,10 @@ export function mountSources(root,c){
         if(!text.isConnected)return
         select.innerHTML=rows.map((_,i)=>'<option value="'+i+'">Page '+(i+1)+'</option>').join('')
         select.hidden=rows.length<2
+        const cite=document.createElement('button')
+        cite.textContent='Insert page reference'
+        cite.onclick=()=>insert(d.name+' · p. '+(Number(select.value)+1))
+        if(rows.length)root.insertBefore(cite,text)
         select.onchange=()=>{text.textContent=rows[select.value]||'No readable text on this page.';text.scrollTop=0}
         select.onchange()
       }catch(e){text.textContent=e.message}
