@@ -45,7 +45,9 @@ function sheets(host,c){
     body.className='packet-copy'
     add(sheet,'div','Bundle p. '+host.children.length).className='packet-foot'
   }
-  const fits=()=>body.lastElementChild.offsetTop+body.lastElementChild.offsetHeight<=body.clientHeight-36&&body.scrollWidth<=body.clientWidth
+  // A millimetre page can round to different integer CSS pixels in WebKit.
+  const tooWide=el=>el.scrollWidth>el.clientWidth+1
+  const fits=()=>body.lastElementChild.offsetTop+body.lastElementChild.offsetHeight<=body.clientHeight-36&&!tooWide(body)
   function put(tag,value){
     let node=add(body,tag,value)
     if(!fits()&&body.childElementCount>1){
@@ -113,7 +115,7 @@ function sheets(host,c){
         number.textContent='p. '+starts.get(key)
       }
       for(const el of host.querySelectorAll('.packet-copy')){
-        if(el.scrollHeight>el.clientHeight||el.scrollWidth>el.clientWidth)throw Error('A page overflows. Reduce the selection and preview again.')
+        if(el.scrollHeight>el.clientHeight||tooWide(el))throw Error('A page overflows. Reduce the selection and preview again.')
       }
     }
   }

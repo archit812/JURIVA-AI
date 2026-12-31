@@ -1,3 +1,4 @@
+import {findIssues} from './issue-finder.js'
 import {checkedLaw as law,issueChecks} from './argument-review.js'
 import {esc} from './desk-text.js'
 import {dateLabel,sourceLabel} from './model.js'
@@ -142,7 +143,7 @@ function card(c,r,index,list){
   const compare=(argument||r.kind==='witness')&&facts.every(Boolean)?comparison(c,facts):''
   return box(argument?(index+1)+'. '+r.title:r.title,compare+`<div class="prep-columns"><div>${strategy}${prompts}${assessment}${argument?weaknessList(c,r):''}</div><div>
     <h3>Record passages</h3><div class="prep-refs">${refs||empty('No evidence linked.')}</div>
-    ${argument?'<h3>Legal authorities</h3>'+(citations(r.authorities)||empty('No saved passages linked.'))+contrary:''}</div></div>`,ordering+edit)
+    ${argument?'<h3>Legal authorities</h3>'+(citations(r.authorities)||empty('No saved passages linked.'))+contrary:''}</div></div>`,(argument&&!c.archived&&!c.aiDisabled?action('simulate','Simulate opposition',r.id):'')+ordering+edit)
 }
 
 function suggestions(c){
@@ -161,6 +162,7 @@ export function preparation(c,tab){
     witness:'Compare accounts side by side and prepare questions for each witness.'
   }
   const head=`<div class="row"><nav class="register-tabs">${nav}</nav><a class="btn" href="#packet/${esc(c.id)}">Court bundle</a>
+    ${key==='argument'&&!c.archived?action('find-issues','Find issues'):''}
     ${key!=='record'&&!c.archived?action(key,'Add '+names[key]):''}</div>`
   const issues=key==='argument'&&!c.archived?suggestions(c):[]
   const suggested=issues.length?`<details><summary>Potential issues from disputed events and exhibits · ${issues.length}</summary>
@@ -230,6 +232,7 @@ function loadPage(c){
 export function handlePreparation(btn,c,modal,commit){
   if(c.archived)return
   const {prep,item}=btn.dataset
+  if(prep==='find-issues')return findIssues(c,modal,commit)
   const entries=c.preparation||[]
   const suggestion=prep==='suggest'?suggestions(c)[Number(item)]:null
   const target=entries.find(x=>x.id===item)
@@ -244,7 +247,8 @@ export function handlePreparation(btn,c,modal,commit){
     return
   }
   const weakness=prep==='weakness'&&target?.kind==='argument'?target:null
-  const row=prep==='edit'||prep==='remove'?target:null
+  const simulate=prep==='simulate'&&target?.kind==='argument'&&!c.aiDisabled
+  const row=prep==='edit'||prep==='remove'||simulate?target:null
   const kind=weakness?'assessment':suggestion?'argument':row?.kind||prep
   if(!Object.hasOwn(names,kind))return
   const linked=row&&entries.some(x=>x.facts?.includes(item))
@@ -329,5 +333,12 @@ export function handlePreparation(btn,c,modal,commit){
   })
   const activeForm=document.querySelector('dialog[open] form')
   if(kind==='passage')loadPage(c)
-  else assist(activeForm,c,kind,facts,authorities)
+  else{
+    if(simulate){
+      activeForm.querySelector('.prep-assist').open=true
+      activeForm.elements.destination.value='simulate'
+    }
+    assist(activeForm,c,kind,facts,authorities)
+    if(simulate)activeForm.elements.destination.focus()
+  }
 }

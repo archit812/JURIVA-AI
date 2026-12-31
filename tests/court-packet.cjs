@@ -57,6 +57,23 @@ async function test(){
       await p.pdf({path:process.env.SHOTS+'/packet.pdf',preferCSSPageSize:true})
       require('node:fs').writeFileSync(process.env.SHOTS+'/packet-count',String(sheets.length))
     }
+    // Simulate a one-pixel measurement difference and then a real overflow.
+    await p.evaluate(()=>{
+      const width=Object.getOwnPropertyDescriptor(Element.prototype,'scrollWidth').get
+      Object.defineProperty(HTMLElement.prototype,'scrollWidth',{configurable:true,get(){
+        return width.call(this)+(this.matches('.packet-copy')?window.testOverflow:0)
+      }})
+      window.testOverflow=1
+    })
+    await p.fill('[name=objective]','Rounding')
+    await p.click('form button.primary')
+    await p.waitForSelector('.packet-ready')
+    await p.evaluate(()=>window.testOverflow=4)
+    await p.fill('[name=objective]','Overflow')
+    await p.click('form button.primary')
+    await p.getByText(/Could not fit text|A page overflows/).waitFor()
+    assert.equal(await p.locator('.packet-sheet').count(),0)
+    await p.evaluate(()=>delete HTMLElement.prototype.scrollWidth)
     await p.fill('[name=objective]','Changed')
     assert.equal(await p.locator('.packet-ready').count(),0)
     await p.evaluate(async()=>{
