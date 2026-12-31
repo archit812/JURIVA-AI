@@ -200,6 +200,39 @@ mod tests {
     }
 }
 
+fn valid_alarm_times(row: &Value) -> bool {
+    let Some(start) = row["start"].as_i64() else {
+        return false;
+    };
+    let Some(times) = row.get("alarms") else {
+        return true; // Existing events use the original relative alarm.
+    };
+    times.as_array().is_some_and(|list| {
+        list.len() <= 3
+            && list.iter().all(|value| {
+                value
+                    .as_i64()
+                    .is_some_and(|ms| ms <= start && ms >= start.saturating_sub(4 * 86_400_000))
+            })
+    })
+}
+
+#[test]
+fn calendar_alarm_bounds() {
+    use serde_json::json;
+    assert!(valid_alarm_times(&json!({"start":123})));
+    assert!(valid_alarm_times(&json!({"start":123,"alarms":[1,2,123]})));
+    for times in [
+        json!([124]),
+        json!([0, 1, 2, 3]),
+        json!(null),
+        json!([-400000000]),
+        json!(["123"]),
+    ] {
+        assert!(!valid_alarm_times(&json!({"start":123,"alarms":times})));
+    }
+}
+
 #[tauri::command]
 pub async fn sync_calendar(
     vault: tauri::State<'_, Managed>,
@@ -220,7 +253,7 @@ pub async fn sync_calendar(
                     row["title"].as_str(),
                     Some("Juriva hearing" | "Juriva appointment" | "Juriva deadline")
                 )
-                || row["start"].as_i64().is_none()
+                || !valid_alarm_times(row)
         })
     {
         return Err(invalid.into());

@@ -53,6 +53,14 @@ async function main(){
     await save()
     assert(c.calendarEnabled)
     const original=calendar.at(-1).hearing.start
+    assert.equal(original,Date.parse('2032-03-10T09:00+05:30'))
+    assert.deepEqual(calendar.at(-1).hearing.alarms,[
+      Date.parse('2032-03-09T18:00+05:30'),Date.parse('2032-03-10T08:00+05:30')])
+    await click('calendar')
+    await field('morning').fill('06:30')
+    await field('quietEnd').fill('07:30')
+    await save()
+    assert.equal(calendar.at(-1).hearing.alarms.at(-1),Date.parse('2032-03-10T07:30+05:30'))
     await click('watch')
     await field('url').fill('https://www.sci.gov.in/example.pdf')
     await submit()
@@ -65,6 +73,7 @@ async function main(){
     await save()
     assert.equal(c.date,'2032-03-20')
     assert.notEqual(calendar.at(-1).hearing.start,original)
+    assert.equal(calendar.at(-1).hearing.alarms.at(-1),Date.parse('2032-03-20T07:30+05:30'))
     assert.deepEqual(Object.keys(calendar.at(-1)),['hearing'])
     assert(!JSON.stringify(calendar).includes('Buyer'))
     await click('calendar')

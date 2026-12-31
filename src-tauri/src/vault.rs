@@ -622,7 +622,7 @@ impl State {
             "desk-demo" => "desk-demo",
             name @ ("chat-personal" | "chat-demo" | "chat-desk-demo" | "studio-personal"
             | "studio-demo" | "studio-desk-demo" | "moot-personal" | "moot-demo"
-            | "moot-desk-demo")
+            | "moot-desk-demo" | "diary-personal" | "diary-demo" | "diary-desk-demo")
                 if matches!(action, "list" | "save") =>
             {
                 name
@@ -1521,6 +1521,29 @@ mod tests {
         data["token"] = json!(signup(&mut st, "another"));
         data["space"] = json!("moot-personal");
         assert_eq!(st.dispatch("list", &data, T).unwrap(), json!([]))
+    }
+    #[test]
+    fn diary_settings_are_scoped_and_revision_checked() {
+        let vault = fixture();
+        let mut st = vault.0.lock().unwrap();
+        let mut data = doc(&signup(&mut st, "diary"));
+        data["space"] = json!("diary-personal");
+        data["additions"] = json!([]);
+        data["record"] = json!({"id":"diary-alerts","archived":false,"timing":{"morning":"08:15"}});
+        st.dispatch("save", &data, T).unwrap();
+        assert_eq!(st.dispatch("save", &data, T).unwrap_err(), STALE);
+        assert_eq!(
+            st.dispatch("list", &data, T).unwrap()[0]["timing"]["morning"],
+            "08:15"
+        );
+        for space in ["personal", "diary-demo", "diary-desk-demo", "moot-personal"] {
+            data["space"] = json!(space);
+            assert_eq!(st.dispatch("list", &data, T).unwrap(), json!([]));
+        }
+        st.dispatch("logout", &Value::Null, T).unwrap();
+        data["token"] = json!(signup(&mut st, "other"));
+        data["space"] = json!("diary-personal");
+        assert_eq!(st.dispatch("list", &data, T).unwrap(), json!([]));
     }
     #[test]
     fn general_conversations_are_account_and_space_scoped() {

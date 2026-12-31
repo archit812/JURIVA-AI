@@ -53,36 +53,7 @@ export function alerts(cases,origin){
       ${entries.map(r=>`<a href="${r.url}"><span>${esc(r.label)}<em>${esc(r.c.title)}</em></span><span>${dateLabel(r.date)} ${esc(r.time)}</span></a>`).join('')||'<p>No pending hearings or tasks in this period.</p>'}
     </section>`
 }
-export function remind(getCases,notify){
-  let seen=new Set()
-  function check(){
-    if(document.hidden||$('dialog[open]')||$('#status')?.textContent)return
-    const now=Date.now(),rows=getCases().filter(c=>!c.archived)
-    const pending=[],current=new Set()
-    function add(key,label){
-      current.add(key)
-      if(!seen.has(key)){seen.add(key);pending.push(label)}
-    }
-    for(const c of rows){
-      if(!c.date)continue
-      const delta=Date.parse(c.date+'T'+(c.time||'09:00'))-now
-      const id=JSON.stringify(['listing',c.id,c.date,c.time])
-      if(c.date===today()&&(!c.time||delta>0&&delta<=1800000))add(id,'Hearing · '+c.title+' · '+(c.time||'All day'))
-      if(needsOutcome(c)&&c.date>=today(-7))add('post'+id,'Record hearing outcome · '+c.title)
-    }
-    for(const {c,t} of tasksFor(rows)){
-      if(t.date!==today())continue
-      const minutes=t.time?(Date.parse(t.date+'T'+t.time)-now)/60000:0
-      if(minutes<=30)add(JSON.stringify(['task',c.id,t.id,t.date,t.time]),(t.time?'Due '+t.time:'Due today')+' · '+t.title)
-    }
-    // Keep only currently due alerts. Reinstating a cancelled slot can alert again.
-    seen=current
-    if(pending.length)notify(pending.length===1?pending[0]:pending.length+' reminders · Open Court diary')
-  }
-  setTimeout(check,1500)
-  setInterval(check,30000)
-  window.addEventListener('focus',check)
-}
+export {remind} from './reminders.js'
 export function directory(cases){
   const rows=cases.filter(c=>!c.confidential&&!c.archived).flatMap(c=>items(c,'people').map(p=>({c,p})))
     .sort((a,b)=>a.p.title.localeCompare(b.p.title))
@@ -139,6 +110,7 @@ function preview(){
       if(k==='date'&&form.date.value!==data.date)form.time.value=''
       form[k].value=data[k]
     }
+    box.closest('form').dispatchEvent(new Event('change'))
     box.replaceChildren()
     box.closest('details').open=false
     $('#error').textContent='Review the listing, time and courtroom before saving.'

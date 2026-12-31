@@ -42,6 +42,8 @@ import * as desk from './desk.js'
 import {openSearch} from './workspace-search.js'
 import * as hearingHome from './hearing-home.js'
 import * as practice from './practice.js'
+import {bindDiary,bindSlotWarning} from './diary.js'
+import {configureReminders,loadReminders} from './reminders.js'
 if (demoMode && !desk.desktop) startPreviews()
 if(desk.desktop)readingStyle()
 const $ = selector => document.querySelector(selector)
@@ -566,6 +568,7 @@ function renderView(invoiceFilter) {
   if(desk.desktop && ['dashboard','diary','billing'].includes(page)) {
     view=page
     $('#app').innerHTML=sidebar(null,origin)+`<main class="practice">${practice.page(page,cases,action,id)}</main>`
+    if(page==='diary')bindDiary($('.court-diary'),cases)
     if(page==='billing')billing.bind(cases,action,id,invoiceFilter?.filter||source,invoiceFilter?.query)
     document.title='Juriva · '+$('.path strong').textContent
     return
@@ -708,6 +711,7 @@ function modal(title, fields, submit, callback) {
   dialog.onclose = () => {
     if (!dialog.open) dialog.querySelectorAll('input[type=password],input[autocomplete=one-time-code]').forEach(field => {field.value=''})
   }
+  bindSlotWarning(dialog.querySelector('form'),cases)
   dialog.showModal()
 }
 function caseForm(c) {
@@ -722,6 +726,7 @@ function caseForm(c) {
     ${pair(select('kind','Matter type',c?.kind||'',['',...kinds]),field('cnr','CNR'))}
     ${desk.desktop?areaField(c):''}
     <div class="pair">${field('date','Next hearing','date')}${field('time','Hearing time','time')}</div>
+    <p data-slot="${esc(c?.id)}" role="status" hidden></p>
     <details class="record-more" ${c?.team||c?.bench||c?.owner||c?.room||c?.purpose?'open':''}><summary>Courtroom, bench, lead &amp; team</summary>
       ${practiceTools.team(c,cases)}
       ${pair(field('room','Courtroom'),field('bench','Bench'))}${pair(field('purpose','Purpose of hearing'),field('owner','Case lead'))}
@@ -978,6 +983,7 @@ document.addEventListener('click', event=>{
   }
   run(async()=>{
     switch (key) {
+      case 'reminders':return configureReminders(modal,notify,cases)
       case 'refresh-cases':
         return allCases().then(rows=>{
           if(button.isConnected){cases=rows;render();notify('Cases refreshed')}
@@ -1145,7 +1151,10 @@ try {
   }
   render()
   if(identity)checkAtStartup(notify)
-  practiceTools.remind(()=>cases,notify)
+  try{
+    await loadReminders()
+    practiceTools.remind(()=>cases,notify)
+  }catch{notify('Could not load reminders. Reopen Juriva to retry.')}
   if(personal()){
     monitorLists(()=>cases,notify)
     window.addEventListener('juriva:saved',autoBackup)

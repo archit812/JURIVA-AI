@@ -3,7 +3,8 @@ const assert=require('node:assert/strict')
 async function verify(){
   const b=await chromium.launch({channel:'chrome'})
   try{
-    const p=await b.newPage({viewport:{width:1280,height:800}})
+    const p=await b.newPage({viewport:{width:1280,height:800},timezoneId:'Asia/Kolkata'})
+    await p.clock.setFixedTime(new Date('2027-01-08T12:00:00+05:30'))
     p.setDefaultTimeout(4500)
     const errors=[]
     p.on('pageerror',e=>errors.push(e.message))

@@ -21,6 +21,7 @@ const extra=(title,fields,open)=>`<details class="record-more" ${open?'open':''}
 export function scheduleFields(c,prefix=''){
   const f=(k,label,type)=>field(prefix+k,label,c[k],type)
   return pair(f('date','Next hearing','date'),f('time','Hearing time','time'))+
+    `<p data-slot="${esc(c.id)}" role="status" hidden></p>`+
     pair(f('room','Courtroom'),f('bench','Bench'))+f('purpose','Purpose of hearing')
 }
 export function schedule(c,modal,save){
@@ -56,7 +57,7 @@ function recordFields(c,key,r,editing,choose){
     pair(f('owner','Assigned to'),f('time','Due time','time'))+note+source('Related document')+check('bundle','Include in hearing checklist',r.bundle)
   if(key==='hearings')return '<div class="hearing-fields">'+title('Hearing outcome')+pair(date,f('time','Time','time'))+
     pair(f('room','Courtroom'),f('bench','Bench'))+f('purpose','Purpose')+note+source('Order')+'</div><div class="hearing-next">'+
-    (editing?'':extra('Next hearing · leave blank if pending',scheduleFields({},'next_'),true))+outcomeFields(c,r)+'</div>'
+    (editing?'':extra('Next hearing · leave blank if pending',scheduleFields({id:c.id},'next_'),true))+outcomeFields(c,r)+'</div>'
   if(key==='closures')return title('Outcome')+date+note+source('Final order')+
     doc('certifiedFile','Certified copy')+sel('originals','Return of originals',['Pending','Returned','Not applicable'])+
     check('informed','Client informed',r.informed)+

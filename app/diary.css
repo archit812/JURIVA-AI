@@ -1,0 +1,55 @@
+.desk .court-diary {min-width:0;container-type:inline-size}
+.diary-tools,.diary-actions,.diary-modes,.diary-jump{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.diary-tools{justify-content:space-between;margin-bottom:14px}
+.desk .diary-tools h2{font-size:18px;letter-spacing:-.02em;margin:0}
+.desk .diary-tools :is(button,input,select),.desk .court-diary [data-day]{font:inherit;font-size:13px;border-radius:8px;padding:7px 11px;min-height:32px;width:auto;max-width:100%;background:#ffffff09;box-shadow:none;color:inherit;border:1px solid transparent}
+.desk .diary-modes{border-radius:10px;padding:3px;background:#ffffff09;gap:2px}
+.desk .diary-modes button{background:transparent;color:var(--muted)}
+.desk .diary-modes [aria-pressed=true],.desk .diary-tools button:hover,.desk .court-diary [data-day]:hover{background:#ffffff15;color:var(--text)}
+.desk .diary-tools :is(input,select){border-color:var(--line)}
+.desk .diary-jump button{padding:6px 9px}
+.desk .court-diary .days{margin-top:0}
+.desk .court-diary .days>div{min-width:0;overflow-wrap:anywhere}
+.desk .court-diary .days strong{padding:3px}
+.desk .court-diary [data-day]{width:100%;background:transparent;padding:4px}
+.desk .court-diary [aria-current=date] [data-day]{color:#b9d7ff;background:#70aaff1a}
+.desk .court-diary .days a,.desk .diary-list a{background:#243246;color:#c1dcff;font-size:13px;line-height:1.4;transition:filter .16s}
+.desk .court-diary .days a{padding:9px;margin:5px}
+.desk .court-diary a.due-event{background:#342d22;color:#f1d3a2}
+.desk .court-diary a.history{background:#ffffff0a;color:var(--muted)}
+.desk .court-diary a:hover{filter:brightness(1.2)}
+.desk .court-diary em{display:block;font-style:normal;font-size:12px;opacity:.85}
+.desk .court-diary .clash,.desk .court-diary .clash-summary{color:#ffc382}
+.desk .court-diary .clash-summary{background:transparent;border:none;padding:0;margin:0 0 14px;font-size:13px;box-shadow:none}
+.month-head{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;color:var(--muted);margin:22px 0 10px}
+.desk .court-diary[data-view=Month] .days{grid-template-columns:repeat(7,minmax(0,1fr))}
+.desk .court-diary[data-view=Month] .days>div{min-height:88px;border-top:1px solid var(--line)}
+.desk .court-diary[data-view=Month] .days strong{border-bottom:none}
+.desk .court-diary[data-view=Month] .outside{background:#0002}
+.desk .court-diary .outside strong{color:var(--muted)}
+.desk .court-diary[data-view=Month] .days a{font-size:12px;padding:5px 7px}
+.desk .diary-list [data-day]{justify-content:start;text-align:left;font-weight:500;margin-top:10px}
+.desk .diary-list a{display:grid;grid-template-columns:minmax(120px,22%) 1fr 1fr;gap:12px;align-items:center;margin:6px 0;border-radius:8px;padding:13px}
+.desk .diary-list small{font-size:12px;color:inherit;text-transform:none;letter-spacing:normal;font-weight:400}
+.desk .diary-list .clash{grid-column:2/-1}
+.desk dialog [data-timing]{display:grid;gap:12px;border:1px solid var(--line);border-radius:12px;min-width:0}
+.desk dialog [data-timing][hidden]{display:none}
+@container (max-width:720px){
+  .desk .diary-list a{grid-template-columns:1fr;gap:4px}
+  .desk .diary-list .clash{grid-column:auto}
+  .desk .court-diary[data-view=Month] .days>div{min-height:58px}
+  .desk .court-diary[data-view=Month] .days a{display:inline-block;width:7px;height:7px;overflow:hidden;padding:0;margin:2px 0 0 4px;vertical-align:top;background:currentColor}
+  .desk .court-diary[data-view=Month] .days a:focus-visible{outline:2px solid currentColor}
+  .desk .court-diary[data-view=Month] .days details{display:none}
+  .desk .court-diary[data-view=Week] .days{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .desk .diary-tools :is(button,input,select){font-size:12px;padding:6px}
+}
+@media(max-width:640px){
+  .desk .practice .desk-top:has(.diary-actions){flex-wrap:wrap;height:auto;gap:8px;padding-block:12px}
+  .desk .diary-actions button{font-size:12px;padding:7px 9px}
+}
+.desk dialog .fields [data-slot]{color:#ffc382;margin:0;font-size:13px}
+.desk dialog .fields:has([name="quietStart"]) small{color:var(--muted);text-transform:none;letter-spacing:normal;font-size:13px;font-weight:400;line-height:1.5}
+.desk .court-diary .days{gap:0;padding:0}
+.desk .diary-tools select option{background:#202126;color:#eee}
+.desk dialog [data-next-alert]{font-size:13px;line-height:1.5;color:#c2dbff;overflow-wrap:anywhere}

@@ -1,3 +1,4 @@
+import {defaults,eventTimes,readTiming,timingFields} from './reminder-time.js'
 import {native,invoke} from './native.js'
 import {personal} from './recovery.js'
 import {pending,scheduleText} from './matter-data.js'
@@ -14,9 +15,10 @@ export function calendarEvents(c){
   if(!c.calendarEnabled||c.archived)return events
   function add(key,row,title){
     if(!row.date)return
-    const start=Date.parse(row.date+'T'+(row.time||'09:00'))
+    const {start,alarms}=c.calendarTiming?eventTimes(row,readTiming(c.calendarTiming)):
+      {start:Date.parse(row.date+'T'+(row.time||'09:00'))}
     if(!Number.isFinite(start))throw Error('Check hearing and task dates.')
-    if(start>=Date.now())events[key]={start,title}
+    if(start>=Date.now())events[key]={start,title,...(alarms?{alarms}:{})}
   }
   add('hearing',c,'Juriva hearing')
   for(const t of pending(c))add('task-'+t.id,t,t.category==='Appointment'?'Juriva appointment':'Juriva deadline')
@@ -27,7 +29,7 @@ export async function syncCalendar(c,previous,notify){
   try{
     const events=calendarEvents(c)
     // The settings dialog already applied an explicit toggle before persisting.
-    if(previous&&previous.calendarEnabled!==c.calendarEnabled&&c.archived===previous.archived){
+    if(previous&&(previous.calendarEnabled!==c.calendarEnabled||JSON.stringify(previous.calendarTiming)!==JSON.stringify(c.calendarTiming))&&c.archived===previous.archived){
       errors.delete(c.id)
       return
     }
@@ -96,16 +98,28 @@ export async function courtAction(key,id,{c,modal,save,host,required}){
     calculate({start:today(),days:1,holidays})
     return save({...c,holidays:[...new Set(holidays.split(/[\s,]+/).filter(Boolean))].sort().join(', ')})
   })
-  if(key==='calendar')return modal('Mac Calendar',
-    '<p>One-way sync to your default calendar, which may be shared. Juriva requests full calendar access to update its entries. Future hearings and open tasks use generic titles, default to 9 am and alert 30 minutes before. Mac alerts depend on Calendar settings.</p>'+
-    select('mode','Sync for this case','on',[['on',c.calendarEnabled?'Refresh reminders':'Enable reminders'],['off','Disable and remove linked events']]),'Apply',async({mode})=>{
-      const next={...c,calendarEnabled:mode==='on'}
+  if(key==='calendar'){
+    modal('Mac Calendar',
+    '<p>One-way sync to your default calendar, which may be shared. Juriva requests full calendar access. Future hearings and open tasks use generic titles. Untimed events start at 9 am or the later morning alert. Delivery depends on Calendar settings.</p>'+
+    select('mode','Sync for this case','on',[['on',c.calendarEnabled?'Refresh reminders':'Enable reminders'],['off','Disable and remove linked events']])+
+    '<fieldset data-timing><legend>Calendar alerts for this case</legend>'+timingFields(c.calendarEnabled&&!c.calendarTiming?
+      {...defaults,zone:'local',before:'',morning:'',quietStart:'',quietEnd:''}:c.calendarTiming||defaults)+'</fieldset>',
+    'Apply',async data=>{
+      const next={...c,calendarEnabled:data.mode==='on'}
+      if(next.calendarEnabled)next.calendarTiming=readTiming(data)
       await invoke('sync_calendar',{cid:c.id,events:calendarEvents(next),authorize:true})
       try{await save(next);errors.delete(c.id)}catch(e){
         await invoke('sync_calendar',{cid:c.id,events:calendarEvents(c),authorize:false})
         throw e
       }
     })
+    const form=document.querySelector('dialog[open] [data-timing]').form
+    form.elements.mode.onchange=()=>{
+      const fields=form.querySelector('[data-timing]')
+      fields.hidden=fields.disabled=form.elements.mode.value==='off'
+    }
+    return
+  }
   if(key==='order')return modal('Retrieve order',links+required('url','Order PDF URL','','url')+required('title','Save as','Court order '+today()),'Retrieve PDF',async data=>{
     const bytes=await publicPDF(data.url)
     if(!data.title||/[\\/:\0]/.test(data.title))throw Error('Enter a file name.')

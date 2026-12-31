@@ -387,6 +387,16 @@
       }
       if(/Private rehearsal answer|Private witness notes|Private gap/.test(textOfNote))throw Error('Witness privacy failed')
       await progress('Timed 15-minute hearing note and witness privacy passed')
+      location.hash='diary'
+      ;(await see('.diary-modes [data-mode="Month"]')).click()
+      await see('[data-view="Month"] .days')
+      document.querySelector('[data-action="reminders"]').click()
+      ;(await see('dialog[open] [name="morning"]')).value='08:25'
+      document.querySelector('dialog[open] button[type=submit]').click()
+      await see('dialog:not([open])')
+      if((await storage.reminderSettings()).timing?.morning!=='08:25')throw Error('Diary timing missing')
+      if((await vault('list',{space:'diary-desk-demo'})).length)throw Error('Diary preferences leaked to demo')
+      await progress('Month diary and account-scoped reminder settings passed')
       location.hash='moot'
       ;(await see('.moot [name=title]')).value='Fictional practice'
       document.querySelector('.moot [name=issues]').value='Fictional issue'

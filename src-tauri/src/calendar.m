@@ -54,7 +54,16 @@ int juriva_calendar(const char *json) {
       event.title = row[@"title"];
       event.startDate = [NSDate dateWithTimeIntervalSince1970:[row[@"start"] doubleValue]/1000];
       event.endDate = [event.startDate dateByAddingTimeInterval:1800];
-      event.alarms = @[[EKAlarm alarmWithRelativeOffset:-1800]];
+      if (row[@"alarms"]) {
+        NSMutableArray *alarms = [NSMutableArray array];
+        for (NSNumber *ms in row[@"alarms"]) {
+          NSDate *when = [NSDate dateWithTimeIntervalSince1970:ms.doubleValue / 1000];
+          [alarms addObject:[EKAlarm alarmWithAbsoluteDate:when]];
+        }
+        event.alarms = alarms;
+      } else {
+        event.alarms = @[[EKAlarm alarmWithRelativeOffset:-1800]];
+      }
       if (![store saveEvent:event span:EKSpanThisEvent commit:NO error:nil]) return -1;
       pending[slot] = event;
     }
