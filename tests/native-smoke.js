@@ -329,6 +329,24 @@
       if(saved[0].title!=='Was delivery recorded?'||saved[0].facts[0]!==preparation[1].id||
          !saved[1].reply.includes('Proposed rebuttal'))throw Error('Generated issue or rehearsal missing')
       await progress('Pleading issue, existing passage reuse and opposing counsel simulation passed')
+      ;(await see('.prep a[href$="/witness"]')).click()
+      ;(await see('[data-prep="witness"]')).click()
+      ;(await see('dialog[open] [name="title"]')).value='Witness Alpha'
+      document.querySelector('dialog [name="notes"]').value='Private witness notes'
+      document.querySelector('dialog [name="facts-0"]').checked=true
+      document.querySelector('dialog [type=submit]').click()
+      ;(await see('[data-prep="cross-add"]')).click()
+      ;(await see('dialog [name="answer"]')).value='Private rehearsal answer'
+      document.querySelector('[data-cross-ai]').click()
+      ;(await see('.cross-preview button')).click()
+      await see('.cross-preview div')
+      document.querySelector('.cross-preview button').click()
+      document.querySelector('dialog [name="outcome"]').value='yes'
+      document.querySelector('dialog [type=submit]').click()
+      await see('[data-prep="cross-edit"]')
+      const witness=(await storage.allCases()).find(c=>c.id===record.id).preparation.find(r=>r.kind==='witness')
+      if(witness.cross[0].yes!=='On which date?'||witness.cross[0].answer!=='Private rehearsal answer')throw Error('Witness plan missing')
+      await progress('Native witness question, follow-ups and private rehearsal saved')
       location.hash='brief/'+record.id
       if((await see('.paper')).textContent.includes('Private submission'))throw Error('Private argument in brief')
       ;(await see('[data-action="mobile-brief"]')).click()
@@ -346,6 +364,7 @@
       ;(await see('.packet form input[name=oral]')).checked=false
       const issue=[...document.querySelectorAll('.packet label')].find(n=>n.textContent.includes('Receipt issue'))
       issue.querySelector('input').checked=true
+      if(document.documentElement.hidden)await progress('Concealed session before preview')
       document.querySelector('.packet form button.primary').click()
       const preview=await see('.packet-ready').catch(error=>{
         throw Error(error.message+' · '+(document.querySelector('.packet [role=alert]')?.textContent||location.hash))
@@ -355,6 +374,19 @@
       if(!preview.children[at-1].textContent.includes('Delivery register'))throw Error('Missing paper target')
       const widths=[...preview.querySelectorAll('.packet-copy')].map(el=>el.scrollWidth-el.clientWidth)
       await progress('Paired issue, private assessment exclusion and record reference passed · maximum width difference '+Math.max(...widths)+' px')
+      const hearingForm=document.querySelector('.packet form')
+      hearingForm.elements.format.value='note'
+      hearingForm.elements.oral.click()
+      hearingForm.querySelector('[data-minutes="15"]').click()
+      ;[...hearingForm.querySelectorAll('label')].find(n=>n.textContent.includes('Witness Alpha')).querySelector('input').checked=true
+      hearingForm.querySelector('button.primary').click()
+      const note=await see('.packet-ready')
+      const textOfNote=[...note.querySelectorAll('.packet-copy h2,.packet-copy h3,.packet-copy p')].map(n=>n.textContent).join(' ').replace(/\s+/g,' ')
+      for(const term of ['15-minute oral brief','On which date?','Hearing note ·']){
+        if(!textOfNote.includes(term))throw Error('Missing '+term+' in fictional note · '+textOfNote)
+      }
+      if(/Private rehearsal answer|Private witness notes|Private gap/.test(textOfNote))throw Error('Witness privacy failed')
+      await progress('Timed 15-minute hearing note and witness privacy passed')
       location.hash='moot'
       ;(await see('.moot [name=title]')).value='Fictional practice'
       document.querySelector('.moot [name=issues]').value='Fictional issue'
@@ -780,6 +812,10 @@
     document.querySelector('[data-mode=local]').click()
     document.querySelector('[data-action=ask]').click()
     await see('.turn:nth-child('+(count+2)+')')
+    if(document.documentElement.hidden){
+      await progress('Concealed session before workspace search')
+      await see('html:not([hidden])')
+    }
     await progress('workspace search')
     // Use the native webview and its account-scoped store, including demo separation.
     document.dispatchEvent(new KeyboardEvent('keydown',{metaKey:true,key:'k',bubbles:true}))
@@ -825,6 +861,7 @@
       packet.className='packet'
       document.body.append(packet)
       mountPacket(packet,{...folder,register:{exhibits:exhibitPages}})
+      if(document.documentElement.hidden)await progress('Concealed session before preview')
       packet.querySelector('form button.primary').click()
       await see('.packet-ready')
       const images=packet.querySelectorAll('.packet-ready img')
@@ -920,7 +957,7 @@
     if(contacts.length!==2||!contacts[0].contactId||contacts[0].contactId!==contacts[1].contactId||
       contacts.some(p=>p.email!=='intake@example.test'))throw Error('Client intake link failed')
     ;(await see('.desk-side a[href="#plans"]')).click()
-    if((await see('[data-total]')).textContent!=='10'||(await see('[data-tokens]')).textContent!=='370'||
+    if((await see('[data-total]')).textContent!=='11'||(await see('[data-tokens]')).textContent!=='407'||
        (await see('[data-live]')).textContent!=='1')throw Error('Incorrect native activity totals')
     await see('[data-updates] p')
     if(!document.querySelector('[data-access]').hidden)throw Error('Unexpected managed plan')

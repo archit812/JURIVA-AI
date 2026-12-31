@@ -74,3 +74,25 @@
 input[data-brief-key]{font-family:ui-monospace,monospace;font-size:13px}
 .device-page{display:block;max-width:100%;max-height:48vh;margin:auto;object-fit:contain}
 .account-settings section button{margin:4px}
+
+.cross-plan{margin:16px 0}
+.cross-plan h3{margin:0}
+.cross-plan article{padding:16px 0;border-bottom:1px solid var(--line);white-space:pre-wrap;font-size:14px}
+.cross-plan article p{font-size:14px;margin:10px 0;line-height:1.5}
+.cross-current{border-left:2px solid currentColor;padding-left:12px;color:var(--text)}
+.cross-editor{display:grid;gap:14px;min-width:0}
+.cross-editor .row,.packet-output .row,.brief-timer{flex-wrap:wrap;gap:8px}
+dialog:has(.cross-editor){width:min(700px,94vw)}
+.cross-preview:empty,.cross-editor [data-follow]:empty,.brief-timer:empty{display:none}
+.cross-preview pre,.cross-preview>div,.cross-editor [data-quotes]{max-height:190px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:#8881;border-radius:9px;font:14px/1.55 system-ui}
+.cross-preview button{margin-top:12px}
+.cross-editor blockquote{margin:0;padding-left:12px;border-left:2px solid var(--line)}
+.cross-editor blockquote+blockquote{margin-top:12px}
+.packet [data-budget] .pair label{display:grid;min-width:0;gap:4px}
+.packet [data-budget] input{width:100%}
+.packet .time-options{display:flex;gap:5px;margin:8px 0;flex-wrap:wrap}
+.packet .time-options button{padding:6px 9px;flex:1;white-space:nowrap;font-size:13px}
+.packet .time-options [aria-pressed=true]{background:var(--text);color:var(--surface)}
+.packet .brief-timer{display:flex;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+.packet .brief-timer button{font-size:13px;padding:6px 10px}
+.packet .packet-output .row[hidden]+.packet-pages:empty:before{content:"Select material to preview your hearing note or full bundle."}

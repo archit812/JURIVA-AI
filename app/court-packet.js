@@ -1,3 +1,5 @@
+import {speakingPlan,timerControls} from './hearing-outline.js'
+import {branches} from './cross-examination.js'
 import {adverseKeys,flagged} from './answer-review.js'
 import {esc} from './desk-text.js'
 import {today,dateLabel} from './model.js'
@@ -14,15 +16,24 @@ const limit=(text,words)=>{
   return list.length>words?list.slice(0,words).join(' ')+'…':list.join(' ')
 }
 
-export function oralBrief(objective,facts,issues){
-  const points=key=>issues.map(r=>r[key]).filter(Boolean).join(' ')
-  return [
-    ['0:00 – 0:30   Opening',objective||'Identify the matter and the order sought.',55],
-    ['0:30 – 1:30   Record',facts||'Identify the material facts and their sources.',110],
-    ['1:30 – 3:30   Submissions',issues.map(r=>r.oral||r.position||r.title).join(' ')||'State the issues and supporting authorities.',220],
-    ['3:30 – 4:30   Reply',lines(issues.flatMap(r=>[r.opponent&&(r.pleading?'Opposing position · ':'Hypothetical objection · ')+r.opponent,r.counter,r.reply]))||'Address the strongest objection.',110],
-    ['4:30 – 5:00   Relief',points('alternative')||objective||'Restate the precise relief sought.',55]
-  ].map(([label,body,n])=>label+'\n'+limit(body,n)).join('\n\n')
+export function oralBrief(...args){
+  return speakingPlan(...args).map(s=>s.title+'\n'+s.body).join('\n\n')
+}
+
+// The desktop session conceals the document until its identity check completes.
+// Hidden elements report zero dimensions, even after fonts have loaded.
+async function waitForLayout(host){
+  if(document.documentElement.hidden&&host.isConnected){
+    await new Promise(resolve=>{
+      const observer=new MutationObserver(()=>{
+        if(host.isConnected&&document.documentElement.hidden)return
+        observer.disconnect()
+        resolve()
+      })
+      observer.observe(document.documentElement,{attributes:true,attributeFilter:['hidden'],childList:true,subtree:true})
+    })
+  }
+  if(!host.isConnected)throw Error('Preview closed.')
 }
 
 // No HTML from case records is interpreted. Measure in the final typeface and
@@ -74,7 +85,7 @@ function sheets(host,c){
       if(lo&&/[\uD800-\uDBFF]/.test(rest[lo-1]))lo--
       if(lo)node.textContent=rest.slice(0,lo)
       else if(body.childElementCount>1)node.remove()
-      else throw Error('Could not fit text on the selected page.')
+      else throw Error('Could not fit text on the selected page. Check the preview size ('+body.clientWidth+' × '+body.clientHeight+').')
       rest=rest.slice(lo).trimStart()
       next()
     }
@@ -84,7 +95,7 @@ function sheets(host,c){
     block(title,value,key){
       if(!value)return
       const heading=put('h3',title)
-      if(body.clientHeight-heading.offsetTop-heading.offsetHeight<50&&body.childElementCount>1){
+      if(body.clientHeight-heading.offsetTop-heading.offsetHeight<72&&body.childElementCount>1){
         next()
         body.append(heading)
       }
@@ -107,6 +118,7 @@ function sheets(host,c){
       image.alt=title
       image.src=src
       await image.decode()
+      await waitForLayout(host)
       if(!fits())throw Error('Page image does not fit. Shorten the exhibit label.')
     },
     finish(){
@@ -153,6 +165,7 @@ function choices(c){
     group('Chronology','events',ordered(c,'events'),r=>join([dateLabel(r.date),r.title,r.position]))+
     group('Hearing history','history',ordered(c,'hearings'),r=>join([dateLabel(r.date),r.title]))+
     group('Issues and linked passages','issues',prep('argument'),r=>r.title)+
+    group('Cross-examination · questions only','cross',prep('witness').filter(r=>r.cross?.length),r=>r.title+' · '+r.cross.length+' questions')+
     group('Additional record passages','passages',prep('passage'),r=>r.title)+
     group('Additional saved authorities','law',(c.research||[]).filter(r=>r.evidence?.checked&&r.evidence.excerpt),r=>join([r.title,'PDF p. '+r.evidence.page]))+
     group('Exhibit pages','exhibits',ordered(c,'exhibits'),r=>join([r.number,r.title,r.source?c.docs.find(d=>d.id===r.source)?.name:'No file']),selected)+
@@ -166,6 +179,10 @@ async function compose(c,form,options,host){
   const get=kind=>options.filter((o,i)=>o.kind===kind&&data.has('row'+i)).map(o=>o.r)
   const issues=get('issues'),objective=data.get('objective').trim()
   const sources=new Map(),links=new Map(),docs=new Map()
+  const compact=data.get('format')==='note'
+  const minutes=Number(data.get('minutes')),pace=Number(data.get('pace'))
+  const relief=data.get('relief').trim()
+  const questions=[]
   const facts=get('facts').map(r=>r.text).concat(get('events').map(r=>join([dateLabel(r.date),r.position,r.title,r.detail])))
   const summary=get('summary').map(r=>r.text)
   const record=id=>(c.preparation||[]).find(p=>p.kind==='passage'&&p.id===id)
@@ -204,6 +221,17 @@ async function compose(c,form,options,host){
     for(const id of [...issue.authorities,...(issue.contrary||[])])keys.push(judgment(authority(id)))
     links.set(issue.id,keys)
   }
+  for(const witness of get('cross')){
+    for(const step of witness.cross){
+      const keys=[]
+      for(const id of step.facts){
+        if(!witness.facts.includes(id))throw Error('Review the witness evidence before printing.')
+        keys.push(await evidence(record(id)))
+      }
+      questions.push({name:witness.title,question:step.question,keys,
+        follow:lines(Object.entries(branches).map(([key,label])=>step[key]&&label+' · '+step[key]))})
+    }
+  }
   for(const p of get('passages'))await evidence(p)
   for(const r of get('law'))judgment(r)
   let total=0
@@ -214,54 +242,82 @@ async function compose(c,form,options,host){
       const {d,n,text,label}=await page({...r,page:number})
       const image=/\.(pdf|png|jpe?g)$/i.test(d.name)
       if(!image&&!clean(text))throw Error('No readable text in '+label)
-      sources.set('E'+i+'-'+n,{label:join([r.number,r.title,label]),text,image:image?{d,n}:null})
+      sources.set('E'+i+'-'+n,{label:join([r.number,r.title,label]),text,image:image&&!compact?{d,n}:null})
     }
   }
+  const ids=new Map([...sources.keys()].map((key,i)=>[key,'['+(i+1)+']']))
+  const labels=keys=>keys.map(key=>ids.get(key)).join(' ')
+  const roles=(issue,key)=>key==='F'+issue.pleading?'Opposing pleading':
+    key.startsWith('L')&&issue.contrary?.includes(key.slice(1))?'Contrary authority':''
+  const refs=new Map(issues.map(issue=>{
+    const keys=links.get(issue.id)
+    const support=keys.filter(key=>!roles(issue,key))
+    const opposing=keys.filter(key=>roles(issue,key))
+    return [issue.id,join([labels(support)||'No support linked',opposing.length&&'Opposing '+labels(opposing)])]
+  }))
+  const plan=data.has('oral')?speakingPlan(objective,lines(facts)||lines(summary),issues,minutes,pace,refs,relief):null
   await document.fonts.ready
-  if(!host.isConnected)return
+  await waitForLayout(host)
   const out=sheets(host,c)
-  out.start(c.title)
+  out.start(compact?'Hearing note · '+c.title:c.title)
   out.block('Listing',join([c.court,c.number,c.stage,scheduleText(c)]))
   out.block('Today’s objectives',objective)
+  out.block('Order sought',relief)
+  if(issues.length)out.block('Issues for decision',lines(issues.map((r,i)=>(i+1)+'. '+r.title+'  '+refs.get(r.id))))
   const synopsis=join([c.kind,c.stage,issues.length&&'Issues: '+issues.map(r=>r.title).join(', '),
     facts.length&&limit(lines(facts),70),get('history')[0]?.title])
   out.block('Case summary',lines(summary)||synopsis)
   out.block('Hearing history',lines(get('history').map(h=>join([dateLabel(h.date),h.title,h.detail]))))
   out.block('Important facts',lines(facts))
   out.block('Pending tasks',lines(get('tasks').map(r=>join([r.date&&dateLabel(r.date),r.title]))))
-  if(issues.length)out.start('Argument note')
-  for(const r of issues){
-    out.block(r.title,lines(argumentFields.map(([k,label])=>{
+  if(issues.length&&!compact)out.start('Argument note')
+  if(compact&&!plan)out.block('Submissions',lines(issues.map((r,i)=>lines([
+    (i+1)+'. '+(r.oral||r.position||r.title),r.reply&&'Reply · '+r.reply,r.alternative&&'Fallback · '+r.alternative
+  ]))))
+  for(const [i,r] of issues.entries()){
+    if(compact)break
+    out.block((i+1)+'. '+r.title,lines(argumentFields.map(([k,label])=>{
       if(k==='opponent'&&r.pleading)label='Opposing position · pleading linked'
       return r[k]&&label+' — '+r[k]
     }))||'Issue for discussion')
     for(const key of links.get(r.id)){
-      const role=key==='F'+r.pleading?'Opposing pleading':r.contrary?.includes(key.slice(1))&&key.startsWith('L')?'Contrary authority':''
-      out.ref(key,join([role,sources.get(key).label]))
+      out.ref(key,join([roles(r,key),sources.get(key).label]))
     }
   }
-  if(data.has('oral')){
-    out.start('Five-minute oral brief')
-    out.block('Speaking outline',oralBrief(objective,lines(facts)||lines(summary),issues))
+  if(plan){
+    const heading=minutes===5?'Five-minute oral brief':minutes+'-minute oral brief'
+    if(!compact)out.start(heading)
+    out.block(compact?heading:'Speaking outline',pace+' words per minute · '+plan.reduce((n,s)=>n+s.used,0)+' planned words'+
+      (plan.some(s=>s.shortened)?' · Ellipses mark shortened passages. Check against the full submissions.':''))
+    for(const stage of plan)out.block(stage.title,stage.body)
   }
-  if(sources.size){
+  if(questions.length){
+    if(!compact)out.start('Cross-examination')
+    questions.forEach((q,i)=>out.block((i+1)+'. '+q.name+'  '+labels(q.keys),lines([q.question,q.follow])))
+  }
+  if(sources.size&&compact){
+    out.block('Source references',lines([...sources].map(([key,s])=>ids.get(key)+' '+s.label)))
+  }else if(sources.size){
     out.start('Evidence and authority index')
-    for(const [key,s] of sources)out.ref(key,s.label)
+    for(const [key,s] of sources)out.ref(key,ids.get(key)+' '+s.label)
     let section=''
     for(const [key,s] of sources){
       if(!host.isConnected)return
       if(s.image){
-        await out.image(key,s.label,await original(c,s.image.d,s.image.n))
+        const src=await original(c,s.image.d,s.image.n)
+        await waitForLayout(host)
+        await out.image(key,ids.get(key)+' '+s.label,src)
         section=''
       }else{
         const next={F:'Record passages',L:'Legal authorities',E:'Exhibit text'}[key[0]]
         if(section!==next)out.start(next)
         section=next
-        out.block(s.label,s.text,key)
+        out.block(ids.get(key)+' '+s.label,s.text,key)
       }
     }
   }
   out.finish()
+  return plan
 }
 
 export function mountPacket(root,c){
@@ -269,18 +325,45 @@ export function mountPacket(root,c){
   root.innerHTML=`<div class="no-print"><a class="back" href="#brief/${esc(c.id)}">← Hearing brief</a>
     <h1>Court bundle</h1><p>${esc(c.title)} · Select what to take to court. Linked passages follow their issues. Check originals and the full preview before printing.</p></div>
     <div class="packet-layout"><form class="no-print">
+      <label>Output<select name="format"><option value="bundle">Full numbered bundle</option><option value="note">Hearing note only</option></select></label>
       <label>Today’s objectives<textarea name="objective" rows="3" maxlength="2000">${esc(c.purpose||'')}</textarea></label>
-      <label><input type="checkbox" name="oral" checked> Five-minute oral brief</label>
+      <label>Order sought<textarea name="relief" rows="2" maxlength="1500"></textarea></label>
+      <fieldset><legend>Speaking time</legend>
+        <label><input type="checkbox" name="oral" checked> Include timed submissions</label>
+        <div data-budget>
+          <div class="time-options">${[5,10,15,30].map(n=>`<button type="button" data-minutes="${n}">${n} min</button>`).join('')}</div>
+          <div class="pair"><label>Minutes<input type="number" min="1" max="60" required name="minutes" value="5"></label>
+          <label>Words/min<input type="number" min="80" max="180" required name="pace" value="110"></label></div>
+          <small data-estimate></small>
+        </div>
+      </fieldset>
       ${html}<p>Enter exhibit pages such as 1, 3-5. Word and text files use extracted text. Saved authorities include excerpts only. Selections last for this visit.</p>
       <button class="primary">Preview bundle</button><p role="alert"></p>
     </form><div class="packet-output">
-      <div class="row no-print" hidden><strong></strong><button type="button">Print / Save PDF</button></div>
+      <div class="row no-print" hidden><strong></strong><div class="brief-timer"></div><button type="button" data-print>Print / Save PDF</button></div>
       <div class="packet-pages"></div></div></div>`
   const form=root.querySelector('form'),pages=root.querySelector('.packet-pages')
   const bar=pages.previousElementSibling,notice=form.querySelector('[role=alert]')
-  let version=0
+  let version=0,dispose=()=>{}
+  const {minutes,pace,oral,format}=form.elements
+  function controls(){
+    minutes.disabled=pace.disabled=!oral.checked
+    form.querySelector('[data-budget]').hidden=!oral.checked
+    const words=Number(minutes.value)*Number(pace.value)
+    form.querySelector('[data-estimate]').textContent=minutes.validity.valid&&pace.validity.valid?'Up to '+words+' spoken words · Timings are estimates.':'Choose 1–60 minutes and 80–180 words/min.'
+    for(const b of form.querySelectorAll('[data-minutes]'))b.setAttribute('aria-pressed',String(minutes.value===b.dataset.minutes))
+    form.querySelector('button.primary').textContent=format.value==='note'?'Preview hearing note':'Preview bundle'
+  }
+  for(const b of form.querySelectorAll('[data-minutes]'))b.onclick=()=>{
+    minutes.value=b.dataset.minutes
+    invalidate()
+  }
+  controls()
   function invalidate(){
     version++
+    controls()
+    dispose()
+    bar.querySelector('.brief-timer').replaceChildren()
     bar.hidden=true
     pages.replaceChildren()
     notice.textContent=''
@@ -295,10 +378,11 @@ export function mountPacket(root,c){
     host.className='packet-building'
     notice.textContent='Checking sources and numbering pages…'
     try{
-      await compose(c,form,options,host)
+      const plan=await compose(c,form,options,host)
       if(token!==version||!root.isConnected)return
       host.className='packet-ready'
       bar.hidden=false
+      dispose=timerControls(bar.querySelector('.brief-timer'),plan)
       bar.firstChild.textContent=host.children.length+(host.children.length===1?' page':' pages')+' · A4'
       notice.textContent=''
       bar.scrollIntoView({block:'nearest'})
@@ -306,7 +390,7 @@ export function mountPacket(root,c){
       if(token===version){invalidate();notice.textContent=err.message}
     }
   }
-  bar.querySelector('button').onclick=async()=>{
+  bar.querySelector('[data-print]').onclick=async()=>{
     if(bar.hidden||!pages.querySelector('.packet-ready'))return
     try{if(native)await invoke('print_brief');else window.print()}
     catch(err){notice.textContent=err.message}

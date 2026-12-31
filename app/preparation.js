@@ -1,3 +1,4 @@
+import {crossPlan,editCross} from './cross-examination.js'
 import {findIssues} from './issue-finder.js'
 import {checkedLaw as law,issueChecks} from './argument-review.js'
 import {esc} from './desk-text.js'
@@ -141,7 +142,7 @@ function card(c,r,index,list){
     'What did you personally observe in relation to “'+f.title+'”? What was the basis for this statement?'+
     (i?' How does this account relate to your account in '+facts[0].title+' ('+sourceLabel(c,facts[0])+')?':'')):'').join('')}</details>`:''
   const compare=(argument||r.kind==='witness')&&facts.every(Boolean)?comparison(c,facts):''
-  return box(argument?(index+1)+'. '+r.title:r.title,compare+`<div class="prep-columns"><div>${strategy}${prompts}${assessment}${argument?weaknessList(c,r):''}</div><div>
+  return box(argument?(index+1)+'. '+r.title:r.title,compare+`<div class="prep-columns"><div>${strategy}${r.kind==='witness'?crossPlan(c,r,facts):''}${prompts}${assessment}${argument?weaknessList(c,r):''}</div><div>
     <h3>Record passages</h3><div class="prep-refs">${refs||empty('No evidence linked.')}</div>
     ${argument?'<h3>Legal authorities</h3>'+(citations(r.authorities)||empty('No saved passages linked.'))+contrary:''}</div></div>`,(argument&&!c.archived&&!c.aiDisabled?action('simulate','Simulate opposition',r.id):'')+ordering+edit)
 }
@@ -236,6 +237,7 @@ export function handlePreparation(btn,c,modal,commit){
   const entries=c.preparation||[]
   const suggestion=prep==='suggest'?suggestions(c)[Number(item)]:null
   const target=entries.find(x=>x.id===item)
+  if(prep.startsWith('cross-'))return editCross(c,target,btn,modal,commit)
   if(prep==='follow'&&target?.kind==='assessment'&&!target.resolved){
     if(items(c,'tasks').some(t=>t.prepId===item&&!t.done))throw Error('This point already has an open task.')
     return editEntry(c,'tasks',null,modal,commit,[],{prepId:item,category:'Follow-up',title:'Review case preparation point'})
@@ -317,6 +319,11 @@ export function handlePreparation(btn,c,modal,commit){
       next.facts=checked(facts,'facts')
       if(kind==='assessment')Object.assign(next,{category:data.category,detail:data.detail,issueId:data.issueId,resolved:!!data.resolved})
       else for(const k of Object.keys(kind==='witness'?profile:positions))next[k]=data[k]
+      if(kind==='witness'&&row?.cross){
+        if(row.cross.some(step=>step.facts.some(id=>!next.facts.includes(id))))
+          throw Error('Update the linked cross-examination questions before removing a passage.')
+        next.cross=row.cross
+      }
       if(kind==='argument'){
         next.authorities=checked(authorities,'law')
         next.contrary=checked(authorities,'contrary')

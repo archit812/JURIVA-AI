@@ -217,7 +217,35 @@ fn validate_preparation(v: &Value) -> Result<()> {
                     "oral",
                 ]
             }
-            "witness" => &["role", "comparison", "questions", "notes"],
+            "witness" => {
+                if let Some(plan) = row.get("cross") {
+                    let steps = records(plan)?;
+                    if steps.len() > 100 {
+                        return Err(INVALID_RECORD.into());
+                    }
+                    for step in steps {
+                        let ids = records(&step["facts"])?;
+                        if !(1..=2).contains(&ids.len())
+                            || ids.iter().any(|id| {
+                                !row["facts"]
+                                    .as_array()
+                                    .is_some_and(|list| list.contains(id))
+                            })
+                            || field(step, "question")?.trim().is_empty()
+                            || !matches!(field(step, "outcome")?, "" | "yes" | "no" | "unknown")
+                        {
+                            return Err(INVALID_RECORD.into());
+                        }
+                        links(&step["facts"], &passages)?;
+                        for key in ["question", "yes", "no", "unknown", "answer"] {
+                            if field(step, key)?.chars().count() > 2000 {
+                                return Err(INVALID_RECORD.into());
+                            }
+                        }
+                    }
+                }
+                &["role", "comparison", "questions", "notes"]
+            }
             _ => return Err(INVALID_RECORD.into()),
         };
         links(&row["facts"], &passages)?;
@@ -1186,7 +1214,8 @@ mod tests {
             {"id":"issue","kind":"argument","title":"Receipt","position":"Delivered","opponent":"","counter":"","reply":"","alternative":"","oral":"","facts":["fact"],"authorities":["law"],"pleading":"fact","contrary":["opposite"]},
             {"id":"fact","kind":"passage","title":"Receipt","quote":"private record","source":"doc","page":"1"},
             {"id":"point","kind":"assessment","title":"Check dates","category":"Weakness","detail":"","facts":[],"issueId":"issue","resolved":false},
-            {"id":"w","kind":"witness","title":"A","role":"","comparison":"","questions":"","notes":"private","facts":["fact"]}
+            {"id":"w","kind":"witness","title":"A","role":"","comparison":"","questions":"","notes":"private","facts":["fact"],"cross":[
+                {"question":"Confirm receipt?","yes":"When?","no":"","unknown":"","answer":"private","outcome":"yes","facts":["fact"]}]}
         ]);
         item["record"]["research"] = json!([{"id":"law","title":"Source","text":"Example","source":"Citation","evidence":{"excerpt":"Example","page":1,"key":"demo","checked":"test"}}]);
         item["record"]["research"]
@@ -1214,9 +1243,22 @@ mod tests {
             (1, "source", json!("foreign")),
             (2, "id", json!("issue")),
             (3, "notes", json!(42)),
+            (3, "facts", json!([])),
+            (3, "cross", json!(false)),
         ] {
             item["record"]["preparation"] = prep.clone();
             item["record"]["preparation"][index as usize][key] = invalid;
+            assert!(st.dispatch("save", &item, T).is_err());
+        }
+        for (field, bad) in [
+            ("question", json!(" ")),
+            ("answer", json!(42)),
+            ("outcome", json!("unsupported")),
+            ("facts", json!(["foreign"])),
+            ("facts", json!(["fact", "fact"])),
+        ] {
+            item["record"]["preparation"] = prep.clone();
+            item["record"]["preparation"][3]["cross"][0][field] = bad;
             assert!(st.dispatch("save", &item, T).is_err());
         }
         item["record"]["preparation"] = prep.clone();

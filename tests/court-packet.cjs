@@ -57,6 +57,17 @@ async function test(){
       await p.pdf({path:process.env.SHOTS+'/packet.pdf',preferCSSPageSize:true})
       require('node:fs').writeFileSync(process.env.SHOTS+'/packet-count',String(sheets.length))
     }
+    // Reproduce the concealed desktop document during session revalidation.
+    await p.fill('[name=objective]','Wait for visible layout')
+    await p.evaluate(async()=>{
+      document.documentElement.hidden=true
+      document.querySelector('.packet form').requestSubmit()
+      await new Promise(resolve=>setTimeout(resolve,100))
+      if(!document.querySelector('.packet-building')||document.querySelector('.packet-sheet'))
+        throw Error('Measured concealed packet')
+      document.documentElement.hidden=false
+    })
+    await p.waitForSelector('.packet-ready')
     // Simulate a one-pixel measurement difference and then a real overflow.
     await p.evaluate(()=>{
       const width=Object.getOwnPropertyDescriptor(Element.prototype,'scrollWidth').get

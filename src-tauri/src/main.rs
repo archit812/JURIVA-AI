@@ -111,7 +111,11 @@ fn sample_pdf() -> Result<Vec<u8>, String> {
 
 #[cfg(feature = "smoke-test")]
 #[tauri::command]
-fn check_result(app: tauri::AppHandle, result: String) {
+fn check_result(app: tauri::AppHandle, window: tauri::WebviewWindow, result: String) {
+    // In the smoke app only, resume a backgrounded preview via normal session validation.
+    if result.starts_with("progress: Concealed session before ") {
+        let _ = window.set_focus();
+    }
     println!("Juriva desktop check: {}", result);
     if result.starts_with("progress:") {
         return;
