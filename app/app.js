@@ -1,6 +1,8 @@
 import {indexFiles} from './document-engine.js'
 import {openReview,citationLinks} from './document-review.js'
-import {syncCalendar,monitorLists} from './practice-court.js'
+import {monitorLists} from './court-feed.js'
+import {mountUpdates} from './court-updates.js'
+import {syncCalendar} from './practice-court.js'
 import {mountFirm} from './firm.js'
 import {mountConnections} from './connections.js'
 import {areaField,mountSpecialist,summary as areaSummary} from './specialist.js'
@@ -441,6 +443,7 @@ function render(invoiceFilter) {
 }
 
 function renderView(invoiceFilter) {
+  $('.court-updates')?.dispose?.()
   $('.case-work')?.dispose?.()
   $('.voice-workspace')?.dispose?.()
   $('.moot')?.dispose?.()
@@ -476,6 +479,13 @@ function renderView(invoiceFilter) {
     document.title='Juriva · '+selected.name
     $('#app').innerHTML=sidebar(null,origin)+'<main class="catalogue">'+(id==='notifications'?practiceTools.alerts(cases,origin):toolPage(selected,cases,origin,target===''))+'</main>'
     if(id==='themes')readingStyle($('[data-reading]'))
+    return
+  }
+  if(desk.desktop&&page==='court-updates'){
+    view='diary'
+    document.title='Juriva · Court updates'
+    $('#app').innerHTML=sidebar(null,'')+'<main class="practice cause-page court-updates no-print"></main>'
+    mountUpdates($('.court-updates'),()=>cases,{modal,saveWork,notify})
     return
   }
   if(desk.desktop&&page==='cause-list'){

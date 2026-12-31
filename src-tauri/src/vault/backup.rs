@@ -876,6 +876,8 @@ fn inspect(
             }
             v["calendarEnabled"] = json!(false);
             v["watchUrl"] = json!("");
+            v["courtFeed"] = json!("");
+            v["courtReceipt"] = Value::Null;
             v["revision"] = json!(1);
             v["updated"] = json!(now() * 1000);
             validate(&v)?;
@@ -1360,6 +1362,8 @@ mod tests {
         let mut st = vault.0.lock().unwrap();
         let mut item = case(&login(&mut st, "one").0);
         item["record"].as_object_mut().unwrap().remove("invoices");
+        item["record"]["courtFeed"] = json!("delhi");
+        item["record"]["courtReceipt"] = json!({"count":1});
         st.dispatch("save", &item, T).unwrap();
         let path = dir.path().join("first.juriva");
         let s = st.session.as_ref().unwrap();
@@ -1373,6 +1377,8 @@ mod tests {
             .find(|x| x["id"] != "one")
             .unwrap();
         assert!(restored.get("invoices").is_none());
+        assert_eq!(restored["courtFeed"], "");
+        assert!(restored["courtReceipt"].is_null());
         let s = st.session.as_ref().unwrap();
         let cid = restored["id"].as_str().unwrap().to_owned();
         restored["invoices"] = Value::Null;

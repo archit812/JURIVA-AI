@@ -114,7 +114,7 @@ export function mountCauseList(host,cases,initial,save){
     const sections=groups(rows,byLead)
     const count=rows.length
     const subtitle=amount(count,'hearing')+' outstanding · '+done.length+' recorded'
-    const heading=top('Daily cause list','<a class="cause-link" href="#diary">← Court diary</a>')
+    const heading=top('Daily cause list','<div class="cause-buttons"><a class="cause-link" href="#court-updates">Court updates</a><a class="cause-link" href="#diary">← Court diary</a></div>')
     host.innerHTML=`<div class="no-print">${heading}<div class="practice-body">
       <div class="cause-bar"><div><h1>${dateLabel(day)}</h1><small>${subtitle}</small></div>
         <div class="cause-buttons"><button data-print ${count?'':'disabled'}>Print / Save PDF</button>

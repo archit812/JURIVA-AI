@@ -258,6 +258,14 @@ On a signed-in Mac, use **Case → Practice → Court & filing → Sync with Cal
 
 See [Phase 13E-D verification](Phase%2013E-D%20verification.md) for data handling, test coverage and limitations.
 
+### Court updates
+
+On a signed-in Mac, open **Court diary → Court updates → Follow case**. Select an active Delhi High Court matter with a CNR or complete case number. Juriva checks the first page of the [Delhi High Court PDF index](https://delhihighcourt.nic.in/web/index.php/cause-lists/cause-list) for today and the next seven days in India. Use **Check now** for an immediate refresh. Automatic checks run every 30 minutes while the app is open and unlocked. Cases excluded from global search are hidden here by default.
+
+Choose **Review listing → View published page** to inspect a match. Confirm identifiers and listing details before saving. Blank fields clear prior values. A missing match leaves the diary unchanged. For other courts, monitor a supported direct public PDF from **Practice → Court & filing** or use **Paste list**. Use **Stop following** to stop future checks for a case.
+
+The [Delhi High Court display board](https://delhihighcourt.nic.in/app/display-board) shows room and item information that can be delayed. Check directly with the court. [Phase 13E-E verification](Phase%2013E-E%20verification.md) covers source limits, refresh and expiry.
+
 ### Limitation dates
 
 1. In **Court diary → Calculate deadline**, choose an active matter. Select a proceeding or enter a manual period in calendar days, working days, months or years. **Add limitation** still records a date directly.

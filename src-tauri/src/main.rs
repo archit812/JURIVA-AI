@@ -150,6 +150,11 @@ fn main() {
     let builder = builder
         .on_page_load(|window, payload| {
             if payload.event() == tauri::webview::PageLoadEvent::Finished {
+                if std::env::var_os("JURIVA_TEST_DELHI").is_some() {
+                    window
+                        .eval("window.__testDelhi=true")
+                        .expect("Delhi court test flag");
+                }
                 if std::env::var_os("JURIVA_TEST_COURT_PDF").is_some() {
                     window
                         .eval("window.__testCourtPdf=true")
@@ -180,6 +185,7 @@ fn main() {
             documents::page_image,
             practice::sync_calendar,
             practice::court_pdf,
+            practice::court_feed,
             practice::verify_receipt,
             practice::whatsapp_draft,
             practice::portal_page,
@@ -217,6 +223,7 @@ fn main() {
         documents::page_image,
         practice::sync_calendar,
         practice::court_pdf,
+        practice::court_feed,
         practice::verify_receipt,
         practice::whatsapp_draft,
         practice::portal_page,

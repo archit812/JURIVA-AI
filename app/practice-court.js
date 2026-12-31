@@ -1,3 +1,4 @@
+import {automatic,clearSnapshot} from './court-feed.js'
 import {defaults,eventTimes,readTiming,timingFields} from './reminder-time.js'
 import {native,invoke} from './native.js'
 import {personal} from './recovery.js'
@@ -58,35 +59,13 @@ async function listText(url){
   if(!text.trim())throw Error('Unreadable list. Import the PDF and run OCR or paste text manually.')
   return text
 }
-const checked=new Map()
-export function monitorLists(getCases,notify){
-  let busy=false
-  async function check(){
-    if(busy||!personal()||!native)return
-    busy=true
-    try{
-      const watching=getCases().filter(x=>!x.archived&&x.watchUrl)
-      for(const url of new Set(watching.map(c=>c.watchUrl))){
-        let text
-        try{text=await listText(url)}catch{notify('Court list unavailable. Check manually in Practice.');continue}
-        for(const c of getCases().filter(x=>!x.archived&&x.watchUrl===url)){
-          const rows=matchLines(c,text)
-          if(rows.length&&checked.get(c.id)!==rows.join('\n'))notify('Cause list match · '+c.title+' · Review in Practice')
-          checked.set(c.id,rows.join('\n'))
-        }
-      }
-    }finally{busy=false}
-  }
-  const run=()=>check().catch(e=>notify(e.message))
-  setTimeout(run,10000)
-  setInterval(run,30*60000)
-}
 export function courtView(c,cases,{button,group,line}){
   const mac=native&&personal()
   const disabled=c.archived
   return group('Hearing & reminders',line(c.number||'Next listing',scheduleText(c),disabled?'':button('schedule','Edit listing')+button('match','Check cause list'))+
     (disabled?'':button('holidays','Court holidays')+button('deadline','Calculate deadline')+(mac?button('calendar',c.calendarEnabled?'Manage Calendar':'Sync with Calendar')+button('order','Retrieve order')+button('watch','Monitor list'):''))+
     `<p>Holidays · ${esc(c.holidays||'None recorded')}${c.openings?' · Working dates · '+esc(c.openings):''}${c.watchUrl?'\nWatching '+esc(c.watchUrl):''}${errors.has(c.id)?'\n'+esc(errors.get(c.id)):''}</p>
+    ${disabled?'':'<a href="#court-updates">Court updates →</a>'}${automatic(c)?' · Following Delhi High Court':''}
     <p>Use Edit case for the official eCourts status lookup. You can also add orders and text lists under Documents.</p>`)+
     group('E-filing review',`<p>Check PDF readability, size, filenames and the court’s filing requirements. Verify your final bundle against the court portal before submission.</p>${disabled?'':button('check','Check filing')} <a href="#packet/${esc(c.id)}">Prepare numbered PDF →</a>`+
       (c.filings||[]).map(f=>line(f.date,f.result)).join(''))
@@ -126,17 +105,17 @@ export async function courtAction(key,id,{c,modal,save,host,required}){
     const doc={...describe(file),sourceUrl:data.url}
     return save({...c,docs:[...c.docs,doc]},[[doc.id,file]])
   })
-  if(key==='watch')return modal('Monitor public list',links+field('url','PDF URL · clear to stop monitoring',c.watchUrl,'url')+
+  if(key==='watch')return modal('Monitor public list',links+(automatic(c)?'<p>Saving this setting replaces automatic Delhi High Court monitoring for this case.</p>':'')+field('url','PDF URL · clear to stop monitoring',c.watchUrl,'url')+
     '<p>Check now and every 30 minutes while Juriva is open and unlocked. Your case number stays on this device. Confirm matches before updating any dates.</p>','Save monitor',async({url})=>{
       const matches=url?matchLines(c,await listText(url)):[]
       if(url&&host.isConnected){
         return modal('Monitor public list',`<p>${matches.length?'Review matches in Check cause list.':'No current match. Check the list manually.'}</p><pre class="work-preview">${esc(matches.join('\n'))}</pre>`,'Start monitoring',()=>{
-          checked.set(c.id,matches.join('\n'))
-          return save({...c,watchUrl:url})
+          clearSnapshot(c.id)
+          return save({...c,watchUrl:url,courtFeed:'',courtReceipt:null})
         })
       }
-      checked.delete(c.id)
-      await save({...c,watchUrl:url})
+      clearSnapshot(c.id)
+      await save({...c,watchUrl:url,courtFeed:'',courtReceipt:null})
 
     })
   if(key==='match'){

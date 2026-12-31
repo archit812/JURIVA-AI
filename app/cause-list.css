@@ -56,3 +56,17 @@
   .cause-paper th:nth-child(2){width:37%}
   .cause-paper th:nth-child(3){width:21%}
 }
+@media screen{
+  [data-source-page] img{display:block;width:100%;height:auto}
+  .court-updates .feed-detail{display:grid;gap:12px;padding:16px 18px;border-top:1px solid var(--line)}
+  .court-updates .feed-entry{border-top:1px solid var(--line);padding-top:12px}
+  .court-updates .cause-buttons button[data-stop]{margin-left:auto}
+  .court-updates blockquote{margin:10px 0;padding:6px 12px;color:var(--text);border-left:2px solid var(--blue);user-select:text}
+  .court-updates .feed-rooms{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr))}
+  .court-updates .feed-rooms>div{border-radius:8px;background:var(--panel);padding:12px;color:var(--muted)}
+  .court-updates .feed-rooms strong{display:block;margin-top:5px;color:var(--text)}
+  .court-updates .cause-group a{color:inherit}
+  .court-updates .cause-group a:hover{color:var(--blue)}
+  .court-updates [data-results]{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+  .court-updates .practice-body>*:empty{display:none}
+}

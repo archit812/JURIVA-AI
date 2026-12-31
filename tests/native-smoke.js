@@ -500,6 +500,20 @@
       const relisted=(await storage.allCases()).find(c=>c.id===record.id)
       if(relisted.date!=='2032-03-15'||relisted.itemNumber!=='14A'||relisted.register.hearings[0].date!=='2032-03-08'||relisted.register.hearings[1].id!==hearing.id)throw Error('Cause list relisting failed')
       await progress('Daily cause list review, next item and outcome history saved')
+      location.hash='court-updates'
+      await see('.court-updates [data-follow]')
+      if(window.__testDelhi){
+        const feed=await import('./court-feed.js')
+        const rooms=await feed.fetchBoard()
+        if(!feed.freshBoard(rooms)||!rooms.rooms.size)throw Error('No current court board reading')
+        await progress('Delhi board read · '+rooms.rooms.size+' rooms')
+        const fixture={id:'public-check',court:'Delhi High Court',number:'TEST 99999999/2099',courtFeed:'delhi'}
+        await feed.refreshLists(()=>[fixture],()=>{})
+        const result=feed.snapshot(fixture)
+        if(!result?.read||result.error||result.rows.length)throw Error(result?.error||'Public list check failed')
+        await progress('Delhi published PDF extraction passed · '+result.read+' files')
+        feed.clearSnapshot(fixture.id)
+      }
       location.hash='practice/'+record.id+'/finance'
       ;(await see('[data-work=collect]')).click()
       ;(await see('dialog[open] [name=amount]')).value='850.25'

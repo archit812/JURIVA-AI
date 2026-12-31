@@ -37,7 +37,7 @@ async function main(){
       for(let i=0;i<24;i++)await seed('d'+i,'Trial matter '+i,{date:'2028-03-01',itemNumber:String(i+1),time:''})
     })
     await p.reload()
-    await p.click('.cause-link')
+    await p.getByRole('link',{name:/Daily cause list/}).click()
     await list.waitFor()
     const text=()=>list.innerText()
     assert.match(await text(),/3 hearings outstanding/)

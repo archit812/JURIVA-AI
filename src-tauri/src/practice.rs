@@ -33,6 +33,27 @@ pub async fn court_pdf(
     crate::research::fetch(&vault, approved, 25 * 1024 * 1024, b"%PDF-").await
 }
 
+// No search terms, case identifiers, cookies or caller-selected URLs.
+fn feed_endpoint(source: &str) -> Option<(&'static str, &'static [u8])> {
+    match source {
+        "delhi-index" => Some((
+            "https://delhihighcourt.nic.in/web/index.php/cause-lists/cause-list",
+            b"<!DOCTYPE html>",
+        )),
+        "delhi-board" => Some(("https://delhihighcourt.nic.in/app/courtdata", b"{")),
+        _ => None,
+    }
+}
+
+#[tauri::command]
+pub async fn court_feed(
+    vault: tauri::State<'_, Managed>,
+    source: String,
+) -> Result<tauri::ipc::Response, String> {
+    let (url, signature) = feed_endpoint(&source).ok_or("Unsupported court source.")?;
+    crate::research::fetch(&vault, url.to_owned(), 1024 * 1024, signature).await
+}
+
 fn captured(data: &Value, id: &str, invoice: &str, amount: u64) -> bool {
     !invoice.is_empty()
         && amount > 0
@@ -155,6 +176,17 @@ pub async fn portal_page(
 mod tests {
     use super::*;
     use serde_json::json;
+    #[test]
+    fn only_fixed_public_feeds() {
+        for source in ["delhi-index", "delhi-board"] {
+            let (url, signature) = feed_endpoint(source).unwrap();
+            assert!(url.starts_with("https://delhihighcourt.nic.in/"));
+            assert!(!url.contains('?') && !signature.is_empty());
+        }
+        for bad in ["delhi-board?case=1", "https://sci.gov.in", "board", ""] {
+            assert!(feed_endpoint(bad).is_none());
+        }
+    }
     #[test]
     fn court_hosts() {
         assert!(court_url("https://www.sci.gov.in/file.pdf").is_some());
