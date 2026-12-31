@@ -76,11 +76,12 @@ export function mountAssistant(root,suggest,error,c){
   }
   review.onclick=()=>{
     clear()
-    const editing=Boolean(action.value),context=excerpt
+    const explain=action.value==='explain'
+    const editing=Boolean(action.value)&&!explain,context=excerpt
     if(editing&&target&&!target.doc.resolve(target.from).sameParent(target.doc.resolve(target.to)))
       return error(Error('Select a passage within one paragraph before requesting a rewrite.'))
-    if(editing&&!context)return error(Error('Select a passage and attach it first.'))
-    const question=editing?[action.value,'Return only the revised passage, without commentary or Markdown. Preserve facts and do not add authorities.',input.value.trim()].filter(Boolean).join(' '):input.value.trim()
+    if((editing||explain)&&!context)return error(Error('Select a passage and attach it first.'))
+    const question=explain?'Explain this selected passage in plain language. '+input.value.trim():editing?[action.value,'Return only the revised passage, without commentary or Markdown. Preserve facts and do not add authorities.',input.value.trim()].filter(Boolean).join(' '):input.value.trim()
     if(question.length>2000)return error(Error('Shorten the editing instruction.'))
     if(!question){input.focus();return}
     preview.hidden=false

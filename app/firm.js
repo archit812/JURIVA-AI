@@ -59,9 +59,10 @@ export function mountFirm(host,cases,focused,copy){
         <form data-op="edit" data-id="${doc.id}"><textarea aria-label="Document text" name="text" maxlength="100000" rows="10" required ${editor?'':'readonly'}>${esc(doc.text)}</textarea>
         ${editor?`<p>Saving creates a shared revision and clears the previous review.</p><button>Save shared revision</button>`:''}</form>
         ${c?button('Copy to private drafts','copy',doc.id):''}
-        ${doc.reviewer===f.me&&doc.status==='Pending'?`<form data-op="decide" data-id="${doc.id}"><label>My decision<select name="decision"><option>Changes requested</option><option>Approved</option></select></label><button>Record decision</button></form>`:''}
+        ${doc.reviewer===f.me&&doc.status==='Pending'?`<form data-op="decide" data-id="${doc.id}"><label>My decision<select name="decision"><option>Changes requested</option><option>Approved</option></select></label><label>Reviewer note for the team<textarea name="comment" maxlength="2000" placeholder="Describe any changes needed"></textarea></label><button>Record decision</button></form>`:''}
         ${partner&&people(true)?`<form data-op="request" data-id="${doc.id}"><label>Reviewer<select name="uid">${people(true)}</select></label>
         ${confirmBox('Share this version with the selected reviewer and replace any previous request')}<button>Request approval</button></form>`:''}
+        ${(doc.reviews||[]).slice().reverse().map(r=>`<p>v${esc(r.version)} · ${esc(r.decision)} · ${esc(r.reviewer)} · ${esc(new Date(r.at*1000).toLocaleString())}<br>${esc(r.comment)}</p>`).join('')}
         ${doc.history.slice().reverse().map(v=>`<details><summary>v${v.version} · ${esc(v.status)}</summary><pre>${esc(v.text)}</pre></details>`).join('')}</details>`).join('')||'<p>No documents shared yet.</p>'}
       ${staff?`<details><summary>Activity · ${f.audit.length}</summary>${f.audit.slice().reverse().map(a=>`<p>${a.revision} · ${esc(new Date(a.time*1000).toLocaleString())} · ${esc(a.by)}<br>${esc(a.event)}</p>`).join('')}</details>`:''}
       ${owner?`<details><summary>Close folder</summary><form data-op="close"><label>Type the folder name<input name="name" required></label>${confirmBox('Permanently delete the shared folder, revisions and activity for everyone. Private drafts remain.')}<button>Delete shared folder</button></form></details>`:''}`

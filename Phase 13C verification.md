@@ -36,3 +36,25 @@ The first milestone’s extracted-text limitation still applies to pasted text, 
 **Regression results**. All 55 Chromium suites passed with fictional data. The contract suite also passed after adding the 1,100-paragraph fixture and cancellation check. The temporary Mac backend suite passed, including a DOCX attachment round trip. The development app was rebuilt without smoke features and its executable, property list and service files were checked.
 
 **Still open**. Live model quality, cross-clause legal reasoning, complete agreement risk coverage, complex Word features and visual verification in Microsoft Word remain unverified. A selected-clause score is a review priority. It does not rate the agreement or certify its legal effect.
+
+## Phase 13C closeout · Local verification
+
+This checkpoint updates the open items from both earlier milestones. It covers the local desktop workflows. All cases were fictional and all AI responses were simulated by request.
+
+### What changed
+
+- **Contract review** now has six playbooks, a nine-topic index, English and Hindi keyword cues, a review priority with counts, reusable notice settings and up to 15 custom phrase checks per playbook. Reviewers can preview saved Studio clauses. Replacing a review can retain up to ten prior negotiation records with bounded decision excerpts. Keep the original documents for a complete record.
+- **Agreement analysis** requires case permission and confirmation before sending all extracted paragraphs. Long agreements are reviewed in batches. A follow-up comparison uses selected excerpts from flagged findings, so it can miss conflicts across batches. Each finding must match one to three exact source excerpts. This verifies the quotation, not its interpretation. Cancellation or a mismatched quote leaves the earlier report intact.
+- **Drafting Studio** records assignments, revision requests, resubmissions and approvals against the draft and layout. The check covers unresolved edits, placeholders, missing required headings, invalid numeric dates and known adverse references. Warnings identify names, case numbers, amounts, quotations and citations to verify. Export options include omitting highlights. Print history records opening the dialog, not successful PDF creation.
+- **Reviewer identity** is self-reported in Studio. Working copies remain available before approval. Shared firm folders on this Mac use authenticated reviewer accounts and versioned decisions. A request for changes needs a comment. Client views exclude review history and earlier versions.
+- **Translation** supports English in both directions with Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Punjabi, Urdu, Odia, Malayalam and Assamese. Review protected terms and numbers before exporting. Bilingual PDF uses the print dialog. Translated Word preserves supported body structure, including lists and tables, while retaining original metadata and untranslated headers and footers. Inspect those separately.
+
+### Verification results
+
+All 57 Chromium suites, 49 Rust tests and 20 Python unit tests passed. Six focused browser suites passed again after the final edits. Independent Word and PDF checks covered tracked changes, privacy, numbering, Urdu text direction, bilingual output and retained structure. The Mac smoke test passed with a temporary vault, simulated providers and a loopback inbox. The development app was rebuilt without smoke features. Its executable and service files matched the build inputs and the property list passed validation.
+
+For the added tests, run `node tests/phase13c-completion.cjs` and `node tests/phase13c-scale.cjs` against the loopback preview with provider keys removed. Use an existing scratch directory for `SHOTS` and a Python interpreter with python-docx and pypdf for `PY`. Inspect the completion exports with `"$PY" tests/phase13c-completion.py "$SHOTS"`. The scale test checks all 24 simulated directions, coverage of 100 sections, comparison of flagged excerpts and cancellation.
+
+### Release limits
+
+Simulations verify routing and safeguards only. Live response quality, linguistic accuracy, legal interpretation, independent security review and visual pagination in Microsoft Word remain unverified. These exports are not certified translations. Use fictional material pending those checks.

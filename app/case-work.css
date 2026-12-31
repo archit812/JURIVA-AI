@@ -45,3 +45,12 @@
 .assist-panel :is(pre,blockquote){white-space:pre-wrap;overflow-wrap:anywhere;max-height:190px;overflow:auto;background:var(--panel);margin:8px 0;padding:10px 12px;font-size:13px}
 .assist-panel blockquote{border-left:2px solid var(--blue)}
 .assist-panel summary{font-size:13px;font-weight:500}
+#agreement details{margin:10px 0}
+#agreement pre{max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#agreement-report button{white-space:normal;text-align:left;max-width:100%;overflow-wrap:anywhere;height:auto}
+.topic-index{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:0 16px}
+#clause-library select{width:auto;max-width:100%;margin-bottom:10px}
+#work-pairs .machine:empty{display:none}
+#agreement button{padding:4px 8px;margin:3px;min-height:28px}
+#agreement-consent{width:16px}
+#agreement-preview label{margin:10px 0}

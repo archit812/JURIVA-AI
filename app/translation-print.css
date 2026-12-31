@@ -1,0 +1,12 @@
+#translation-paper{background:#fff;color:#191919;padding:14mm;margin:12px auto;max-width:210mm;font:12pt/1.6 Georgia,serif;overflow-wrap:anywhere}
+#translation-paper :is(h2,p){color:inherit;font:inherit;margin:0 0 6pt;white-space:pre-wrap}
+#translation-paper h2{font-weight:bold}
+#translation-paper table{border-collapse:collapse;width:100%;table-layout:fixed}
+#translation-paper td{width:50%;border:1px solid #bbb;padding:7pt;vertical-align:top}
+#translation-paper tr{break-inside:avoid}
+#translation-paper button{margin:0 8px 16px 0;color:white}
+@media print{
+  body:has(.case-work) :is(.case-work,#app){margin:0!important;padding:0!important;display:block!important;overflow:visible!important}
+  body:has(.case-work) #app>:not(.case-work),.case-work>:not(#translation-paper),#translation-paper button{display:none!important}
+  #translation-paper{margin:0;padding:0;width:100%}
+}

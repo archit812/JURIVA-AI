@@ -100,7 +100,7 @@ async function test(){
     assert.equal(updated.contractReview.history.length,4)
     await p.goto(base+'translate')
     await p.waitForSelector('#work-terms')
-    assert.equal(await p.locator('#work-lang option').count(),8)
+    assert.equal(await p.locator('#work-lang option').count(),12)
     for(const lang of await p.locator('#work-lang option').allTextContents()){
       for(const direction of ['From English','To English']){
         await p.selectOption('#work-lang',lang)

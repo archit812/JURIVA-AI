@@ -1,6 +1,6 @@
 import {reviewedChat} from './native.js'
 
-export const languages=['Hindi','Marathi','Tamil','Telugu','Bengali','Gujarati','Kannada','Punjabi']
+export const languages=['Hindi','Marathi','Tamil','Telugu','Bengali','Gujarati','Kannada','Punjabi','Urdu','Odia','Malayalam','Assamese']
 export function glossary(text){
   const terms=[]
   for(const line of text.split('\n').filter(s=>s.trim())){
@@ -12,7 +12,7 @@ export function glossary(text){
 }
 
 function digits(s){
-  for(const zero of [0x966,0x9e6,0xa66,0xae6,0xbE6,0xc66,0xce6]){
+  for(const zero of [0x660,0x6f0,0xb66,0xd66,0x966,0x9e6,0xa66,0xae6,0xbE6,0xc66,0xce6]){
     s=s.replace(new RegExp('['+String.fromCharCode(zero)+'-'+String.fromCharCode(zero+9)+']','g'),v=>v.charCodeAt(0)-zero)
   }
   return s
@@ -28,6 +28,11 @@ export function drift(row,work){
   for(const [key,value] of work.terms)if(row.text.includes(key)&&(!row.target.includes(value)||(work.originals&&!row.target.includes('['+key+']')))){
     issues.push('Check glossary term · '+key)
   }
+  for(const token of work.protectedTerms||[]){
+    if(a.includes(token)&&!b.includes(token))issues.push('Check protected text · '+token)
+  }
+  const refs=/\b(?:[A-Z]{2,}[-/]\d[\w/-]*|\d+[A-Z]{1,3})\b/g
+  if(!sameTokens(a,b,refs))issues.push('Check file or section identifier')
   if(a.trim()===b.trim()&&/\p{L}/u.test(a))issues.push('Text is unchanged')
   return issues
 }

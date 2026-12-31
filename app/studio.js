@@ -1,4 +1,4 @@
-import {adverseReference} from './answer-review.js'
+import {mountClearance,preflight,displayChecks,versionKey} from './studio-clearance.js'
 import {openLibrary} from './studio-library.js'
 import {reviewBook,comparison} from './studio-review.js'
 import {exportPage,saveWord} from './studio-export.js'
@@ -67,7 +67,10 @@ const markup=`
         <option value="">Ask a question</option><option value="Rewrite this passage.">Rewrite selection</option>
         <option value="Improve the legal wording.">Improve legal wording</option><option value="Shorten this passage.">Shorten</option>
         <option value="Expand this passage.">Expand</option><option value="Change the tone as instructed, defaulting to formal.">Change tone</option>
+        <option value="explain">Explain selection</option>
         <option value="Correct grammar and spelling.">Correct errors</option>
+        <option value="Translate this passage into Hindi, preserving citations, dates and names.">Hindi version</option>
+        <option value="Keep the original passage and append the requested clause.">Add a clause</option>
       </select>
       <textarea id="studio-question" rows="3" maxlength="2000" placeholder="Ask a question…" aria-label="Draft question"></textarea>
       <div class="studio-actions"><button id="studio-attach">Attach selection</button><button id="studio-review">Review</button></div>
@@ -121,10 +124,10 @@ export function openStudio(c,id,write,refresh,startPreview=false){
     alert.firstChild.textContent=e.message||String(e)
   }
   let editor,closing=false,tracking=false
-  const store=studioSave(c,entry,full=>({
-    title:title.value.trim()||'Untitled draft',text:editor.text(),
-    ...(full?{document:editor.snapshot(),layout:settings(),reviews:book.read()}:{}),
-  }),write,report)
+  const clearance=structuredClone(entry?.clearance||{events:[]})
+  const plain=()=>({title:title.value.trim()||'Untitled draft',text:editor.text()})
+  const reviewData=()=>({...plain(),document:editor.snapshot(),layout:settings(),reviews:book.read()})
+  const store=studioSave(c,entry,full=>full?{...reviewData(),clearance:structuredClone(clearance)}:plain(),write,report)
   const update=()=>{
     sheet.dataset.margin=margin.value
     sheet.style.setProperty('--leading',spacing.value)
@@ -147,7 +150,7 @@ export function openStudio(c,id,write,refresh,startPreview=false){
     $('#studio-attach').disabled=!ui.selected
     $('#studio-ai').classList.toggle('chosen',!assist.hidden)
   }
-  const changed=()=>{update();store.changed()}
+  const changed=()=>{update();store.changed();$('#studio-clearance,#export-checks')?.refresh?.()}
   const book=reviewBook(entry?.reviews,()=>editor,changed,versions,openPanel,error)
   editor=makeEditor(sheet.querySelector('.studio-prose'),entry,changed,selection,book,error)
   document.body.append(box)
@@ -264,34 +267,55 @@ export function openStudio(c,id,write,refresh,startPreview=false){
     layout.hidden=false
     changed()
   }).catch(error)
-  function output(tracked){
+  function output(tracked,clearHighlights=false){
     const {doc}=editor.selection()
-    return exportPage(doc,tracked?book.edits(doc):[])
+    const copy=exportPage(doc,tracked?book.edits(doc):[])
+    if(clearHighlights)for(const mark of copy.querySelectorAll('mark'))mark.replaceWith(...mark.childNodes)
+    return copy
+  }
+  const signoff=()=>{
+    openPanel('Reviewer & sign-off')
+    versions.insertAdjacentHTML('beforeend','<div id="studio-clearance"></div>')
+    mountClearance($('#studio-clearance'),c,clearance,reviewData,async()=>{
+      store.changed()
+      await store.flush(true)
+    },error)
+  }
+  let printCopy
+  const noteOutput=async(data,format,tracked,remove)=>{
+    const key=await versionKey({...data,required:clearance.events[0]?.required||''})
+    clearance.exports=[{key,at:Date.now(),format,tracked,remove},...(clearance.exports||[])].slice(0,50)
+    store.changed()
+    await store.flush()
   }
   $('#studio-export').onclick=()=>{
     openPanel('Export draft')
-    const text=editor.text(),checks=[]
-    if(/_{3,}|\b(TODO|TBD|FIXME)\b|\{\{[^}]+\}\}|\[(?:name|date|insert|address|court|recipient|amount|client|case number)\b[^\]]*\]/i.test(text))checks.push('Resolve possible placeholders.')
-    if(adverseReference(c,text))checks.push('Check references to authorities marked reversed or overruled in this case.')
-    for(const [,d,m,y] of text.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/g)){
-      const date=new Date(Date.UTC(+y,+m-1,+d))
-      if(date.getUTCDate()!==+d||date.getUTCMonth()!==m-1){checks.push('Check dates using day/month/year.');break}
-    }
-    if(checks.length)versions.insertAdjacentHTML('beforeend','<p id="export-checks">Before export · '+checks.join(' ')+'</p>')
-    versions.insertAdjacentHTML('beforeend','<div class="studio-form"><select id="export-mode" aria-label="Export copy"><option value="clean">Clean copy</option><option value="tracked">Tracked copy</option></select>'+
-      '<p>Clean copies contain accepted text only. Tracked copies show pending edits. Both omit private comments and version history.</p>'+
+    versions.insertAdjacentHTML('beforeend','<div class="studio-form"><button id="studio-signoff">Reviewer &amp; sign-off</button><div id="export-checks"></div>'+
+      '<select id="export-mode" aria-label="Export copy"><option value="clean">Clean copy</option><option value="tracked">Tracked copy</option></select>'+
+      '<p>Working copies may be exported before sign-off. Clean copies contain accepted text only. Tracked copies include pending edits. Both omit private comments and review history.</p>'+
+      '<label><input type="checkbox" id="export-no-marks"> Omit text highlights in this copy</label>'+
       '<button id="export-word">Save Word document</button><button id="export-pdf">Preview PDF / Print</button><p role="status" id="export-status"></p></div>')
+    const checks=$('#export-checks')
+    checks.refresh=()=>{
+      const required=clearance.events[0]?.required||''
+      checks.innerHTML=displayChecks(preflight(c,reviewData(),required))
+    }
+    checks.refresh()
+    $('#studio-signoff').onclick=signoff
+    const remove=()=>$('#export-no-marks').checked
     const tracked=()=>$('#export-mode').value==='tracked'
     const save=$('#export-word'),message=$('#export-status')
     save.onclick=async()=>{
       save.disabled=true
       message.textContent=''
       try{
-        const done=await saveWord(output(tracked()),settings(),title.value,tracked())
+        const data=reviewData(),mode=tracked(),clean=remove()
+        const done=await saveWord(output(mode,clean),data.layout,data.title,mode)
+        if(done)await noteOutput(data,'Word copy',mode,clean)
         message.textContent=done?'Word copy exported':'Cancelled'
       }catch(e){error(e)}finally{save.disabled=false}
     }
-    $('#export-pdf').onclick=()=>showPreview(tracked())
+    $('#export-pdf').onclick=()=>showPreview(tracked(),remove())
   }
   function edit(){
     preview.hidden=true
@@ -306,7 +330,7 @@ export function openStudio(c,id,write,refresh,startPreview=false){
   }
   $('#studio-edit').onclick=edit
   $('#studio-preview').onclick=()=>showPreview(false)
-  function showPreview(tracked){
+  function showPreview(tracked,remove=false){
     versions.hidden=true
     if(!preview.hidden)return edit()
     find.hidden=layout.hidden=true
@@ -320,18 +344,26 @@ export function openStudio(c,id,write,refresh,startPreview=false){
     desk.scrollTop=0
     try{
       scale.style.zoom='1'
-      const count=previewPages(preview,output(tracked),settings())
+      printCopy={data:reviewData(),tracked,remove}
+      const count=previewPages(preview,output(tracked,remove),settings())
       $('#studio-info').textContent='A4 · '+count+(count===1?' page':' pages')+(tracked?' · Tracked':' · Clean')
     }catch(e){edit();error(e)}finally{resize()}
   }
   $('#studio-print').onclick=async()=>{
-    try{if(native)await invoke('print_brief');else window.print()}catch(e){error(e)}
+    try{
+      const {data,tracked,remove}=printCopy
+      if(native)await invoke('print_brief')
+      else window.print()
+      await noteOutput(data,'Print dialog opened',tracked,remove)
+    }catch(e){error(e)}
   }
   function history(){
     const checkpoints=store.versions()
     versions.innerHTML='<div class="studio-caption">Versions '+button('end-history','Close versions','x')+'</div>'+
+      '<button id="version-signoff">Reviewer &amp; sign-off</button>'+
       '<p>Up to 12 versions stay with this draft. Restoring keeps the current version.</p><button id="studio-checkpoint">Save version</button>'+
       checkpoints.map((v,i)=>'<div class="studio-version"><b>'+esc(v.label)+'</b><p>'+esc(new Date(v.at).toLocaleString())+'</p><p>'+esc(v.title)+'</p><div>'+esc(v.text.slice(0,220))+'</div><button data-compare="'+i+'">Compare</button> <button data-restore="'+i+'">Restore</button></div>').join('')
+    $('#version-signoff').onclick=signoff
     $('#studio-end-history').onclick=()=>showSide(versions,false)
     $('#studio-checkpoint').onclick=async()=>{
       try{await store.flush(true);history()}catch(e){error(e)}

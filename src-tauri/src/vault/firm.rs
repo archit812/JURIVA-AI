@@ -75,7 +75,8 @@ fn project(mut f: Value, s: &Session) -> Result<Value> {
             .ok_or(INTEGRITY)?
             .retain(|d| d["reviewer"] == s.uid);
         for doc in f["documents"].as_array_mut().ok_or(INTEGRITY)? {
-            doc["history"] = json!([])
+            doc["history"] = json!([]);
+            doc["reviews"] = json!([]);
         }
         f["members"] = json!({});
         f["tasks"] = json!([]);
@@ -355,6 +356,21 @@ pub(super) fn manage(db: &mut Connection, s: &Session, d: &Value, t: u64) -> Res
                 "Changes requested" => "Changes requested",
                 _ => return Err(BAD.into()),
             };
+            let comment = match d.get("comment") {
+                None => "",
+                Some(value) => value.as_str().ok_or(BAD)?.trim(),
+            };
+            if comment.chars().count() > 2000
+                || (decision == "Changes requested" && comment.is_empty())
+            {
+                return Err("Describe the requested changes in up to 2,000 characters.".into());
+            }
+            let review = json!({"version":doc["version"],"decision":decision,
+                "reviewer":s.email,"comment":comment,"at":now()});
+            if doc["reviews"].is_null() {
+                doc["reviews"] = json!([]);
+            }
+            add(doc, "reviews", review)?;
             doc["status"] = json!(decision);
             format!("{decision} · {} v{}", doc["title"], doc["version"])
         }

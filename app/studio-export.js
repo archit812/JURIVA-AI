@@ -86,11 +86,12 @@ export function wordFile(root,page){
         [...el.rows].map(row=>'<w:tr>'+[...row.cells].map(cell=>'<w:tc>'+[...cell.children].map(b=>block(b)).join('')+'</w:tc>').join('')+'</w:tr>').join('')+'</w:tbl>'
     }
     const size={H1:24,H2:16}[el.tagName]||12
-    const align=el.dataset.align==='justify'?'both':el.dataset.align||'left'
+    const direction=el.dir==='rtl'?'<w:bidi/>':''
+    const align=el.dir==='rtl'?'right':el.dataset.align==='justify'?'both':el.dataset.align||'left'
     level+=Number(el.dataset.indent)||0
     const indent=level?'<w:ind w:left="'+level*600+'" w:hanging="'+(num?300:0)+'"/>':''
-    return '<w:p><w:pPr>'+num+spacing+indent+'<w:jc w:val="'+align+'"/></w:pPr>'+
-      [...el.childNodes].map(n=>inline(n,{size,style:size>12?'<w:b/>':''})).join('')+'</w:p>'
+    return '<w:p><w:pPr>'+num+direction+spacing+indent+'<w:jc w:val="'+align+'"/></w:pPr>'+
+      [...el.childNodes].map(n=>inline(n,{size,style:(size>12?'<w:b/>':'')+(direction?'<w:rtl/>':'')})).join('')+'</w:p>'
   }
   const body=[...root.children].map(b=>block(b)).join('')
   const margin=Math.round(({normal:25,narrow:15,wide:32}[page.margin])*1440/25.4)

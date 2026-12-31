@@ -74,7 +74,9 @@ async function read(c,id){
     if(!text.trim())continue
     let parent=p.parentElement
     while(parent&&parent!==body&&parent.localName!=='tc')parent=parent.parentElement
-    rows.push({text,locked,cell:parent?.localName==='tc'})
+    const style=elements(p,'pStyle')[0]?.getAttributeNS(ns,'val')||''
+    rows.push({text,locked,cell:parent?.localName==='tc',heading:/^(Title|Heading)/i.test(style),
+      numbered:!!elements(p,'numPr').length||/^ListNumber/i.test(style)})
     paragraphs.push({p,runs})
   }
   if(!rows.length||rows.length>2000||rows.reduce((n,r)=>n+r.text.length,0)>400000)throw Error('Choose a Word document with 1–2,000 readable paragraphs and up to 400,000 characters.')
@@ -86,9 +88,10 @@ export async function wordSource(c,id){
   return {rows,word:{id,digest}}
 }
 
-export async function revisedWord(c,work,tracked){
-  const {xml,files,rows,paragraphs,body,digest}=await read(c,work.word.id)
-  if(digest!==work.word.digest||rows.length!==work.rows.length||rows.some((r,i)=>r.text!==work.rows[i].text))throw Error(changed)
+export async function revisedWord(c,work,tracked,translationNotice=''){
+  const origin=translationNotice?work.sourceWord:work.word
+  const {xml,files,rows,paragraphs,body,digest}=await read(c,origin.id)
+  if(digest!==origin.digest||rows.length!==work.rows.length||rows.some((r,i)=>r.text!==work.rows[i].text))throw Error(changed)
   const make=tag=>xml.createElementNS(ns,'w:'+tag)
   let revision=0
   function fragment(original,text,change){
@@ -136,7 +139,13 @@ export async function revisedWord(c,work,tracked){
   }
   const section=Array.from(body.children).find(el=>el.localName==='sectPr')||null
   const edited=[]
-  clauses(work).forEach(({text,value},i)=>{
+  const changes=translationNotice?work.rows.map(row=>({text:row.text,value:row.target})):clauses(work)
+  if(translationNotice){
+    const note=make('p')
+    note.append(fragment(null,translationNotice))
+    body.insertBefore(note,body.firstChild)
+  }
+  changes.forEach(({text,value},i)=>{
     if(text===value)return
     if(/[\u0000-\u001f]/.test(value))throw Error('Keep each Word revision on one line. Check paragraph '+(i+1)+'.')
     if(i>=rows.length){
@@ -146,6 +155,12 @@ export async function revisedWord(c,work,tracked){
       edited.push({p,text,value})
     }else{
       if(rows[i].locked)throw Error('Paragraph '+(i+1)+' contains a special Word element. Keep it unchanged or use text only.')
+      if(translationNotice&&work.to==='Urdu'){
+        const p=paragraphs[i].p
+        const props=elements(p,'pPr')[0]||make('pPr')
+        if(!props.parentElement)p.prepend(props)
+        if(!elements(props,'bidi').length)props.append(make('bidi'))
+      }
       revise(paragraphs[i].runs,text,value)
       edited.push({p:paragraphs[i].p,text,value})
     }

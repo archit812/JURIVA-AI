@@ -134,6 +134,28 @@ fn shared_folders_require_local_identity_and_secret_and_enforce_roles() {
     ] {
         assert!(!view.to_string().contains(hidden))
     }
+    let request = json!({"id":id,"decision":"Changes requested","comment":"Correct the date"});
+    let stale = f.clone();
+    op(1, "decide", &f, request).unwrap();
+    f = op(0, "read", &f, json!({})).unwrap();
+    assert_eq!(
+        f["documents"][0]["reviews"][0]["comment"],
+        "Correct the date"
+    );
+    assert!(op(0, "edit", &stale, json!({"id":id,"text":"Stale"})).is_err());
+    f = op(0, "edit", &f, json!({"id":id,"text":"Revised date"})).unwrap();
+    let version = f["documents"][0]["version"].clone();
+    f = op(
+        2,
+        "request",
+        &f,
+        json!({"uid":sessions[1].uid,"id":id,"confirmed":true}),
+    )
+    .unwrap();
+    assert!(!op(1, "read", &f, json!({}))
+        .unwrap()
+        .to_string()
+        .contains("Correct the date"));
     let yes = json!({"id":id,"decision":"Approved"});
     assert!(op(4, "decide", &f, yes.clone()).is_err());
     f = op(1, "decide", &f, yes.clone()).unwrap();
@@ -146,6 +168,7 @@ fn shared_folders_require_local_identity_and_secret_and_enforce_roles() {
     )
     .unwrap();
     assert_eq!(f["documents"][0]["status"], "Draft");
+    assert_eq!(f["documents"][0]["reviews"][1]["version"], version);
     assert_eq!(
         op(1, "read", &f, json!({})).unwrap()["documents"],
         json!([])

@@ -173,3 +173,8 @@ dialog.studio #studio-track[aria-pressed=true]{background:#e9ecf1;color:#24252a}
 .studio-prose [data-indent="4"]{padding-inline-start:120pt}
 .studio-prose [data-indent="5"]{padding-inline-start:150pt}
 .studio-prose [data-indent="6"]{padding-inline-start:180pt}
+#approval-state{padding:10px;background:#ffffff08;border-radius:8px}
+#studio-clearance textarea{width:100%;margin-top:5px}
+#studio-clearance p,#export-checks p{overflow-wrap:anywhere}
+#approval-checks .approval-block,#export-checks .approval-block{color:#ffbe99}
+#studio-clearance :disabled{opacity:.48}
