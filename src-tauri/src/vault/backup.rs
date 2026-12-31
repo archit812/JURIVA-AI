@@ -107,7 +107,11 @@ fn records(v: &Value) -> Result<&Vec<Value>> {
 }
 // Keep preparation links inside the same matter on save and on restore.
 fn validate_preparation(v: &Value) -> Result<()> {
+    let tasks = v["register"]["tasks"].as_array().into_iter().flatten();
     let Some(data) = v.get("preparation") else {
+        if tasks.clone().any(|task| task.get("prepId").is_some()) {
+            return Err(INVALID_RECORD.into());
+        }
         return Ok(());
     };
     let rows = records(data)?;
@@ -131,10 +135,18 @@ fn validate_preparation(v: &Value) -> Result<()> {
         .collect();
     let mut all = HashSet::new();
     let mut passages = HashSet::new();
+    let mut issues = HashSet::new();
+    let mut assessments = HashSet::new();
     for row in rows {
         let id = checked_id(field(row, "id")?)?;
         if !all.insert(id) || field(row, "title")?.trim().is_empty() {
             return Err(INVALID_RECORD.into());
+        }
+        if row["kind"] == "argument" {
+            issues.insert(id);
+        }
+        if row["kind"] == "assessment" {
+            assessments.insert(id);
         }
         if row["kind"] == "passage" {
             passages.insert(id);
@@ -145,6 +157,13 @@ fn validate_preparation(v: &Value) -> Result<()> {
                 || field(row, "quote")?.trim().is_empty()
             {
                 return Err("Check the preparation passage, document and page.".into());
+            }
+        }
+    }
+    for task in tasks {
+        if let Some(id) = task.get("prepId") {
+            if !assessments.contains(id.as_str().ok_or(INVALID_RECORD)?) {
+                return Err(INVALID_RECORD.into());
             }
         }
     }
@@ -161,9 +180,34 @@ fn validate_preparation(v: &Value) -> Result<()> {
     for row in rows {
         let keys: &[&str] = match field(row, "kind")? {
             "passage" => continue,
-            "assessment" => &["category", "detail"],
+            "assessment" => {
+                if let Some(id) = row.get("issueId") {
+                    let id = id.as_str().ok_or(INVALID_RECORD)?;
+                    if !id.is_empty() && !issues.contains(id) {
+                        return Err(INVALID_RECORD.into());
+                    }
+                }
+                if row.get("resolved").is_some_and(|v| !v.is_boolean()) {
+                    return Err(INVALID_RECORD.into());
+                }
+                &["category", "detail"]
+            }
             "argument" => {
                 links(&row["authorities"], &authorities)?;
+                if let Some(other) = row.get("contrary") {
+                    links(other, &authorities)?;
+                    let support = records(&row["authorities"])?;
+                    if records(other)?.iter().any(|id| support.contains(id)) {
+                        return Err(INVALID_RECORD.into());
+                    }
+                }
+                if let Some(id) = row.get("pleading") {
+                    if !id.as_str().ok_or(INVALID_RECORD)?.is_empty()
+                        && !records(&row["facts"])?.contains(id)
+                    {
+                        return Err(INVALID_RECORD.into());
+                    }
+                }
                 &[
                     "position",
                     "opponent",
@@ -1139,13 +1183,30 @@ mod tests {
         let mut st = vault.0.lock().unwrap();
         let mut item = case(&login(&mut st, "counsel").0);
         let prep = json!([
-            {"id":"issue","kind":"argument","title":"Receipt","position":"Delivered","opponent":"","counter":"","reply":"","alternative":"","oral":"","facts":["fact"],"authorities":["law"]},
+            {"id":"issue","kind":"argument","title":"Receipt","position":"Delivered","opponent":"","counter":"","reply":"","alternative":"","oral":"","facts":["fact"],"authorities":["law"],"pleading":"fact","contrary":["opposite"]},
             {"id":"fact","kind":"passage","title":"Receipt","quote":"private record","source":"doc","page":"1"},
-            {"id":"point","kind":"assessment","title":"Check dates","category":"Weakness","detail":"","facts":[]},
+            {"id":"point","kind":"assessment","title":"Check dates","category":"Weakness","detail":"","facts":[],"issueId":"issue","resolved":false},
             {"id":"w","kind":"witness","title":"A","role":"","comparison":"","questions":"","notes":"private","facts":["fact"]}
         ]);
         item["record"]["research"] = json!([{"id":"law","title":"Source","text":"Example","source":"Citation","evidence":{"excerpt":"Example","page":1,"key":"demo","checked":"test"}}]);
+        item["record"]["research"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "id":"opposite","title":"Contrary","text":"Other","source":"Other citation",
+                "evidence":{"excerpt":"Other","page":2,"key":"other","checked":"test"}
+            }));
+        item["record"]["preparation"] = prep.clone();
+        item["record"]["register"] = json!({"tasks":[{"id":"d","title":"Check","prepId":"issue"}]});
+        assert!(st.dispatch("save", &item, T).is_err());
+        item["record"]["register"] = json!({});
         for (index, key, invalid) in [
+            (0, "contrary", json!(["law"])),
+            (0, "contrary", json!(["foreign"])),
+            (0, "pleading", json!("foreign")),
+            (2, "issueId", json!("fact")),
+            (2, "issueId", json!("foreign")),
+            (2, "resolved", json!("yes")),
             (0, "authorities", json!(["foreign"])),
             (0, "facts", json!(["issue"])),
             (0, "facts", json!(["fact", "fact"])),
@@ -1163,7 +1224,7 @@ mod tests {
             "people":[{"id":"a","title":"Test Counsel","role":"Counsel","phone":"55512345"}],
             "events":[{"id":"b","date":"2026-02-09","title":"Receipt","position":"Disputed","source":"doc"}],
             "exhibits":[{"id":"c","title":"Delivery record","number":"P-1","source":"doc","bundle":true,"responses":[{"id":"x","party":"One","pleading":"doc"},{"id":"y","party":"Two"}]}],
-            "tasks":[{"id":"d","title":"Take file","done":false}],
+            "tasks":[{"id":"d","title":"Take file","done":false,"prepId":"point"}],
             "hearings":[{"id":"e","date":"2026-02-11","title":"Directions"}],
             "closures":[{"id":"f","date":"2026-02-15","title":"Settled","informed":true}]
         });

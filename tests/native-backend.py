@@ -40,11 +40,21 @@ def fixture(req, timeout):
         choice={"finish_reason":"tool_calls","message":{"tool_calls":[call]}}
     else:
         payload = json.loads(body["messages"][1]["content"])
-        if payload["question"].startswith("Draft only this section"):
+        output = "Mock answer"
+        if payload["question"].startswith("Draft a position and challenge"):
+            selected = json.loads(payload["record"])
+            assert selected == {"topic":"Receipt issue","sources":[{
+                "id":"F1","kind":"Record","label":"Delivery register.txt · p. 1",
+                "text":"Delivery register","opposing":False
+            }]}
+            quote = [{"id":"F1","quote":"Delivery register"}]
+            output = json.dumps({"position":{"text":"Register exists","sources":quote},
+                                 "weakness":{"text":"Private gap","sources":quote}})
+        elif payload["question"].startswith("Draft only this section"):
             assert payload["record"] == "Topic · Receipt issue\n\nRecord · Delivery register.txt · p. 1\nDelivery register", payload
         else:
             assert payload == {"record":"","question":"Hi"}
-        choice={"finish_reason":"stop","message":{"content":"Mock answer"}}
+        choice={"finish_reason":"stop","message":{"content":output}}
     return io.BytesIO(json.dumps({"choices":[choice],"usage":{"total_tokens":37}}).encode())
 
 
@@ -77,7 +87,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_RELAY_URL=f'http://127.0.0.1:{relay.server_port}',JURIVA_RELAY_SECRET='r'*32,JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=360 if os.getenv('JURIVA_TEST_COURT_PDF') else 150,check=True)
-            assert upstream.call_count==7 and mailbox.checked and live_api.urlopen.call_count==1
+            assert upstream.call_count==8 and mailbox.checked and live_api.urlopen.call_count==1
             from zipfile import ZipFile
             with ZipFile(Path(d) / "Revised fictional draft.docx") as archive:
                 assert archive.testzip() is None

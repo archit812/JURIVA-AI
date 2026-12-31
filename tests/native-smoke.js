@@ -301,9 +301,16 @@
       await see('[data-preview] p')
       document.querySelector('[data-preview] button').click()
       if(!document.querySelector('dialog [name="position"]').value.includes('Mock answer'))throw Error('AI prep draft not applied')
+      document.querySelector('dialog [name="destination"]').value='challenge'
+      document.querySelector('[data-review]').click()
+      ;(await see('[data-preview] button')).click()
+      await see('[data-preview] p')
+      document.querySelector('[data-preview] button').click()
+      if(!document.querySelector('dialog [name="weakness"]').value.includes('Private gap'))throw Error('Paired source check failed')
       document.querySelector('dialog button[type=submit]').click()
       await see('.prep-ref')
       const preparation=(await storage.allCases()).find(c=>c.id===record.id).preparation
+      if(!preparation.some(a=>a.kind==='assessment'&&a.issueId===preparation[0].id&&a.detail.includes('Private gap')))throw Error('Linked assessment missing')
       if(preparation[0].facts[0]!==preparation[1].id||preparation[1].source!==record.docs[0].id)throw Error('Native preparation links lost')
       location.hash='brief/'+record.id
       if((await see('.paper')).textContent.includes('Private submission'))throw Error('Private argument in brief')
@@ -323,10 +330,13 @@
       const issue=[...document.querySelectorAll('.packet label')].find(n=>n.textContent.includes('Receipt issue'))
       issue.querySelector('input').checked=true
       document.querySelector('.packet form button.primary').click()
-      const preview=await see('.packet-ready')
-      if(!preview.textContent.includes('Private submission')||preview.textContent.includes('Call the client'))throw Error('Selected argument preview failed')
+      const preview=await see('.packet-ready').catch(error=>{
+        throw Error(error.message+' · '+(document.querySelector('.packet [role=alert]')?.textContent||location.hash))
+      })
+      if(!preview.textContent.includes('Private submission')||preview.textContent.includes('Call the client')||preview.textContent.includes('Private gap'))throw Error('Selected argument preview failed')
       const at=Number(preview.querySelector('.packet-link b').textContent.split(' ')[1])
       if(!preview.children[at-1].textContent.includes('Delivery register'))throw Error('Missing paper target')
+      await progress('Paired issue, private assessment exclusion and record reference passed')
       location.hash='moot'
       ;(await see('.moot [name=title]')).value='Fictional practice'
       document.querySelector('.moot [name=issues]').value='Fictional issue'
@@ -359,6 +369,7 @@
       ;(await see('[data-action=bundle]')).click()
       for(let k=0;k<110&&!document.querySelector('#status')?.textContent.includes('Indexed hearing PDF saved');k++)await pause()
       if(!document.querySelector('#status')?.textContent.includes('Indexed hearing PDF saved'))throw Error('PDF export failed: '+document.querySelector('#status')?.textContent)
+      await progress('Hearing packet selection and PDF generation passed')
       location.hash='contacts'
       ;(await see('[data-practice=sender]')).click()
       ;(await see('dialog[open] [name=sender]')).value='lawyer@example.test'
@@ -891,7 +902,7 @@
     if(contacts.length!==2||!contacts[0].contactId||contacts[0].contactId!==contacts[1].contactId||
       contacts.some(p=>p.email!=='intake@example.test'))throw Error('Client intake link failed')
     ;(await see('.desk-side a[href="#plans"]')).click()
-    if((await see('[data-total]')).textContent!=='7'||(await see('[data-tokens]')).textContent!=='259'||
+    if((await see('[data-total]')).textContent!=='8'||(await see('[data-tokens]')).textContent!=='296'||
        (await see('[data-live]')).textContent!=='1')throw Error('Incorrect native activity totals')
     await see('[data-updates] p')
     if(!document.querySelector('[data-access]').hidden)throw Error('Unexpected managed plan')

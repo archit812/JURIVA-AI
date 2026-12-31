@@ -1,8 +1,8 @@
-import {eligibleResearch} from './answer-review.js'
+import {checkedLaw as law,issueChecks} from './argument-review.js'
 import {esc} from './desk-text.js'
 import {dateLabel,sourceLabel} from './model.js'
 import {items,ordered,link,late} from './matter-data.js'
-import {field,select,pair} from './matter-forms.js'
+import {field,select,pair,editEntry} from './matter-forms.js'
 import {assist,assistFields} from './prep-assistant.js'
 import {jump,pages} from './court-file.js'
 
@@ -12,7 +12,6 @@ const categories=['Strength','Weakness','Missing document','Inconsistent stateme
 const positions={position:'Our position',opponent:'Possible opposing position',counter:'Counterargument',reply:'Rebuttal',alternative:'Alternative position',oral:'Oral submissions'}
 const profile={role:'Role and knowledge',comparison:'Statement comparison',questions:'Examination questions',notes:'Private examination notes'}
 const rows=(c,kind)=>(c.preparation||[]).filter(r=>r.kind===kind)
-const law=c=>eligibleResearch(c).filter(r=>r.evidence?.excerpt&&r.evidence.page&&r.evidence.key&&r.evidence.checked)
 const squash=text=>text.replace(/\s+/g,' ').trim()
 const href=(c,key)=>'#case/'+esc(c.id)+'/prepare/'+key
 const source=(c,r)=>r.source?jump(r.source,r.page||1,sourceLabel(c,r)||'Missing file'):''
@@ -45,7 +44,10 @@ export function checks(c){
   }
   for(const r of items(c,'tasks'))if(late(r))flag('tasks','Overdue · '+dateLabel(r.date),r.title)
   for(const r of rows(c,'argument')){
-    if(!r.facts.length||!r.authorities.length)flag('argument',!r.facts.length?'No evidence linked':'No authority linked',r.title)
+    for(const reason of issueChecks(c,r))flag('argument',reason,r.title)
+  }
+  for(const r of rows(c,'assessment')){
+    if(!r.resolved&&r.category!=='Strength')flag('assessment',r.category,r.title)
   }
   return issues
 }
@@ -70,7 +72,7 @@ function overview(c){
     ${box('List of dates',chronology||empty('Record events and hearings to build the chronology.'),edit('events','Events')+edit('hearings','Hearings'))}
     ${box('Evidence map',exhibits||empty('Link exhibits to documents in the case file.'),edit('exhibits'))}
     </div><div>
-    ${box('Review points · '+gaps.length,gaps.map(g=>`<a class="prep-item" href="${g.key==='argument'?href(c,'argument'):link(c,g.key)}"><small>${esc(g.reason)}</small>${esc(g.label)} →</a>`).join('')||empty('No flags in the recorded fields. Check completeness manually.'))}
+    ${box('Review points · '+gaps.length,gaps.map(g=>`<a class="prep-item" href="${['assessment','argument'].includes(g.key)?href(c,g.key):link(c,g.key)}"><small>${esc(g.reason)}</small>${esc(g.label)} →</a>`).join('')||empty('No flags in the recorded fields. Check completeness manually.'))}
     ${box('Parties & witnesses',people||empty('No people recorded.'),edit('people'))}
     </div></div>`
 }
@@ -99,24 +101,48 @@ function comparison(c,facts){
     <div>${columns}</div></details>`
 }
 
-function card(c,r){
+function followUp(c,r){
+  const tasks=items(c,'tasks').filter(t=>t.prepId===r.id)
+  const links=tasks.map(t=>`<a href="${link(c,'tasks')}">${t.done?'Done':'Open'} · ${esc(t.title)} →</a>`)
+  if(!c.archived&&!r.resolved&&!tasks.some(t=>!t.done))links.push(action('follow','Create follow-up',r.id))
+  return links.length?'<div class="row prep-follow">'+links.join('')+'</div>':''
+}
+
+function weaknessList(c,r){
+  const flags=issueChecks(c,r)
+  const points=rows(c,'assessment').filter(a=>a.issueId===r.id&&a.category!=='Strength'&&!a.resolved)
+  const notices=flags.map(flag=>`<li>${esc(flag)}</li>`).join('')
+  const notes=points.map(a=>`<div class="prep-item"><small>Private · ${esc(a.category)}</small><strong>${esc(a.title)}</strong>
+    ${text('Next check',a.detail)}${c.archived?'':action('edit','Review weakness',a.id)}${followUp(c,a)}</div>`).join('')
+  return `<div class="prep-weakness"><div class="row"><h3>Weakness review</h3>${c.archived?'':action('weakness','Add weakness',r.id)}</div>
+    <ul>${notices}</ul>${notes}<small>Check the original passages and legal treatment. These cues do not predict the outcome.</small></div>`
+}
+
+function card(c,r,index,list){
   const edit=c.archived?'':action('edit','Edit',r.id)+action('remove','Remove',r.id)
   if(r.kind==='passage'){
     const uses=c.preparation.filter(x=>x.facts?.includes(r.id)).map(x=>x.title)
     return box(r.title,source(c,r)+`<blockquote>${esc(r.quote)}</blockquote><small data-check-passage="${esc(r.id)}">Checking against page text…</small>`+text('Used in',uses.join(' · ')),edit)
   }
-  const fields=r.kind==='argument'?positions:r.kind==='witness'?profile:{detail:r.category}
+  const argument=r.kind==='argument'
+  const fields=argument?{...positions,opponent:r.pleading?'Opposing position · pleading linked':'Hypothetical opposing position'}:r.kind==='witness'?profile:{detail:r.category}
+  const ordering=argument&&!c.archived?((index?action('up','Move up',r.id):'')+(index<list.length-1?action('down','Move down',r.id):'')):''
+  const parent=r.issueId&&rows(c,'argument').find(a=>a.id===r.issueId)
+  const assessment=r.kind==='assessment'?text('Review status',r.resolved?'Resolved':'Open')+
+    (parent?`<a href="${href(c,'argument')}">Issue · ${esc(parent.title)} →</a>`:'')+followUp(c,r):''
   const facts=r.facts.map(id=>rows(c,'passage').find(p=>p.id===id))
-  const refs=facts.map(f=>f?reference(c,f):empty('Missing evidence link')).join('')
-  const authorities=(r.authorities||[]).map(id=>law(c).find(a=>a.id===id)).map(a=>a?authority(c,a):empty('Missing authority link')).join('')
+  const refs=facts.map(f=>f?(r.pleading===f.id?'<small>Opposing pleading</small>':'')+reference(c,f):empty('Missing evidence link')).join('')
+  const sources=law(c)
+  const citations=ids=>(ids||[]).map(id=>sources.find(a=>a.id===id)).map(a=>a?authority(c,a):empty('Authority unavailable for reliance · review Research')).join('')
+  const contrary=r.contrary?.length?'<h3>Contrary authorities</h3>'+citations(r.contrary):''
   const strategy=Object.entries(fields).map(([key,label])=>text(label,r[key])).join('')
   const prompts=r.kind==='witness'&&facts.length&&facts.every(Boolean)?`<details><summary>Suggested questions for review</summary>${facts.map((f,i)=>f?line(sourceLabel(c,f),
     'What did you personally observe in relation to “'+f.title+'”? What was the basis for this statement?'+
     (i?' How does this account relate to your account in '+facts[0].title+' ('+sourceLabel(c,facts[0])+')?':'')):'').join('')}</details>`:''
-  const compare=r.kind==='witness'&&facts.every(Boolean)?comparison(c,facts):''
-  return box(r.title,compare+`<div class="prep-columns"><div>${strategy}${prompts}</div><div>
+  const compare=(argument||r.kind==='witness')&&facts.every(Boolean)?comparison(c,facts):''
+  return box(argument?(index+1)+'. '+r.title:r.title,compare+`<div class="prep-columns"><div>${strategy}${prompts}${assessment}${argument?weaknessList(c,r):''}</div><div>
     <h3>Record passages</h3><div class="prep-refs">${refs||empty('No evidence linked.')}</div>
-    ${r.kind==='argument'?'<h3>Legal authorities</h3>'+(authorities||empty('No saved passages linked.')):''}</div></div>`,edit)
+    ${argument?'<h3>Legal authorities</h3>'+(citations(r.authorities)||empty('No saved passages linked.'))+contrary:''}</div></div>`,ordering+edit)
 }
 
 function suggestions(c){
@@ -131,7 +157,7 @@ export function preparation(c,tab){
   const messages={
     passage:'Select text from a case document. Check the original before relying on extracted or corrected text.',
     assessment:'Record strengths, weaknesses, missing documents, conflicting accounts and procedural gaps.',
-    argument:'Build each issue from case evidence and checked passages saved in Research.',
+    argument:'Link record passages and checked authorities. Review weak points beside each argument. Private assessments stay out of the court bundle.',
     witness:'Compare accounts side by side and prepare questions for each witness.'
   }
   const head=`<div class="row"><nav class="register-tabs">${nav}</nav><a class="btn" href="#packet/${esc(c.id)}">Court bundle</a>
@@ -141,7 +167,7 @@ export function preparation(c,tab){
     ${issues.map((title,i)=>action('suggest',title,String(i))).join('')}</details>`:''
   return `<div class="prep no-print">${head}
     <p>${messages[key]||'Review recorded facts and open questions.'} Only selected issues and passages enter the numbered bundle.</p>
-    ${suggested}${key==='record'?overview(c):rows(c,key).map(r=>card(c,r)).join('')||empty('No '+sections[key].toLowerCase()+' entries yet.')}</div>`
+    ${suggested}${key==='record'?overview(c):rows(c,key).map((r,i,list)=>card(c,r,i,list)).join('')||empty('No '+sections[key].toLowerCase()+' entries yet.')}</div>`
 }
 
 export async function checkPassages(c,root){
@@ -154,6 +180,15 @@ export async function checkPassages(c,root){
       const page=docs.get(f.source)[Number(f.page)-1]||''
       node.textContent=squash(page).includes(f.quote)?'Matches current page text':'Text changed · check the original'
     }catch{node.textContent='Page unavailable · check the original'}
+    if(node.textContent!=='Matches current page text'){
+      node.setAttribute('role','alert')
+      const list=node.closest('section')?.querySelector('.prep-weakness ul')
+      if(list){
+        const hint=document.createElement('li')
+        hint.textContent=node.textContent+' · '+f.title
+        list.prepend(hint)
+      }
+    }
   }
 }
 
@@ -197,13 +232,36 @@ export function handlePreparation(btn,c,modal,commit){
   const {prep,item}=btn.dataset
   const entries=c.preparation||[]
   const suggestion=prep==='suggest'?suggestions(c)[Number(item)]:null
-  const row=prep==='edit'||prep==='remove'?entries.find(x=>x.id===item):null
-  const kind=suggestion?'argument':row?.kind||prep
+  const target=entries.find(x=>x.id===item)
+  if(prep==='follow'&&target?.kind==='assessment'&&!target.resolved){
+    if(items(c,'tasks').some(t=>t.prepId===item&&!t.done))throw Error('This point already has an open task.')
+    return editEntry(c,'tasks',null,modal,commit,[],{prepId:item,category:'Follow-up',title:'Review case preparation point'})
+  }
+  const issues=rows(c,'argument')
+  if((prep==='up'||prep==='down')&&target?.kind==='argument'){
+    const neighbour=issues[issues.indexOf(target)+(prep==='up'?-1:1)]
+    if(neighbour)return commit({...c,preparation:entries.map(x=>x===target?neighbour:x===neighbour?target:x)})
+    return
+  }
+  const weakness=prep==='weakness'&&target?.kind==='argument'?target:null
+  const row=prep==='edit'||prep==='remove'?target:null
+  const kind=weakness?'assessment':suggestion?'argument':row?.kind||prep
   if(!Object.hasOwn(names,kind))return
   const linked=row&&entries.some(x=>x.facts?.includes(item))
   if(prep==='remove'){
     if(linked)throw Error('Unlink this passage from all preparation entries before removing it.')
-    return modal('Remove '+names[kind]+'?',`<p>${esc(row.title)}</p>`,'Remove',()=>commit({...c,preparation:entries.filter(x=>x.id!==item)}))
+    if(entries.some(x=>x.issueId===item))throw Error('Unlink this issue from its assessments first.')
+    const tasks=items(c,'tasks')
+    const keep=tasks.some(t=>t.prepId===item)
+    return modal('Remove '+names[kind]+'?',`<p>${esc(row.title)}${keep?' · Linked tasks will remain in Tasks.':''}</p>`,'Remove',()=>{
+      const next={...c,preparation:entries.filter(x=>x.id!==item)}
+      if(keep)next.register={...c.register,tasks:tasks.map(t=>{
+        if(t.prepId!==item)return t
+        const {prepId,...rest}=t
+        return rest
+      })}
+      return commit(next)
+    })
   }
   const facts=rows(c,'passage'),authorities=law(c)
   const name=names[kind]
@@ -218,13 +276,26 @@ export function handlePreparation(btn,c,modal,commit){
       <button type="button" data-insert>Use selected text</button>`+
       f('quote','Exact passage')+(linked?'<p>Only the label can change while the passage is linked.</p>':'')
   }else{
-    if(kind==='assessment')fields+=select('category','Type',row?.category,categories)+f('detail','Assessment and next step')
-    else fields+=Object.entries(kind==='witness'?profile:positions).map(([k,label])=>f(k,label)).join('')
-    fields+=choose('Record passages','facts',facts,row?.facts,r=>r.title+' · '+sourceLabel(c,r),'Save passages under Evidence first.')
-    if(kind==='argument')fields+=choose('Legal authorities','law',authorities,row?.authorities,
-      r=>r.title+' · PDF p. '+r.evidence.page+' · '+r.evidence.excerpt.slice(0,100),'Save checked passages in Research first.')
+    if(kind==='assessment')fields+=select('category','Type',weakness?'Weakness':row?.category,categories)+
+      select('issueId','Related issue',weakness?.id||row?.issueId,[['','Whole case'],...issues.map(r=>[r.id,r.title])])+
+      f('detail','Assessment and next step')+`<label class="row"><input type="checkbox" name="resolved" ${row?.resolved?'checked':''}>Resolved</label>`
+    else if(kind==='witness')fields+=Object.entries(profile).map(([k,label])=>f(k,label)).join('')
+    else fields+='<div class="issue-fields">'+Object.entries(positions).map(([k,label])=>f(k,label)).join('')+'</div>'
+    const caption=r=>r.title+' · '+sourceLabel(c,r)
+    fields+=choose('Record passages','facts',facts,row?.facts||weakness?.facts,caption,'Save passages under Evidence first.')
+    if(kind==='argument'){
+      const cite=r=>r.title+' · PDF p. '+r.evidence.page+' · '+r.evidence.excerpt.slice(0,100)
+      fields+=select('pleading','Opposing pleading from selected passages',row?.pleading,[['','None · treat objections as hypothetical'],...facts.map(r=>[r.id,caption(r)])])+
+        choose('Supporting authorities','law',authorities,row?.authorities,cite,'Save checked passages in Research first.')+
+        (authorities.length?choose('Contrary authorities','contrary',authorities,row?.contrary,cite,''):'')
+      if(row&&[...row.authorities,...row.contrary||[]].some(id=>!authorities.some(a=>a.id===id))){
+        fields+='<label><input type="checkbox" name="unlink" required> Remove unavailable or adversely treated authorities when saving</label>'
+      }
+    }
   }
-  if(kind!=='passage')fields+=assistFields(kind)
+  if(kind!=='passage')fields+=assistFields(kind,c.aiDisabled)
+  if(kind==='argument')fields+=field('weakness','New private weakness and next check (optional)','','textarea')+
+    '<small>Saving creates a linked assessment. Existing assessments stay separate.</small>'
   const path=location.hash
   modal((row?'Edit ':'Add ')+name,fields,'Save '+name,async data=>{
     if(!data.title)throw Error('Complete the first field before saving.')
@@ -240,12 +311,21 @@ export function handlePreparation(btn,c,modal,commit){
     }else{
       const checked=(list,key)=>list.filter((_,i)=>data[key+'-'+i]).map(r=>r.id)
       next.facts=checked(facts,'facts')
-      if(kind==='assessment')Object.assign(next,{category:data.category,detail:data.detail})
+      if(kind==='assessment')Object.assign(next,{category:data.category,detail:data.detail,issueId:data.issueId,resolved:!!data.resolved})
       else for(const k of Object.keys(kind==='witness'?profile:positions))next[k]=data[k]
-      if(kind==='argument')next.authorities=checked(authorities,'law')
+      if(kind==='argument'){
+        next.authorities=checked(authorities,'law')
+        next.contrary=checked(authorities,'contrary')
+        next.pleading=data.pleading
+        if(next.pleading&&!next.facts.includes(next.pleading))throw Error('Select the opposing pleading under Record passages too.')
+        if(next.authorities.some(id=>next.contrary.includes(id)))throw Error('Choose one role for each authority.')
+      }
     }
     if(path!==location.hash||!activeForm.isConnected||!activeForm.closest('dialog[open]'))return
-    return commit({...c,preparation:row?entries.map(x=>x.id===item?next:x):[next,...entries]})
+    const preparation=row?entries.map(x=>x.id===item?next:x):[next,...entries]
+    if(kind==='argument'&&data.weakness)preparation.push({id:crypto.randomUUID(),kind:'assessment',category:'Weakness',
+      title:('Check · '+data.title).slice(0,240),detail:data.weakness,issueId:next.id,resolved:false,facts:next.facts})
+    return commit({...c,preparation})
   })
   const activeForm=document.querySelector('dialog[open] form')
   if(kind==='passage')loadPage(c)

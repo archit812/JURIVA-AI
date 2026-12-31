@@ -63,16 +63,17 @@ function recordFields(c,key,r,editing,choose){
     `<p>Closing archives this case as read-only and clears the next listing. ${pending(c).length} open tasks will leave the work queue. Restore the case to reopen it.</p>`
 }
 
-export function editEntry(c,key,id,modal,save,choices=[]){
+export function editEntry(c,key,id,modal,save,choices=[],defaults={}){
   if(!Object.hasOwn(groups,key)||c.archived)throw Error('Open an active case to edit its file.')
   const editing=!!id
   const row=editing?items(c,key).find(r=>r.id===id):
-    key==='hearings'?{...listing(c),date:c.date||today()}:key==='closures'?{date:today()}:{}
+    key==='hearings'?{...listing(c),date:c.date||today()}:key==='closures'?{date:today()}:defaults
   if(!row)throw Error('This entry is no longer available.')
   const name=groups[key][1]
   const title=key==='closures'?'Close matter':key==='hearings'&&!editing?'Record hearing':(editing?'Edit ':'Add ')+name
   const choose=choices.length?select('caseId','Case',c.id,choices.map(v=>[v.id,v.title])):''
-  modal(title,recordFields(c,key,row,editing,choose),key==='closures'?'Close and archive':'Save '+name,data=>{
+  const privacy=key==='tasks'&&defaults.prepId?'<p>Use a task name suitable for the case register. Private assessment notes stay in Preparation.</p>':''
+  modal(title,privacy+recordFields(c,key,row,editing,choose),key==='closures'?'Close and archive':'Save '+name,data=>{
     const target=choices.length?choices.find(v=>v.id===data.caseId):c
     if(!target||target.archived)throw Error('Choose an active case.')
     delete data.caseId

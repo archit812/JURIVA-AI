@@ -8,7 +8,7 @@ import {native,invoke} from './native.js'
 const clean=s=>String(s||'').replace(/\s+/g,' ').trim()
 const join=parts=>parts.filter(Boolean).join(' · ')
 const lines=parts=>parts.filter(Boolean).join('\n')
-const argumentFields=[['position','Submission'],['opponent','Possible objection'],['counter','Counterargument'],['reply','Rebuttal'],['alternative','Alternative'],['oral','Oral submission']]
+const argumentFields=[['position','Submission'],['opponent','Hypothetical objection'],['counter','Counterargument'],['reply','Rebuttal'],['alternative','Alternative'],['oral','Oral submission']]
 const limit=(text,words)=>{
   const list=clean(text).split(' ')
   return list.length>words?list.slice(0,words).join(' ')+'…':list.join(' ')
@@ -20,7 +20,7 @@ export function oralBrief(objective,facts,issues){
     ['0:00 – 0:30   Opening',objective||'Identify the matter and the order sought.',55],
     ['0:30 – 1:30   Record',facts||'Identify the material facts and their sources.',110],
     ['1:30 – 3:30   Submissions',issues.map(r=>r.oral||r.position||r.title).join(' ')||'State the issues and supporting authorities.',220],
-    ['3:30 – 4:30   Reply',lines([points('opponent'),points('counter'),points('reply')])||'Address the strongest objection.',110],
+    ['3:30 – 4:30   Reply',lines(issues.flatMap(r=>[r.opponent&&(r.pleading?'Opposing position · ':'Hypothetical objection · ')+r.opponent,r.counter,r.reply]))||'Address the strongest objection.',110],
     ['4:30 – 5:00   Relief',points('alternative')||objective||'Restate the precise relief sought.',55]
   ].map(([label,body,n])=>label+'\n'+limit(body,n)).join('\n\n')
 }
@@ -199,7 +199,7 @@ async function compose(c,form,options,host){
   for(const issue of issues){
     const keys=[]
     for(const id of issue.facts)keys.push(await evidence(record(id)))
-    for(const id of issue.authorities)keys.push(judgment(authority(id)))
+    for(const id of [...issue.authorities,...(issue.contrary||[])])keys.push(judgment(authority(id)))
     links.set(issue.id,keys)
   }
   for(const p of get('passages'))await evidence(p)
@@ -229,8 +229,14 @@ async function compose(c,form,options,host){
   out.block('Pending tasks',lines(get('tasks').map(r=>join([r.date&&dateLabel(r.date),r.title]))))
   if(issues.length)out.start('Argument note')
   for(const r of issues){
-    out.block(r.title,lines(argumentFields.map(([k,label])=>r[k]&&label+' — '+r[k]))||'Issue for discussion')
-    for(const key of links.get(r.id))out.ref(key,sources.get(key).label)
+    out.block(r.title,lines(argumentFields.map(([k,label])=>{
+      if(k==='opponent'&&r.pleading)label='Opposing position · pleading linked'
+      return r[k]&&label+' — '+r[k]
+    }))||'Issue for discussion')
+    for(const key of links.get(r.id)){
+      const role=key==='F'+r.pleading?'Opposing pleading':r.contrary?.includes(key.slice(1))&&key.startsWith('L')?'Contrary authority':''
+      out.ref(key,join([role,sources.get(key).label]))
+    }
   }
   if(data.has('oral')){
     out.start('Five-minute oral brief')
