@@ -60,11 +60,11 @@ export async function configureReminders(modal,notify,cases){
 export function dueReminders(cases,p,now){
   if(!p.enabled||quietAt(now,p))return []
   const today=wallTime(now,p.zone).slice(0,10)
-  const oldest=shift(today,-7),tomorrow=shift(today,1)
+  const oldest=shift(today,-7),tomorrow=shift(today,1),week=shift(today,7)
   const due=[]
-  for(const {kind,c,item,date,time,clash} of diaryRows(cases,oldest,tomorrow,false)){
+  for(const {kind,c,item,date,time,clash} of diaryRows(cases,oldest,week,false)){
     const isTask=kind==='task'
-    if(isTask&&date<today)continue
+    if(isTask&&date<today||date>tomorrow&&!item.limitation?.alerts)continue
     const {start,alarms}=eventTimes(item,p)
     if(!Number.isFinite(start))continue
     const key=[kind,c.id,isTask?item.id:'',date,time]
@@ -75,8 +75,8 @@ export function dueReminders(cases,p,now){
     }
     const stage=alarms.filter(ms=>ms<=now).at(-1)
     if(stage===undefined)continue
-    const label=isTask?'Task':clash?'Hearing conflict':'Hearing'
-    due.push({id:JSON.stringify([...key,stage]),text:[label,title,date===today?'Today':'Tomorrow',time||'All day'].join(' · ')})
+    const label=item.limitation?.alerts?'Limitation date':isTask?'Task':clash?'Hearing conflict':'Hearing'
+    due.push({id:JSON.stringify([...key,stage]),text:[label,title,date===today?'Today':date===tomorrow?'Tomorrow':date,time||'All day'].join(' · ')})
   }
   return due
 }

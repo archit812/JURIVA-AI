@@ -212,7 +212,7 @@ fn valid_alarm_times(row: &Value) -> bool {
             && list.iter().all(|value| {
                 value
                     .as_i64()
-                    .is_some_and(|ms| ms <= start && ms >= start.saturating_sub(4 * 86_400_000))
+                    .is_some_and(|ms| ms <= start && ms >= start.saturating_sub(8 * 86_400_000))
             })
     })
 }
@@ -221,12 +221,15 @@ fn valid_alarm_times(row: &Value) -> bool {
 fn calendar_alarm_bounds() {
     use serde_json::json;
     assert!(valid_alarm_times(&json!({"start":123})));
+    assert!(valid_alarm_times(
+        &json!({"start":604800000,"alarms":[0,345600000,518400000]})
+    ));
     assert!(valid_alarm_times(&json!({"start":123,"alarms":[1,2,123]})));
     for times in [
         json!([124]),
         json!([0, 1, 2, 3]),
         json!(null),
-        json!([-400000000]),
+        json!([-800000000]),
         json!(["123"]),
     ] {
         assert!(!valid_alarm_times(&json!({"start":123,"alarms":times})));

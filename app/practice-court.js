@@ -7,7 +7,7 @@ import {pages} from './document-engine.js'
 import {describe,today} from './model.js'
 import {esc} from './desk-text.js'
 import {field,select,pair,schedule} from './matter-forms.js'
-import {deadline,calculate} from './deadline.js'
+import {deadline,editCalendar} from './deadline.js'
 
 const errors=new Map()
 export function calendarEvents(c){
@@ -16,7 +16,8 @@ export function calendarEvents(c){
   function add(key,row,title){
     if(!row.date)return
     const {start,alarms}=c.calendarTiming?eventTimes(row,readTiming(c.calendarTiming)):
-      {start:Date.parse(row.date+'T'+(row.time||'09:00'))}
+      row.limitation?.alerts?eventTimes(row,{...defaults,zone:'local'}):
+        {start:Date.parse(row.date+'T'+(row.time||'09:00'))}
     if(!Number.isFinite(start))throw Error('Check hearing and task dates.')
     if(start>=Date.now())events[key]={start,title,...(alarms?{alarms}:{})}
   }
@@ -84,7 +85,7 @@ export function courtView(c,cases,{button,group,line}){
   const disabled=c.archived
   return group('Hearing & reminders',line(c.number||'Next listing',scheduleText(c),disabled?'':button('schedule','Edit listing')+button('match','Check cause list'))+
     (disabled?'':button('holidays','Court holidays')+button('deadline','Calculate deadline')+(mac?button('calendar',c.calendarEnabled?'Manage Calendar':'Sync with Calendar')+button('order','Retrieve order')+button('watch','Monitor list'):''))+
-    `<p>Holidays · ${esc(c.holidays||'None recorded')}${c.watchUrl?'\nWatching '+esc(c.watchUrl):''}${errors.has(c.id)?'\n'+esc(errors.get(c.id)):''}</p>
+    `<p>Holidays · ${esc(c.holidays||'None recorded')}${c.openings?' · Working dates · '+esc(c.openings):''}${c.watchUrl?'\nWatching '+esc(c.watchUrl):''}${errors.has(c.id)?'\n'+esc(errors.get(c.id)):''}</p>
     <p>Use Edit case for the official eCourts status lookup. You can also add orders and text lists under Documents.</p>`)+
     group('E-filing review',`<p>Check PDF readability, size, filenames and the court’s filing requirements. Verify your final bundle against the court portal before submission.</p>${disabled?'':button('check','Check filing')} <a href="#packet/${esc(c.id)}">Prepare numbered PDF →</a>`+
       (c.filings||[]).map(f=>line(f.date,f.result)).join(''))
@@ -94,10 +95,7 @@ export async function courtAction(key,id,{c,modal,save,host,required}){
   if(c.archived)throw Error('Restore the case first.')
   if(key==='schedule')return schedule(c,modal,save)
   if(key==='deadline')return deadline([c],modal,save)
-  if(key==='holidays')return modal('Court holidays',field('holidays','Closure dates for this case · YYYY-MM-DD',c.holidays,'textarea'),'Save holidays',({holidays})=>{
-    calculate({start:today(),days:1,holidays})
-    return save({...c,holidays:[...new Set(holidays.split(/[\s,]+/).filter(Boolean))].sort().join(', ')})
-  })
+  if(key==='holidays')return editCalendar(c,modal,save)
   if(key==='calendar'){
     modal('Mac Calendar',
     '<p>One-way sync to your default calendar, which may be shared. Juriva requests full calendar access. Future hearings and open tasks use generic titles. Untimed events start at 9 am or the later morning alert. Delivery depends on Calendar settings.</p>'+

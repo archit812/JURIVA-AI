@@ -49,6 +49,10 @@ export function eventTimes(row,p){
     }
     if(ms<=start&&!quietAt(ms,p))times.add(ms)
   }
+  if(row.limitation?.alerts){
+    for(const days of [7,3,1])add(at(shift(date,-days),p.morning||p.before||'08:00'))
+    return {start,alarms:[...times].sort((a,b)=>a-b)}
+  }
   if(p.before)add(at(shift(date,-1),p.before))
   if(p.morning)add(at(date,p.morning))
   if(time&&p.lead)add(start-p.lead*60000)

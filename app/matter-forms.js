@@ -81,6 +81,9 @@ export function editEntry(c,key,id,modal,save,choices=[],defaults={}){
     if(!data.title)throw Error('Enter a '+name+'.')
     if(data.page&&!data.source)throw Error('Choose the document for this page.')
     if(key==='exhibits'&&(!data.number||items(c,key).some(x=>x.id!==id&&normalize(x.number)===normalize(data.number))))throw Error('Use a unique exhibit number in this case.')
+    if(key==='tasks'&&row.limitation){
+      for(const k of ['date','category','detail'])data[k]=row[k]
+    }
     if(key==='tasks'&&data.time&&!data.date)throw Error('Choose a due date for this time.')
     if(data.category==='Limitation date'&&!data.date)throw Error('Enter the limitation date.')
     if(key==='people'&&data.service==='Served'&&!data.served)throw Error('Enter the date of service.')
@@ -101,6 +104,10 @@ export function editEntry(c,key,id,modal,save,choices=[],defaults={}){
     return save(next)
   })
   const form=document.querySelector('dialog form')
+  if(key==='tasks'&&row.limitation){
+    for(const k of ['date','category','detail'])form.elements[k].disabled=true
+    form.querySelector('.fields').insertAdjacentHTML('afterbegin','<p>Use Recalculate deadline in Tasks to change this reviewed date and its basis.</p>')
+  }
   if(key==='hearings')bindOutcome(c,row,form)
   if(choices.length){
     const picker=form.elements.namedItem('caseId')

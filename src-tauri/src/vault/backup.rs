@@ -501,6 +501,62 @@ fn specialist_register_integrity() {
         validate_entries(&json!({"docs":[{"id":"doc"}],"specialistEntries":[row,row]})).is_err()
     );
 }
+fn valid_limitation(task: &Value, p: &Value) -> Result<bool> {
+    let count = field(p, "days")?.parse::<u32>().unwrap_or(0);
+    let unit = field(p, "unit")?;
+    let first = field(p, "first")?;
+    let max = match unit {
+        "days" | "working" => 36500,
+        "months" => 1200,
+        "years" => 100,
+        _ => return Ok(false),
+    };
+    let proposed = match field(p, "rule")? {
+        "manual" => None,
+        "116a" => Some(90),
+        "116b" | "117" | "124" => Some(30),
+        _ => return Ok(false),
+    };
+    let start = field(p, "start")?;
+    let from = field(p, "copyFrom")?;
+    let to = field(p, "copyTo")?;
+    Ok(field(task, "category")? == "Limitation date"
+        && valid_entry_date(field(task, "date")?)
+        && valid_entry_date(start)
+        && !field(p, "basis")?.trim().is_empty()
+        && (1..=max).contains(&count)
+        && matches!(first, "exclude" | "include")
+        && proposed.is_none_or(|n| n == count && first == "exclude" && unit == "days")
+        && ((from.is_empty() && to.is_empty())
+            || (valid_entry_date(from) && valid_entry_date(to) && start <= from && from <= to))
+        && ["roll", "weekends", "sundays", "alerts"]
+            .iter()
+            .all(|k| p[*k].is_boolean())
+        && field(p, "extra")?
+            .split(", ")
+            .all(|d| d.is_empty() || valid_entry_date(d)))
+}
+
+#[test]
+fn limitation_record_review() {
+    let task = json!({"date":"2028-03-30","category":"Limitation date"});
+    let p = json!({"rule":"124","unit":"days","days":"30","first":"exclude","start":"2028-02-29",
+        "basis":"Order","copyFrom":"","copyTo":"","extra":"","roll":true,"weekends":false,
+        "sundays":true,"alerts":true});
+    assert!(valid_limitation(&task, &p).unwrap());
+    for (key, value) in [
+        ("days", json!("90")),
+        ("first", json!("include")),
+        ("start", json!("2027-02-29")),
+        ("copyTo", json!("2028-03-02")),
+        ("alerts", json!("yes")),
+    ] {
+        let mut bad = p.clone();
+        bad[key] = value;
+        assert!(!valid_limitation(&task, &bad).unwrap());
+    }
+}
+
 pub(super) fn validate_register(v: &Value) -> Result<()> {
     validate_entries(v)?;
     validate_reviews(v)?;
@@ -585,6 +641,7 @@ pub(super) fn validate_register(v: &Value) -> Result<()> {
                 let valid = match key.as_str() {
                     "bundle" | "informed" | "done" => value.is_boolean(),
                     "updated" => value.is_u64(),
+                    "limitation" if group == "tasks" => valid_limitation(r, value)?,
                     "responses" if group == "exhibits" => {
                         let mut ids = HashSet::new();
                         for response in records(value)? {

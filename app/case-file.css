@@ -220,3 +220,18 @@ dialog:has(.issue-finder){width:min(760px,94vw)}
 .issue-proposal{margin-top:14px;padding:16px 0;border-top:1px solid var(--line)}
 .issue-proposal blockquote{margin:0;border-left:2px solid var(--line);padding-left:14px;font-size:14px;line-height:1.55}
 @media(max-width:620px){.issue-source{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.issue-source span{grid-column:1/-1}}
+
+.desk dialog .deadline-preview{max-height:38vh;overflow:auto;line-height:1.5}
+.desk dialog .deadline-fields p,.desk dialog .deadline-check p{font-size:13px;line-height:1.45;margin:0}
+.desk dialog .deadline-fields input[readonly]{color:var(--muted)}
+.desk dialog .deadline-fields .date-options textarea{height:62px;min-height:52px}
+.desk dialog .deadline-fields .date-options{gap:8px}
+.desk dialog .deadline-fields{gap:11px}
+@media(min-width:900px){
+  .desk dialog:has(.deadline-fields) .fields{max-height:calc(94vh - 186px);overflow:auto}
+  .desk .deadline-check{position:sticky;top:0;align-self:start}
+  .desk .deadline-fields .pair{margin:0}
+}
+@media(max-height:710px){
+  .desk .deadline-check{position:static}
+}

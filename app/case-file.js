@@ -1,3 +1,4 @@
+import {deadline} from './deadline.js'
 import {outcomeActions} from './hearing-outcome.js'
 import {esc,top} from './desk.js'
 import {icon} from './icons.js'
@@ -53,6 +54,8 @@ function row(c,key,r){
       ${c.archived||key==='closures'?'':button('edit','Edit '+groups[key][1],key,r.id,'pen','icon flat')+button('remove','Remove '+groups[key][1],key,r.id,'trash','icon flat')}
     </div>
     ${r.detail?`<div class="copy">${esc(r.detail)}</div>`:''}
+    ${key==='tasks'&&r.dateHistory?`<details><summary>Date changes</summary><div class="copy">${esc(r.dateHistory)}</div></details>`:''}
+    ${key==='tasks'&&r.limitation&&!c.archived&&!r.done?button('recalculate','Recalculate deadline',key,r.id):''}
     ${more?`<dl>${more}</dl>`:''}
     ${key==='hearings'?outcomeActions(c,r):''}
     ${key==='people'&&!c.archived?tool('client','Updates & receipts',c,r):''}
@@ -122,6 +125,7 @@ export function handle(button,c,modal,save){
   if(act==='schedule')return schedule(c,modal,save)
   if(act==='edit'||act==='add')return editEntry(c,key,id,modal,save)
   if(!record||key==='closures')return
+  if(key==='tasks'&&record.limitation&&(act==='recalculate'||act==='toggle'&&record.done))return deadline([c],modal,save,record)
   if(act==='toggle')return save(change(c,key,{...record,done:!record.done,updated:Date.now()}))
   if(act==='remove'&&key==='hearings'&&c.invoices?.some(r=>r.hearingId===id))throw Error('A linked invoice must keep its hearing. Edit the hearing instead.')
   if(act==='remove')return modal('Remove '+groups[key][1]+'?',`<p>${esc(record.title)} will be removed from this case. Linked documents will stay in the folder.</p>`,'Remove',()=>save(change(c,key,record,true)))
@@ -148,5 +152,6 @@ export function queueAction(button,cases,modal,save){
   if(button.dataset.action==='queue-add')return editEntry(live[0],'tasks','',modal,save,live)
   const c=live.find(c=>c.id===button.dataset.group)
   const row=c&&items(c,'tasks').find(r=>r.id===button.dataset.ref)
+  if(row?.done&&row.limitation)return deadline([c],modal,save,row)
   if(row)return save(change(c,'tasks',{...row,done:!row.done,updated:Date.now()}))
 }

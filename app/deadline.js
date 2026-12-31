@@ -1,94 +1,190 @@
 import {today,dateLabel} from './model.js'
-import {change} from './matter-data.js'
+import {change,items,normalize} from './matter-data.js'
 import {field,select,pair} from './matter-forms.js'
+import {calculate,calendar,dates,rules} from './limitation.js'
+export {calculate}
 
-function parseDay(value){
-  const date=new Date(value+'T00:00:00Z')
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(+date)||date.toISOString().slice(0,10)!==value)
-    throw Error('Enter valid dates in YYYY-MM-DD format.')
-  return date
-}
-function key(date){
-  if(date.getUTCFullYear()>9999)throw Error('The calculated date is out of range.')
-  return date.toISOString().slice(0,10)
-}
+const checkbox=(key,name,on)=>`<label class="row"><input type="checkbox" name="${key}" ${on?'checked':''}>${name}</label>`
+const values=form=>Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]))
+const nameKey=r=>normalize(r.title)+'@'+r.date
+const duplicate=()=>Error('This deadline already exists in the case.')
+const usesCalendar=p=>p.roll||p.unit==='working'
 
-// Count civil days, independent of local DST. No court rule is inferred.
-export function calculate(data){
-  const date=parseDay(data.start)
-  const count=Number(data.days)
-  if(!Number.isInteger(count)||count<1||count>36500)throw Error('Enter 1 to 36,500 whole days.')
-  const holidays=new Set((data.holidays||'').split(/[\s,]+/).filter(Boolean).map(day=>key(parseDay(day))))
-  const include=data.first==='include'
-  const closed=d=>(data.weekends&&[0,6].includes(d.getUTCDay()))||holidays.has(key(d))
-  const advance=()=>date.setUTCDate(date.getUTCDate()+1)
-  date.setUTCDate(date.getUTCDate()+count-(include?1:0))
-  const initial=key(date)
-  const skipped=[]
-  if(data.roll)while(closed(date)){
-    skipped.push(key(date))
-    advance()
+function parameters(data,c){
+  const {start,first,days,unit,rule,basis,copyFrom,copyTo}=data
+  const p={start,first,days:String(Number(days)),unit,rule,basis,copyFrom,copyTo,roll:!!data.roll,weekends:!!data.weekends,
+    sundays:!!data.sundays,alerts:!!data.alerts,extra:''}
+  if(usesCalendar(p)){
+    const supplied=dates(data.holidays),saved=new Set(dates(c.holidays))
+    if([...saved].some(d=>!supplied.includes(d)))throw Error('Change saved court closures in Court holidays.')
+    p.extra=supplied.filter(d=>!saved.has(d)).join(', ')
   }
-  const result=key(date)
-  const audit=[
-    'Start · '+data.start+' ('+(include?'included':'excluded')+')',
-    'Period · '+count+(count===1?' calendar day':' calendar days'),
-    'Unadjusted date · '+initial,
-    data.roll?'Move a closed final day forward. Weekends '+(data.weekends?'excluded':'allowed')+'.':'No final-day adjustment.',
-    data.roll&&'Entered closure dates · '+([...holidays].sort().join(', ')||'None'),
-    skipped.length&&'Skipped · '+skipped.join(', '),
-    'Proposed date · '+result,
-    data.basis&&'Basis · '+data.basis
-  ].filter(Boolean).join('\n')
-  return {result,audit}
+  return p
+}
+function run(p,c){
+  const overrides=usesCalendar(p)?{holidays:[c.holidays,p.extra].filter(Boolean).join(', '),openings:c.openings}:{}
+  const result=calculate({...p,...overrides})
+  const reminder=p.alerts?'7 days, 3 days and 1 day before':'Standard diary timing'
+  return {...result,audit:result.audit+'\nReminders · '+reminder}
 }
 
-export function deadline(cases,modal,save){
-  const live=cases.filter(c=>!c.archived)
-  if(!live.length)throw Error('Open an active case first.')
-  const fields='<div class="deadline-fields">'+select('caseId','Case',live[0].id,live.map(c=>[c.id,c.title]))+
-    field('title','Deadline name','','text','required')+
-    pair(field('start','Starting date',today(),'date','required'),field('days','Calendar days','','number','min="1" max="36500" required'))+
-    select('first','Starting day','exclude',[['exclude','Exclude starting day'],['include','Include starting day']])+
-    field('basis','Rule or reason for this period','','text','required')+
-    '<label class="row"><input type="checkbox" name="roll">Move a closed final day forward</label>'+
-    '<div class="date-options" hidden><label class="row"><input type="checkbox" name="weekends">Treat Saturdays and Sundays as closed</label>'+
-    field('holidays','Court closures · YYYY-MM-DD, separated by commas','','textarea','placeholder="2027-01-01, 2027-01-02"')+'</div>'+
-    '</div><section class="deadline-check"><h3>Review date</h3><p>Enter the period and closures yourself. Check the governing rules and court calendar. This calculation cannot determine a legal deadline.</p>'+
-    '<div class="deadline-preview" aria-live="polite"></div>'+
-    '<label class="row"><input type="checkbox" name="reviewed" required>I checked the inputs, assumptions and date.</label></section>'
-  modal('Calculate limitation date',fields,'Save deadline',data=>{
-    const c=live.find(x=>x.id===data.caseId)
-    if(!c||!data.reviewed||!data.title||!data.basis)throw Error('Check the case, deadline name, basis and review box.')
-    const {result,audit}=calculate(data)
-    if(audit!==shown)throw Error('Review the latest calculation before saving.')
-    if(c.register?.tasks?.some(r=>r.category==='Limitation date'&&r.title===data.title&&r.date===result&&!r.done))
-      throw Error('This deadline already exists in the case.')
-    return save(change(c,'tasks',{id:crypto.randomUUID(),title:data.title,category:'Limitation date',date:result,
-      detail:audit,bundle:false,updated:Date.now()}))
+function revised(t,calc){
+  const prior=t.date===calc.result?'':(t.dateHistory?t.dateHistory+'\n':'')+today()+' · '+t.date+' → '+calc.result
+  return {...t,date:calc.result,detail:calc.audit,updated:Date.now(),...(prior?{dateHistory:prior}:{})}
+}
+
+// Preserve task-specific additional closure dates. A case calendar revision
+// never changes a completed deadline or a legacy task with no reviewed inputs.
+export function revision(c,holidays,openings){
+  const next={...c,...calendar(holidays,openings)}
+  const changed=[],seen=new Map()
+  let manual=0
+  const tasks=items(c,'tasks').map(t=>{
+    if(t.done||t.category!=='Limitation date')return t
+    if(!t.limitation){manual++;return t}
+    if(!usesCalendar(t.limitation))return t
+    const result=run(t.limitation,next)
+    if(result.audit===t.detail&&result.result===t.date)return t
+    if(result.result!==t.date)changed.push(t.title+' · '+t.date+' → '+result.result)
+    return revised(t,result)
+  })
+  for(const t of tasks){
+    if(t.done||t.category!=='Limitation date')continue
+    const k=nameKey(t)
+    if(seen.has(k)&&seen.get(k)!==t.id&&changed.length)throw duplicate()
+    seen.set(k,t.id)
+  }
+  return {record:{...next,register:{...next.register,tasks}},changed,manual}
+}
+
+export function editCalendar(c,modal,save){
+  let shown
+  const fields=field('holidays','Court closures · YYYY-MM-DD',c.holidays,'textarea','placeholder="2028-01-26, 2028-03-01"')+
+    field('openings','Special working dates · YYYY-MM-DD',c.openings,'textarea')+
+    '<p>Use the official calendar for this court. Separate dates with commas or new lines. Working dates override weekly closures.</p>'+
+    '<div class="deadline-preview" aria-live="polite"></div><div data-review hidden>'+
+    checkbox('confirmDates','I reviewed the revised dates and reminders.',false)+'</div>'
+  modal('Court holidays',fields,'Save holidays',data=>{
+    const {record,changed}=revision(c,data.holidays,data.openings)
+    if(changed.length&&(!data.confirmDates||shown!==JSON.stringify(changed)))throw Error('Review the changed deadlines before saving.')
+    return save(record)
   })
   const form=document.querySelector('dialog[open] form')
-  const preview=form.querySelector('.deadline-preview')
-  let shown=''
-  const refresh=()=>{
-    const {roll,weekends,holidays,reviewed}=form.elements
-    form.querySelector('.date-options').hidden=!roll.checked
-    weekends.disabled=holidays.disabled=!roll.checked
-    reviewed.checked=false
+  function review(){
+    const check=form.elements.confirmDates,out=form.querySelector('.deadline-preview')
+    const panel=form.querySelector('[data-review]')
+    check.checked=false
     shown=''
-    reviewed.disabled=true
+    panel.hidden=true
+    form.querySelector('#error').textContent=''
     try{
-      const input=Object.fromEntries([...new FormData(form)].map(([k,v])=>[k,v.trim()]))
-      if(!input.start||!input.days){preview.textContent='Enter the period to preview the date.';return}
-      const {result,audit}=calculate(input)
-      shown=audit
-      preview.textContent=dateLabel(result)+'\n'+audit
-    }catch(e){preview.textContent=e.message}
-    reviewed.disabled=!shown
+      const {changed,manual}=revision(c,form.elements.holidays.value,form.elements.openings.value)
+      shown=JSON.stringify(changed)
+      panel.hidden=!changed.length
+      out.textContent=[changed.length?'Deadlines that will move':'No calculated deadlines move.',...changed,
+        manual&&'Review manually · '+manual+' open limitation dates without saved calculation inputs.'].filter(Boolean).join('\n')
+    }catch(e){out.textContent=e.message}
+    check.required=!panel.hidden
   }
-  const loadHolidays=()=>{form.elements.holidays.value=live.find(c=>c.id===form.elements.caseId.value)?.holidays||''}
-  loadHolidays()
-  form.elements.caseId.addEventListener('change',()=>{loadHolidays();refresh()})
-  form.addEventListener('input',e=>{if(e.target.name!=='reviewed')refresh()})
+  form.oninput=e=>{if(e.target.name!=='confirmDates')review()}
+  review()
+}
+
+export function deadline(cases,modal,save,existing){
+  const live=cases.filter(c=>!c.archived)
+  if(!live.length)throw Error('Open an active case first.')
+  const p=existing?.limitation||{}
+  const fields='<div class="deadline-fields">'+select('caseId','Case',live[0].id,live.map(c=>[c.id,c.title]))+
+    field('title','Deadline name',existing?.title,'text','required')+
+    select('rule','Proceeding',p.rule||'manual',[['manual','Manual period'],...rules.map(r=>[r.id,r.article+' · '+r.label])])+
+    '<p data-rule hidden></p>'+
+    pair(field('start','Starting date',p.start||today(),'date','required'),
+      select('first','Starting day',p.first||'exclude',[['exclude','Exclude starting day'],['include','Include starting day']]))+
+    pair(field('days','Period',p.days,'number','min="1" max="36500" required'),
+      select('unit','Count by',p.unit||'days',[['days','Calendar days'],['working','Working days'],['months','Months'],['years','Years']]))+
+    field('basis','Rule or reason for this period',p.basis,'text','required')+
+    `<details class="record-more" ${p.copyFrom?'open':''}><summary>Certified-copy exclusion</summary>
+      <p>Enter only the eligible interval you confirmed, including both endpoints. Check Section 12 where applicable. Do not include preparation before the copy application.</p>
+      ${pair(field('copyFrom','First excluded date',p.copyFrom,'date'),field('copyTo','Last excluded date',p.copyTo,'date'))}</details>`+
+    checkbox('roll','Move a closed final day forward',p.roll)+
+    '<div class="date-options" hidden>'+checkbox('weekends','Treat Saturdays and Sundays as closed',p.weekends)+
+    checkbox('sundays','Close Sundays only',p.sundays)+
+    field('holidays','Case closures and extra closed dates · YYYY-MM-DD','','textarea')+
+    '<p data-working></p></div></div>'+
+    '<section class="deadline-check"><h3>Review date</h3><p>Check the governing law, trigger, exclusions and actual court calendar. Special or local rules may change the result.</p>'+
+    '<div class="deadline-preview" aria-live="polite"></div>'+
+    checkbox('alerts','Remind me 7 days, 3 days and 1 day before',p.alerts??true)+
+    '<p>Uses your diary time and quiet hours. Enable Mac Calendar separately for alerts while Juriva is closed.</p>'+
+    '<label class="row"><input type="checkbox" name="reviewed" required>I checked the inputs, assumptions and date.</label></section>'
+  let shown=''
+  function proposal(data){
+    const c=live.find(x=>x.id===data.caseId)
+    if(!c)throw Error('Choose an active case.')
+    const params=parameters(data,c)
+    const result=run(params,c)
+    return {c,params,result,key:JSON.stringify([c.id,data.title,params,result])}
+  }
+  modal(existing?'Recalculate limitation date':'Calculate limitation date',fields,'Save deadline',data=>{
+    if(!data.reviewed||!data.title||!data.basis)throw Error('Check the name, basis and review box.')
+    const {c,params,result,key}=proposal(data)
+    if(key!==shown)throw Error('Review the latest calculation before saving.')
+    const task={...existing,id:existing?.id||crypto.randomUUID(),title:data.title,category:'Limitation date',
+      date:existing?.date||result.result,limitation:params,bundle:existing?.bundle||false,done:false}
+    const next=revised(task,result)
+    if(items(c,'tasks').some(r=>r.id!==task.id&&r.category==='Limitation date'&&!r.done&&nameKey(r)===nameKey(next)))throw duplicate()
+    return save(change(c,'tasks',next))
+  })
+  const form=document.querySelector('dialog[open] form'),el=form.elements
+  const preview=form.querySelector('.deadline-preview')
+  function loadCalendar(){
+    const c=live.find(c=>c.id===el.caseId.value)
+    el.holidays.value=[c.holidays,p.extra].filter(Boolean).join(', ')
+    form.querySelector('[data-working]').textContent='Special working dates · '+(c.openings||'None recorded')
+  }
+  function syncRule(changed){
+    const rule=rules.find(r=>r.id===el.rule.value)
+    const hint=form.querySelector('[data-rule]')
+    hint.hidden=!rule
+    if(rule){
+      hint.textContent='India · Limitation Act, 1963 · Article '+rule.article+'. Start from the decree or order date. Verify applicability, including Sections 4, 12 and 29.'
+      el.days.value=rule.days
+      el.first.value='exclude'
+      el.unit.value='days'
+      if(changed){
+        el.basis.value='Limitation Act, 1963 · Article '+rule.article
+        el.roll.checked=true
+      }
+    }else if(changed){
+      el.days.value=el.basis.value=''
+    }
+    el.days.readOnly=!!rule
+    for(const select of [el.unit,el.first])for(const opt of select.options)opt.disabled=!!rule&&!opt.selected
+  }
+  function refresh(e){
+    if(e?.target===el.reviewed)return
+    if(e?.target===el.rule)syncRule(true)
+    if(e?.target===el.caseId)loadCalendar()
+    if(e?.target===el.weekends&&el.weekends.checked)el.sundays.checked=false
+    if(e?.target===el.sundays&&el.sundays.checked)el.weekends.checked=false
+    const show=el.roll.checked||el.unit.value==='working'
+    form.querySelector('.date-options').hidden=!show
+    el.weekends.disabled=el.sundays.disabled=el.holidays.disabled=!show
+    el.reviewed.checked=false
+    form.querySelector('#error').textContent=''
+    shown=''
+    try{
+      const input=values(form)
+      if(!input.start||!input.days)preview.textContent='Enter the period to preview the date.'
+      else{
+        const {result,key}=proposal(input)
+        preview.textContent=dateLabel(result.result)+'\n'+result.audit
+        shown=key
+      }
+    }catch(e){preview.textContent=e.message}
+    el.reviewed.disabled=!shown
+  }
+  loadCalendar()
+  syncRule(false)
+  form.oninput=form.onchange=refresh
   refresh()
 }

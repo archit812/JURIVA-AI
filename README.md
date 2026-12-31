@@ -249,7 +249,15 @@ A conflict means two or more active listings have the same date and start time. 
 
 On a signed-in Mac, use **Case → Practice → Court & filing → Sync with Calendar** to choose a separate alert schedule for that case. Your default calendar may be shared. Check permissions, event times and alarm delivery in Calendar. See [Phase 13E verification](Phase%2013E%20verification.md) for limits and checks.
 
-**Court diary → Calculate deadline** saves a limitation task after review. Enter the starting day, period and basis, then decide whether to adjust a closed final day using weekends or dates you supply. These are calendar-day calculations. Check the applicable rules and actual court calendar independently. **Add limitation** remains available for manual entry. Juriva shows reminders while open. In a signed-in Mac workspace, enable optional Calendar alerts for a case under **Practice → Court & filing**.
+### Limitation dates
+
+1. In **Court diary → Calculate deadline**, choose an active matter. Select a proceeding or enter a manual period in calendar days, working days, months or years. **Add limitation** still records a date directly.
+2. Confirm the trigger and basis. Four Indian civil appeal and review presets use the [Limitation Act schedule](https://indiacode.gov.in/server/api/core/bitstreams/ad4711f7-2ef9-41c3-8b7a-30050493cbb2/content#page=11). Verify the applicable law and any special rule. If a copy exclusion applies, enter only the confirmed eligible dates, inclusive.
+3. Check the proposed date and each calculation step. Select weekly closures explicitly. Use **Practice → Court & filing → Court holidays** to maintain closures and special working dates from the court calendar. The preview shows which open calculated deadlines would move. Confirm changes before saving.
+4. Review and save the task. The default advance alerts are seven, three and one day before the due date. Uncheck that option for standard timing. Configure Mac Calendar separately for delivery while Juriva is closed.
+5. In the case task register, choose **Recalculate deadline** to revise a calculation. The task stays linked to the case and records date changes. Reopening a completed calculation requires another review.
+
+See [Phase 13E-C verification](Phase%2013E-C%20verification.md) for assumptions, sources, coverage and limitations.
 
 Open a case and choose **Practice**. Court & filing checks cause lists, retrieves orders from supported public PDF links and records filing reviews. Clients brings together party matches, appointments and contact history. Client portal creates a standalone encrypted page and imports one reviewed reply. Time & fees records work, retainers, expenses and receipts, and prepares itemised invoices with user-entered GST. See [Phase 8 verification](Phase%208%20verification.md) for provider setup, scope and limits.
 

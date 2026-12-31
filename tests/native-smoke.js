@@ -397,6 +397,21 @@
       if((await storage.reminderSettings()).timing?.morning!=='08:25')throw Error('Diary timing missing')
       if((await vault('list',{space:'diary-desk-demo'})).length)throw Error('Diary preferences leaked to demo')
       await progress('Month diary and account-scoped reminder settings passed')
+      ;(await see('[data-practice="calculate"]')).click()
+      const dueForm=(await see('dialog[open] .deadline-fields')).closest('form')
+      const due=dueForm.elements
+      due.caseId.value=record.id
+      due.namedItem('title').value='Review order'
+      due.start.value='2032-02-29'
+      due.rule.value='124'
+      due.rule.dispatchEvent(new Event('change',{bubbles:true}))
+      if(due.reviewed.disabled||due.days.value!=='30')throw Error('Missing review rule')
+      due.reviewed.checked=true
+      dueForm.querySelector('[type=submit]').click()
+      await see('dialog:not([open])')
+      const reviewedDate=(await storage.allCases()).find(c=>c.id===record.id).register.tasks.find(t=>t.title==='Review order')
+      if(!reviewedDate?.limitation?.alerts||reviewedDate.date!=='2032-03-30')throw Error('Deadline persistence failed')
+      await progress('Reviewed leap-day limitation date and staged reminder preference saved')
       location.hash='moot'
       ;(await see('.moot [name=title]')).value='Fictional practice'
       document.querySelector('.moot [name=issues]').value='Fictional issue'
