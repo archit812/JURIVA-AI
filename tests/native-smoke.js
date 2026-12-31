@@ -631,6 +631,24 @@
       await see('form[data-op=connect]')
       if((await vault('connections',{op:'list'})).gmail)throw Error('Connection removal failed')
       await progress('Reviewed meeting, shared revision, audit, deletion guard and connector removal passed')
+      location.hash='calendar-sync/outlookCalendar'
+      ;(await see('.calendar-sync a[href="#connections//outlookCalendar"]')).click()
+      const outlookForm=await see('form[data-op=connect]')
+      if(document.querySelector('[data-service]').value!=='outlookCalendar')throw Error('Wrong calendar service')
+      outlookForm.elements.label.value='Offline calendar'
+      outlookForm.elements.accessToken.value='fictional-calendar-token'
+      outlookForm.elements.confirmed.checked=true
+      outlookForm.requestSubmit()
+      await see('form[data-op=identity]')
+      const calendarAccount=(await vault('connections',{op:'list'})).outlookCalendar
+      if(!calendarAccount||JSON.stringify(calendarAccount).includes('fictional-calendar-token'))throw Error('Calendar setup failed')
+      location.hash='calendar-sync/outlookCalendar'
+      await see('.calendar-sync [data-account] strong')
+      const calendarLink={service:'outlookCalendar',connection:calendarAccount.id}
+      const localCalendar=await vault('connections',{op:'diary_links',...calendarLink})
+      if(localCalendar.verified||localCalendar.rows.length||!document.querySelector('.calendar-sync [data-list]').hidden)throw Error('Unverified calendar was enabled')
+      await vault('connections',{op:'disconnect',...calendarLink,confirmed:true})
+      await progress('Offline calendar setup, identity gate and disconnection passed')
       }
       location.hash='case/'+record.id
       ;(await see('[data-action=archive]')).click()

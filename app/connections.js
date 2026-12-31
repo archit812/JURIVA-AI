@@ -5,7 +5,7 @@ import {options,confirmBox} from './firm.js'
 
 const providers={
   gmail:['Gmail','draft','gmail.compose'],outlook:['Outlook','draft','Mail.ReadWrite'],
-  calendar:['Google Calendar','schedule','calendar.events'],teams:['Microsoft Teams','schedule','OnlineMeetings.ReadWrite'],
+  calendar:['Google Calendar','schedule','calendar.events and openid email'],outlookCalendar:['Outlook Calendar','sync','Calendars.ReadWrite and User.Read'],teams:['Microsoft Teams','schedule','OnlineMeetings.ReadWrite'],
   zoom:['Zoom','schedule','meeting:write:meeting'],whatsapp:['WhatsApp Business','send','whatsapp_business_messaging'],
   drive:['Google Drive','upload','drive.file'],onedrive:['OneDrive','upload','Files.ReadWrite']
 }
@@ -24,7 +24,7 @@ export function compareCopies(localHash,remoteHash,baseline){
   if(localHash===baseline)return 'Cloud edits only'
   return 'Conflict · both copies changed'
 }
-export function mountConnections(host,cases,focused,copy){
+export function mountConnections(host,cases,focused,copy,initial){
   const connect=data=>vault('connections',data)
   host.innerHTML=`<h1>Connections</h1>
     <div role="status"></div><div class="connection-body">
@@ -72,8 +72,9 @@ export function mountConnections(host,cases,focused,copy){
       return
     }
     const [name,op,scope]=providers[p]
+    const calendar=p==='calendar'||p==='outlookCalendar'
     if(!account){
-      settings.innerHTML=`<p>Use an authorized ${esc(name)} access token with ${esc(scope)} permission. Juriva encrypts the token in this local account. When it expires, reconnect. No request is made during setup.</p>
+      settings.innerHTML=`<p>Use an authorized ${esc(name)} access token with ${esc(scope)} permission. Juriva encrypts the token in this local account. ${calendar?'Verify your account under Manage before syncing. Renew an expired token there to keep the event links.':'When it expires, reconnect.'} No request is made during setup.</p>
         <form data-op="connect" autocomplete="off"><label>Account label<input name="label" required maxlength="160" placeholder="Work account"></label>
         ${p==='whatsapp'?'<label>Business phone number ID<input name="phone" pattern="[0-9]{7,22}" required></label>':''}
         <label>Access token<input name="accessToken" type="password" required minlength="12" maxlength="12288" autocomplete="off" spellcheck="false"></label>
@@ -84,8 +85,13 @@ export function mountConnections(host,cases,focused,copy){
     settings.innerHTML=`<details><summary>${esc(name)} · ${esc(account.label)} · Manage</summary>
       <p>${account.account?'Last checked · '+esc(account.account)+' · '+esc(new Date(account.checked*1000).toLocaleString()):'Only the local label is known.'} Checking account identity needs ${profileScope} permission.</p>
       <form data-op="identity">${confirmBox('Ask '+name+' for the account identity without sending case text')}<button>Check account</button></form>
+      ${calendar&&account.account?`<form data-op="renew" autocomplete="off"><label>New token for this same account<input type="password" name="accessToken" required minlength="12" maxlength="12288" autocomplete="off"></label>${confirmBox('Verify the account and renew access while keeping event links')}<button>Renew calendar access</button></form>`:''}
       <p>Disconnecting removes this token and the local sync list. For full revocation, remove access in your provider account. Already submitted requests and remote copies remain.</p>
       <form data-op="disconnect">${confirmBox('Remove Juriva’s local access')}<button>Disconnect</button></form></details>`
+    if(calendar){
+      settings.innerHTML+=`<p><a class="cause-link" href="#calendar-sync/${p}">Calendar sync →</a> Compare and resolve diary changes. Use Manage → Check account first.</p>`
+      if(op==='sync')return
+    }
     const form=`<form data-op="${op}"><strong>${account.account?'Last checked account · '+esc(account.account):'Unverified label · '+esc(account.label)}</strong><p>${help[op]}</p>
       ${op==='draft'?'<label>Recipient<input type="email" required name="to"></label>':''}
       ${op==='send'?`<p>Sender ID · ${esc(account.phone)}</p><label>Recipient with country code, digits only<input name="to" pattern="[0-9]{7,15}" required></label>`:''}
@@ -132,6 +138,7 @@ export function mountConnections(host,cases,focused,copy){
     const form=e.target,op=form.dataset.op,p=service.value,account=accounts[p]
     const values=Object.fromEntries(new FormData(form))
     const data={...values,service:p,op,confirmed:values.confirmed==='on',connection:account?.id}
+    if(form.elements.accessToken)form.elements.accessToken.value=''
     const confirmation=form.querySelector('[name=confirmed]')
     if(confirmation)confirmation.checked=false
     run(async()=>{
@@ -147,7 +154,7 @@ export function mountConnections(host,cases,focused,copy){
         status.textContent=op==='connect'?'Stored locally. Provider access has not been tested.':'Local connection removed.'
         return
       }
-      if(op==='identity'){
+      if(op==='identity'||op==='renew'){
         const profile=await invoke('provider_action',{token:identity.token,data})
         Object.assign(account,profile)
         render()
@@ -206,6 +213,7 @@ export function mountConnections(host,cases,focused,copy){
       }
     })
   }
+  if(['calendar','outlookCalendar'].includes(initial))service.value=initial
   drafts()
   run(refresh)
 }

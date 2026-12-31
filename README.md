@@ -266,6 +266,15 @@ Choose **Review listing → View published page** to inspect a match. Confirm id
 
 The [Delhi High Court display board](https://delhihighcourt.nic.in/app/display-board) shows room and item information that can be delayed. Check directly with the court. [Phase 13E-E verification](Phase%2013E-E%20verification.md) covers source limits, refresh and expiry.
 
+### Google and Outlook Calendar sync
+
+1. Open **Court diary → Calendar sync** in the signed-in personal Mac workspace. Choose Google Calendar or Outlook Calendar. In **Connections**, save an authorized access token, then choose **Manage → Check account**. Check the address before continuing.
+2. Select **Link event** beside a hearing or open dated task. Check the date and time in IST. Juriva creates a private event titled **Juriva diary** on the primary calendar. Check who else can view your calendar. Cases excluded from search stay hidden unless you include private cases.
+3. Choose **Compare** for one event or **Compare linked events** for the visible list. Check the Juriva time, calendar time and last agreed time. If both sides changed, verify the correct date independently before choosing which time to keep. Calculated deadlines must be changed in the deadline calculator.
+4. Choose **Unlink** to retain both copies independently. If a request was interrupted, inspect the calendar before choosing **Recover link**. Renew expired access under **Manage** using a token for the same account.
+
+Comparison runs on request. Existing Mac Calendar alerts remain separate and can duplicate reminders. [Phase 13E-F verification](Phase%2013E-F%20verification.md) explains supported events, conflict handling and the remaining live checks.
+
 ### Limitation dates
 
 1. In **Court diary → Calculate deadline**, choose an active matter. Select a proceeding or enter a manual period in calendar days, working days, months or years. **Add limitation** still records a date directly.
@@ -353,13 +362,14 @@ Use **Refresh** to see changes. If two people edit a document, the second save i
 
 ### Connections · Phase 9C
 
-Open **Connections** in the personal desktop workspace. For an external service, use an authorized access token from the provider and a local account label. The Mac stores this credential encrypted under the Juriva account. **Manage → Check account** requests the account identity without a document. Check the returned address or phone before sending data. An identity check alone does not establish permission to write. Tokens are supplied manually. When they expire, disconnect and reconnect. **Disconnect** removes the local token and associated cloud file list. Revoke the provider grant separately in its own account settings.
+Open **Connections** in the personal desktop workspace. For an external service, use an authorized access token from the provider and a local account label. The Mac stores this credential encrypted under the Juriva account. **Manage → Check account** requests the account identity without a document. Check the returned address or phone before sending data. An identity check alone does not establish permission to write. Tokens are supplied manually. For verified calendar accounts, use **Renew calendar access** to keep existing links. For other expired tokens, disconnect and reconnect. **Disconnect** removes the local token and associated file or event links. Revoke the provider grant separately in its own account settings.
 
-| Service | Confirmed operation available | Token permission | Optional identity check |
+| Service | Confirmed operation available | Token permission | Identity check |
 | --- | --- | --- | --- |
 | Gmail | Save a draft in the mailbox | `gmail.compose` | `openid email` |
 | Outlook | Save a draft in the mailbox | `Mail.ReadWrite` | `User.Read` |
-| Google Calendar | Add an event to the primary calendar | `calendar.events` | `openid email` |
+| Google Calendar | Add an event or sync selected diary dates | `calendar.events` | `openid email` required for sync |
+| Outlook Calendar | Sync selected diary dates | `Calendars.ReadWrite` | `User.Read` required for sync |
 | Zoom | Schedule a meeting and return a join link | `meeting:write:meeting` | `user:read:user` |
 | Microsoft Teams | Create an online meeting and return a join link | `OnlineMeetings.ReadWrite` | `User.Read` |
 | WhatsApp Business | Send a text to an eligible recipient | `whatsapp_business_messaging` and phone number ID | `whatsapp_business_management` |

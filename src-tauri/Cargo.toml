@@ -11,6 +11,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tempfile = "3"
+time = { version = "0.3.55", features = ["formatting", "parsing", "macros"] }
 rusqlite = { version = "0.41.1", features = ["bundled", "fallible_uint"] }
 argon2 = "0.5"
 aes-gcm = "0.10"

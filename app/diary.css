@@ -53,3 +53,14 @@
 .desk .court-diary .days{gap:0;padding:0}
 .desk .diary-tools select option{background:#202126;color:#eee}
 .desk dialog [data-next-alert]{font-size:13px;line-height:1.5;color:#c2dbff;overflow-wrap:anywhere}
+@media screen{
+  .calendar-sync [data-halt][hidden]{display:none}
+  .calendar-sync .sync-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:14px}
+  .calendar-sync .sync-body{display:grid;gap:12px;padding:16px 18px}
+  .calendar-sync .cause-link[aria-current]{color:var(--text);background:var(--panel)}
+  .calendar-sync .cause-group{margin-top:16px}
+  .calendar-sync [data-list]>p{margin:14px 0;color:var(--muted)}
+  .desk .calendar-sync [role=status]{color:var(--text)}
+  .desk .calendar-sync [data-list][hidden]{display:none}
+  .desk .practice .desk-top:has(.diary-actions){flex-wrap:wrap;height:auto;padding-block:10px}
+}

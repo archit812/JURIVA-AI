@@ -4,6 +4,7 @@ import {monitorLists} from './court-feed.js'
 import {mountUpdates} from './court-updates.js'
 import {syncCalendar} from './practice-court.js'
 import {mountFirm} from './firm.js'
+import {mountCalendarSync} from './calendar-sync.js'
 import {mountConnections} from './connections.js'
 import {areaField,mountSpecialist,summary as areaSummary} from './specialist.js'
 import {mountVoice} from './voice.js'
@@ -481,6 +482,19 @@ function renderView(invoiceFilter) {
     if(id==='themes')readingStyle($('[data-reading]'))
     return
   }
+  if(desk.desktop&&personal()&&page==='calendar-sync'){
+    view='diary'
+    document.title='Juriva · Calendar sync'
+    $('#app').innerHTML=sidebar(null,'')+'<main class="practice cause-page calendar-sync no-print"></main>'
+    const host=$('.calendar-sync')
+    mountCalendarSync(host,id,()=>cases,modal,async previous=>{
+      window.dispatchEvent(new Event('juriva:saved'))
+      cases=await allCases()
+      const next=cases.find(c=>c.id===previous.id)
+      if(next)return syncCalendar(next,previous,notify)
+    })
+    return
+  }
   if(desk.desktop&&page==='court-updates'){
     view='diary'
     document.title='Juriva · Court updates'
@@ -529,7 +543,7 @@ function renderView(invoiceFilter) {
       if(host.isConnected)location.hash='#case/'+c.id+'/drafts'
       notify('Saved a new private draft')
     }
-    return (page==='firm'?mountFirm:mountConnections)(host,cases.filter(c=>!c.archived),focused,copy)
+    return (page==='firm'?mountFirm:mountConnections)(host,cases.filter(c=>!c.archived),focused,copy,source)
   }
   if(desk.desktop&&page==='voice'){
     view='voice'

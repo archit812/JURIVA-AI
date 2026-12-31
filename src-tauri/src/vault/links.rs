@@ -1,5 +1,6 @@
 //! Explicit, one-operation-at-a-time connectors. No arbitrary URL, header,
 //! method, key retrieval or automatic retry is exposed to the webview.
+mod calendar;
 use super::*;
 use reqwest::{Client, RequestBuilder};
 use ring::signature::{self, Ed25519KeyPair, KeyPair};
@@ -9,8 +10,16 @@ const UNKNOWN: &str = "No confirmation. Check the provider before retrying.";
 const INVALID: &str = "The signature or file does not match.";
 const GRAPH: &str = "https://graph.microsoft.com/v1.0/me";
 const DRIVE: &str = "https://www.googleapis.com";
-const SERVICES: [&str; 8] = [
-    "gmail", "outlook", "calendar", "teams", "zoom", "whatsapp", "drive", "onedrive",
+const SERVICES: [&str; 9] = [
+    "outlookCalendar",
+    "gmail",
+    "outlook",
+    "calendar",
+    "teams",
+    "zoom",
+    "whatsapp",
+    "drive",
+    "onedrive",
 ];
 pub(super) fn init(db: &Connection) -> Result<()> {
     db.execute_batch("CREATE TABLE IF NOT EXISTS connections(
@@ -116,6 +125,7 @@ fn metadata(db: &Connection, s: &Session, p: &str) -> Result<Option<Value>> {
 pub(super) fn manage(db: &Connection, s: &Session, d: &Value, t: u64) -> Result<Value> {
     match field(d, "op")? {
         "sign" | "verify" => return signed_file(db, s, d, t),
+        "diary_links" | "diary_unlink" => return calendar::manage(db, s, d),
         "list" => {
             let mut result = json!({});
             for p in SERVICES {
@@ -210,8 +220,8 @@ fn build(client: &Client, p: &str, d: &Value, config: &Value) -> Result<RequestB
         ("gmail" | "calendar" | "drive", "identity") => {
             client.get("https://openidconnect.googleapis.com/v1/userinfo")
         }
-        ("outlook" | "teams" | "onedrive", "identity") => {
-            client.get(format!("{GRAPH}?$select=mail,userPrincipalName"))
+        ("outlook" | "outlookCalendar" | "teams" | "onedrive", "identity") => {
+            client.get(format!("{GRAPH}?$select=mail,userPrincipalName,id"))
         }
         ("zoom", "identity") => client.get("https://api.zoom.us/v2/users/me"),
         ("whatsapp", "identity") => {
@@ -324,14 +334,21 @@ fn result(p: &str, d: &Value, body: &[u8]) -> Result<Value> {
     if d["op"] == "identity" {
         let account = match p {
             "whatsapp" => value["display_phone_number"].as_str(),
-            "outlook" | "teams" | "onedrive" => value["mail"]
+            "outlook" | "outlookCalendar" | "teams" | "onedrive" => value["mail"]
                 .as_str()
                 .or_else(|| value["userPrincipalName"].as_str()),
             _ => value["email"].as_str(),
         }
         .filter(|v| !v.is_empty() && v.len() <= 254 && !v.chars().any(char::is_control))
         .ok_or("The provider did not return an account. Check profile permissions.")?;
-        return Ok(json!({"account":account,"checked":now()}));
+        let subject = if p == "calendar" {
+            &value["sub"]
+        } else {
+            &value["id"]
+        };
+        return Ok(
+            json!({"account":account,"checked":now(),"subject":subject.as_str().filter(|x|x.len()<=256)}),
+        );
     }
     let rid = if p == "whatsapp" {
         &value["messages"][0]["id"]
@@ -412,6 +429,19 @@ async fn deliver(
     }
     Ok(v)
 }
+fn bind_calendar(latest: &mut Value, config: &Value, profile: &Value, data: &Value) -> Result<()> {
+    if latest["token"] != config["token"]
+        || profile["subject"].as_str().is_none_or(str::is_empty)
+        || (latest["subject"].is_string() && latest["subject"] != profile["subject"])
+    {
+        return Err("Account verification failed. Use the original calendar account.".into());
+    }
+    latest["subject"] = profile["subject"].clone();
+    if data["op"] == "renew" {
+        latest["token"] = data["accessToken"].clone();
+    }
+    Ok(())
+}
 #[tauri::command]
 pub async fn provider_action(
     vault: tauri::State<'_, Managed>,
@@ -435,7 +465,25 @@ pub async fn provider_action(
         .timeout(Duration::from_secs(25))
         .build()
         .map_err(|_| UNKNOWN)?;
-    let outcome = send(&client, p, &data, &config).await;
+    let op = field(&data, "op")?;
+    if op.starts_with("diary_") {
+        return calendar::sync(&vault, &client, &token, p, &data, &config).await;
+    }
+    let outcome = if op == "renew" {
+        if !calendar::supported(p) || !config["subject"].is_string() {
+            return Err(BAD.into());
+        }
+        let access = required(&data, "accessToken", 12288)?;
+        if access.len() < 12 || !access.bytes().all(|b| b.is_ascii_graphic()) {
+            return Err(BAD.into());
+        }
+        let auth = json!({"id":config["id"],"token":access});
+        let request =
+            json!({"connection":data["connection"],"confirmed":data["confirmed"],"op":"identity"});
+        send(&client, p, &request, &auth).await
+    } else {
+        send(&client, p, &data, &config).await
+    };
     let mut st = vault.0.lock().map_err(err)?;
     st.expire(now())?;
     let s = st
@@ -447,9 +495,11 @@ pub async fn provider_action(
     let mut latest = metadata(&tx, s, p)?
         .filter(|v| v["id"] == config["id"])
         .ok_or(UNKNOWN)?;
-    let op = field(&data, "op")?;
     if let Ok(ref v) = outcome {
-        if op == "identity" {
+        if matches!(op, "identity" | "renew") {
+            if calendar::supported(p) {
+                bind_calendar(&mut latest, &config, v, &data)?;
+            }
             latest["account"] = v["account"].clone();
             latest["checked"] = v["checked"].clone();
             save(&tx, s, p, latest.to_string().as_bytes())?;
@@ -467,7 +517,12 @@ pub async fn provider_action(
         backup::record(&tx, s, &format!("No confirmation for {p} {op}"));
     }
     tx.commit().map_err(err)?;
-    outcome
+    outcome.map(|mut v| {
+        if let Some(obj) = v.as_object_mut() {
+            obj.remove("subject");
+        }
+        v
+    })
 }
 
 #[cfg(test)]
