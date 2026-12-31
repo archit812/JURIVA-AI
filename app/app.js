@@ -42,6 +42,7 @@ import * as desk from './desk.js'
 import {openSearch} from './workspace-search.js'
 import * as hearingHome from './hearing-home.js'
 import * as practice from './practice.js'
+import {mountCauseList} from './cause-list.js'
 import {bindDiary,bindSlotWarning} from './diary.js'
 import {configureReminders,loadReminders} from './reminders.js'
 if (demoMode && !desk.desktop) startPreviews()
@@ -96,6 +97,26 @@ function save(c,additions,removals,completed,linked=[]){
     await syncCalendar(record,previous,notify)
     return record
   })
+}
+// One transaction for all reviewed cases. Calendar is an external side effect
+// and must never run if any revision in the batch has become stale.
+async function saveHearings(records){
+  if(busy)throw Error('Another save is in progress. Try again in a moment.')
+  const updates=new Map(records.map(c=>[c.id,c]))
+  if(!records.length||updates.size!==records.length||records.some(c=>c.archived||!Number.isInteger(c.revision)||c.revision<1)){
+    throw Error('Check the selected cases and reload the list.')
+  }
+  busy=true
+  try{
+    const previous=new Map(cases.map(c=>[c.id,c]))
+    await persist(records[0],[],[],undefined,records.slice(1))
+    cases=cases.map(c=>updates.has(c.id)?{...updates.get(c.id),revision:updates.get(c.id).revision+1,updated:Date.now()}:c)
+    let failed=0
+    for(const record of records){
+      if(await syncCalendar(record,previous.get(record.id),notify)===false)failed++
+    }
+    return {cases,failed}
+  }finally{busy=false}
 }
 function notify(message) {
   if (dialog.open) { $('#error').textContent = message; return }
@@ -457,6 +478,13 @@ function renderView(invoiceFilter) {
     if(id==='themes')readingStyle($('[data-reading]'))
     return
   }
+  if(desk.desktop&&page==='cause-list'){
+    view='diary'
+    document.title='Juriva · Daily cause list'
+    $('#app').innerHTML=sidebar(null,'')+'<main class="practice cause-page"></main>'
+    mountCauseList($('.cause-page'),cases,id,saveHearings)
+    return
+  }
   if(page==='plans'){
     view='plans'
     document.title='Juriva · Plans & usage'
@@ -727,9 +755,9 @@ function caseForm(c) {
     ${desk.desktop?areaField(c):''}
     <div class="pair">${field('date','Next hearing','date')}${field('time','Hearing time','time')}</div>
     <p data-slot="${esc(c?.id)}" role="status" hidden></p>
-    <details class="record-more" ${c?.team||c?.bench||c?.owner||c?.room||c?.purpose?'open':''}><summary>Courtroom, bench, lead &amp; team</summary>
+    <details class="record-more" ${c?.team||c?.bench||c?.owner||c?.room||c?.itemNumber||c?.purpose?'open':''}><summary>Courtroom, bench, lead &amp; team</summary>
       ${practiceTools.team(c,cases)}
-      ${pair(field('room','Courtroom'),field('bench','Bench'))}${pair(field('purpose','Purpose of hearing'),field('owner','Case lead'))}
+      ${pair(field('room','Courtroom'),field('bench','Bench'))}${field('itemNumber','Item number')}${pair(field('purpose','Purpose of hearing'),field('owner','Case lead'))}
     </details>
     ${c?'':'<label>Initial documents (optional)<input id="initial-files" type="file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg" multiple></label>'}
     <label class="row"><input type="checkbox" name="aiDisabled" ${c?.aiDisabled?'checked':''}>Disable online AI and Live for this case</label>
@@ -1131,7 +1159,12 @@ document.addEventListener('keydown',e=>{
   if(desk.desktop)findWorkspace()
   else $('#search').focus()
 })
-window.addEventListener('hashchange',()=>{
+window.addEventListener('hashchange',event=>{
+  const list=$('.cause-page')
+  if(list?.canLeave&&!list.canLeave()){
+    history.replaceState(null,'',event.oldURL)
+    return
+  }
   render()
   // In a narrow desktop preview, the case header can fill most of the window.
   if (!desk.desktop && view==='case' && route()[2] && panel!=='overview' && matchMedia('(max-width:730px)').matches) {

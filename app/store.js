@@ -78,7 +78,7 @@ export async function save(record, additions = [], removals = [], completed, lin
       const row=cases.get(related.id)
       row.onsuccess=()=>{
         if(!row.result||row.result.expiresAt||row.result.archived||row.result.revision!==related.revision){
-          error=new Error('A linked case changed. Reload before updating this contact.')
+          error=new Error('A linked case changed. Copy your edits, then reload.')
           tx.abort()
           return
         }

@@ -73,12 +73,12 @@ export function bindOutcome(c,row,form){
 export function recordOutcome(c,row,data){
   const next=nextListing(c,data,!!row.id)
   if(!row.id&&!data.keepListing){
-    if(!next.date&&[next.time,next.bench,next.room,next.purpose].some(Boolean))throw Error('Enter the next hearing date or clear the next listing.')
+    if(!next.date&&[next.time,next.bench,next.room,next.purpose,next.itemNumber].some(Boolean))throw Error('Enter the next hearing date or clear the next listing.')
     if(next.date&&next.date<data.date)throw Error('The next hearing cannot precede this hearing.')
     if(next.date===data.date&&next.time&&data.time&&next.time<=data.time)throw Error('Choose a later time for a same-day hearing.')
   }
   const {title,date,time,room,bench,purpose,detail,source,page}=data
-  const entry={...row,title,date,time,room,bench,purpose,detail,source,page,id:row.id||crypto.randomUUID(),updated:Date.now()}
+  const entry={...row,itemNumber:data.itemNumber||"",title,date,time,room,bench,purpose,detail,source,page,id:row.id||crypto.randomUUID(),updated:Date.now()}
   const duplicate=items(c,'hearings').find(h=>h.id!==row.id&&h.date===date&&normalized(h.title)===normalized(title)&&(!time||!h.time||h.time===time))
   if(duplicate)throw Error('This hearing outcome is already recorded. Edit that hearing to make changes or add a fee.')
   const updated=change({...c,...next},'hearings',entry)

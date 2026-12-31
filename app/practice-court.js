@@ -40,6 +40,7 @@ export async function syncCalendar(c,previous,notify){
   }catch(e){
     errors.set(c.id,e.message)
     setTimeout(()=>notify('Case saved. Calendar may be out of date. Retry in Practice.'),600)
+    return false
   }
 }
 export function matchLines(c,text){
@@ -148,7 +149,7 @@ export async function courtAction(key,id,{c,modal,save,host,required}){
       if(!host.isConnected)return
       modal('Review listing',`<pre class="work-preview">${esc(matches.join('\n'))}</pre><p>Current · ${esc(scheduleText(c))}</p>`+
         pair(required('date','Proposed date',data.date,'date'),field('time','Time','','time'))+
-        field('bench','Bench')+field('room','Room')+field('purpose','Purpose')+
+        field('bench','Bench')+field('room','Room')+field('itemNumber','Item number')+field('purpose','Purpose')+
         '<label class="row"><input type="checkbox" name="checked" required>I verified the case and date. Blank listing fields will be cleared.</label>','Update listing',({checked,...next})=>save({...c,...next}))
     })
   }

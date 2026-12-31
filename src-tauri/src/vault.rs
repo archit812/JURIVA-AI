@@ -1571,6 +1571,33 @@ mod tests {
         assert_eq!(st.dispatch("list", &data, T).unwrap(), json!([]))
     }
     #[test]
+    fn hearing_batch_rolls_back_on_stale_linked_case() {
+        let vault = fixture();
+        let mut st = vault.0.lock().unwrap();
+        let mut data = doc(&signup(&mut st, "alice"));
+        data["linked"] = json!([{"id":"two","title":"Second","archived":false}]);
+        st.dispatch("save", &data, T).unwrap();
+        let before = st.dispatch("list", &data, T).unwrap();
+        data["additions"] = json!([]);
+        data["record"]["revision"] = json!(1);
+        data["linked"][0]["revision"] = json!(2);
+        let updated = json!({"hearings":[{"id":"h","title":"Adjourned","date":"2028-02-29","itemNumber":"12A"}]});
+        data["record"]["docs"] = json!([]);
+        data["linked"][0]["docs"] = json!([]);
+        data["record"]["register"] = updated.clone();
+        data["linked"][0]["register"] = updated;
+        assert_eq!(st.dispatch("save", &data, T).unwrap_err(), STALE);
+        assert_eq!(st.dispatch("list", &data, T).unwrap(), before);
+        data["linked"][0]["revision"] = json!(1);
+        st.dispatch("save", &data, T).unwrap();
+        let after = st.dispatch("list", &data, T).unwrap();
+        assert_eq!(after.as_array().unwrap().len(), 2);
+        for record in after.as_array().unwrap() {
+            assert_eq!(record["revision"], 2);
+            assert_eq!(record["register"]["hearings"][0]["itemNumber"], "12A");
+        }
+    }
+    #[test]
     fn isolated_records_and_atomic_edits() {
         let vault = fixture();
         let mut st = vault.0.lock().unwrap();

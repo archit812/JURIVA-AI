@@ -6,7 +6,7 @@ async function main(){
   const browser=await chromium.launch(process.env.PLAYWRIGHT_BROWSERS_PATH?{}:{channel:'chrome'})
   const p=await browser.newPage({viewport:{width:960,height:720},reducedMotion:'reduce'})
   const errors=[],calendar=[],drafts=[]
-  let confirmed=false,permission=false,charge
+  let confirmed=false,permission=false,charge,second,denyBatch=false
   let c={id:'fiction',title:'Buyer v. Supplier',number:'CS 10/2027',date:'2032-03-10',docs:[],notes:[],drafts:[],research:[],chat:[],
     register:{people:[{id:'party',title:'Fictional buyer',role:'Client',phone:'+91 99999 99999'}]},
     invoices:[{id:'inv',title:'Hearing',paise:150000,paid:false,due:'2032-03-10'}]}
@@ -26,12 +26,17 @@ async function main(){
     await p.exposeFunction('fixture',async(cmd,v)=>{
       if(cmd==='account'){
         if(v.action==='status')return {token:'demo',email:'test@example.test'}
-        if(v.action==='list')return [c]
-        if(v.action==='save'){c=v.data.record;return}
+        if(v.action==='list')return second?[c,second]:[c]
+        if(v.action==='save'){
+          if(denyBatch)throw Error('Stale case')
+          if(v.data.linked?.length)second=v.data.linked[0]
+          c=v.data.record
+          return
+        }
         return []
       }
       if(cmd==='sync_calendar'){
-        if(!permission)throw Error('Permission denied')
+        if(!permission||v.cid==='other')throw Error('Permission denied')
         calendar.push(v.events)
       }else if(cmd==='court_pdf')return [37,80,68,70,45]
       else if(cmd==='case_pages')return [{text:'CS 10/2027 Room 2'}]
@@ -131,6 +136,30 @@ async function main(){
     assert.equal(charge.amount,150000)
     assert.equal(c.invoices[0].paid,true)
     assert(!JSON.stringify(c).includes('fixture-'))
+    c={...c,calendarEnabled:true,revision:10,itemNumber:'1'}
+    second={...c,id:'other',title:'Another listing',itemNumber:'2'}
+    await p.reload()
+    await p.waitForSelector('main')
+    await p.goto(base+'/?ui=desk#cause-list/'+c.date)
+    await p.click('[data-edit]')
+    for(const form of await p.locator('.cause-edit').all()){
+      await form.locator('select').selectOption('Adjourned')
+      await form.locator('[data-offset="7"]').click()
+    }
+    const before=calendar.length
+    await p.click('[data-review]')
+    denyBatch=true
+    await p.click('[data-review]')
+    await p.getByText(/No hearings saved/).waitFor()
+    assert.equal(calendar.length,before)
+    denyBatch=false
+    await p.click('[data-review]')
+    await p.getByText(/2 hearings saved.*Calendar sync failed for 1 case/).waitFor()
+    assert.equal(calendar.length,before+1)
+    assert.equal(c.date,'2032-03-27')
+    assert.equal(second.date,c.date)
+    assert.deepEqual(calendar.at(-1).hearing.alarms,[Date.parse('2032-03-26T18:00+05:30'),Date.parse('2032-03-27T07:30+05:30')])
+    assert.deepEqual(calendar.at(-1)[slot].alarms,expectedAlarms([24,28,30]))
     assert.deepEqual(errors,[])
     console.log('Simulated Calendar permission, rescheduling, court PDF, WhatsApp draft, gateway refusal and reconciliation passed at 4 window widths')
   }catch(e){console.error(errors,p.url(),(await p.innerText('body')).slice(-500));throw e}

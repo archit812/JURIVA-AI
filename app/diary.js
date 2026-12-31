@@ -47,7 +47,7 @@ const weekday=d=>calendarTitle(d,{weekday:'short',day:'numeric'})
 function card({kind,c,item,time,clash},compact=false){
   const task=kind==='task',history=kind==='history'
   const href=task?link(c,'tasks'):history?link(c,'hearings'):'#case/'+c.id
-  const detail=task?c.title:[history&&item.title,c.court,item.room&&'Room '+item.room,item.bench,item.purpose].filter(Boolean).join(' · ')
+  const detail=task?c.title:[history&&item.title,c.court,item.room&&'Room '+item.room,item.bench,item.itemNumber&&"Item "+item.itemNumber,item.purpose].filter(Boolean).join(' · ')
   const label=task?item.category||'Task':history?'Recorded':'Hearing'
   return `<a class="${kind}${task?' due-event':''}" href="${esc(href)}">
     <em>${esc(time||'All day')} · ${esc(label)}</em><span>${esc(task?item.title:c.title)}</span>
@@ -103,6 +103,7 @@ export function diary(cases){
   return `<section class="block court-diary" data-view="${mode}">
     <div class="diary-tools"><div class="diary-modes" role="group" aria-label="Diary view">
     ${['Day','Week','Month','Agenda'].map(m=>`<button type="button" data-mode="${m}" aria-pressed="${mode===m}">${m}</button>`).join('')}</div>
+    <a class="cause-link" href="#cause-list/${anchor}">Daily cause list →</a>
     <select aria-label="Filter diary" data-filter>${Object.entries(filters).map(([key,text])=>`<option value="${key}" ${filter===key?'selected':''}>${text}</option>`).join('')}</select></div>
     <div class="diary-tools"><h2 aria-live="polite">${period}</h2><div class="diary-jump">
       <input type="date" aria-label="Go to date" min="1001-01-01" max="9998-12-31" value="${anchor}">
@@ -151,6 +152,16 @@ export function bindSlotWarning(form,cases){
   const warning=form.querySelector('[data-slot]')
   if(!warning)return
   const fields=form.elements
+  // Item numbers belong to the dated list. Don't silently reuse the old
+  // number when rescheduling via Edit case or Schedule hearing.
+  if(!fields.next_date&&fields.itemNumber?.value){
+    const original=fields.date.value,item=fields.itemNumber
+    let edited=false
+    item.addEventListener('input',()=>{edited=true})
+    fields.date.addEventListener('change',()=>{
+      if(!edited)item.value=fields.date.value===original?item.defaultValue:''
+    })
+  }
   function check(){
     const date=(fields.next_date||fields.date).value,time=(fields.next_time||fields.time).value
     const count=date&&time&&!fields.keepListing?.checked?

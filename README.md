@@ -249,6 +249,15 @@ A conflict means two or more active listings have the same date and start time. 
 
 On a signed-in Mac, use **Case → Practice → Court & filing → Sync with Calendar** to choose a separate alert schedule for that case. Your default calendar may be shared. Check permissions, event times and alarm delivery in Calendar. See [Phase 13E verification](Phase%2013E%20verification.md) for limits and checks.
 
+### Daily cause list and hearing updates
+
+1. Choose **Court diary → Daily cause list** to open the diary’s selected date. Choose **Today**, **Tomorrow** or another date. Filter courts or group by case lead. Select any matter to open its file. Enter the item number in **Edit case** or **Schedule hearing**.
+2. Check the list against the official court listing. Juriva builds this sheet from active cases on this device. **Print / Save PDF** includes only outstanding hearings in the selected courts. Cases excluded from global search stay out unless you explicitly include private cases. Check the recipient and destination before sharing.
+3. Choose **Update hearings**. Enter outcomes for the matters you handled. Use the shortcuts to count 1, 7 or 30 calendar days from the listed hearing. Enter the next listing details, or select **No next date** to clear the listing. Leave the other rows untouched.
+4. Choose **Review updates**. Check the changes and any new conflicts, then save below the last case. A stale case blocks the entire batch. Copy your edits before reloading. If Calendar reports a failure after saving, retry sync from **Practice → Court & filing** on the affected case.
+
+See [Phase 13E-D verification](Phase%2013E-D%20verification.md) for data handling, test coverage and limitations.
+
 ### Limitation dates
 
 1. In **Court diary → Calculate deadline**, choose an active matter. Select a proceeding or enter a manual period in calendar days, working days, months or years. **Add limitation** still records a date directly.

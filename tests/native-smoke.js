@@ -487,6 +487,19 @@
       if(!blocked)throw Error('Duplicate hearing mail was not blocked')
       await progress('hearing fee, draft scope and repeat delivery protection passed')
       await vault('mail_remove')
+      location.hash='cause-list/2032-03-08'
+      ;(await see('.cause-page [data-edit]')).click()
+      const causeForm=(await see('.cause-edit a[href="#case/'+record.id+'"]')).closest('form')
+      causeForm.elements.namedItem('title').value='Adjourned'
+      causeForm.querySelector('[data-offset="7"]').click()
+      causeForm.elements.next_itemNumber.value='14A'
+      document.querySelector('[data-review]').click()
+      await see('.cause-review')
+      document.querySelector('[data-review]').click()
+      await see('.cause-page [role=status]:not(:empty)')
+      const relisted=(await storage.allCases()).find(c=>c.id===record.id)
+      if(relisted.date!=='2032-03-15'||relisted.itemNumber!=='14A'||relisted.register.hearings[0].date!=='2032-03-08'||relisted.register.hearings[1].id!==hearing.id)throw Error('Cause list relisting failed')
+      await progress('Daily cause list review, next item and outcome history saved')
       location.hash='practice/'+record.id+'/finance'
       ;(await see('[data-work=collect]')).click()
       ;(await see('dialog[open] [name=amount]')).value='850.25'

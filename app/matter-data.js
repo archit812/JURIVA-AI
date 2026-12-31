@@ -27,9 +27,9 @@ export const ordered=(c,key)=>{
   if(key==='exhibits')return rows.sort((a,b)=>a.number.localeCompare(b.number,undefined,{numeric:true}))
   return rows
 }
-export const listingKeys=['date','time','bench','room','purpose']
+export const listingKeys=['date','time','bench','room','purpose','itemNumber']
 export const listing=c=>Object.fromEntries(listingKeys.map(k=>[k,c[k]||'']))
-export const scheduleText=c=>[dateLabel(c.date),c.time,c.room&&'Courtroom '+c.room,c.bench,c.purpose].filter(Boolean).join(' · ')
+export const scheduleText=c=>[dateLabel(c.date),c.time,c.room&&'Courtroom '+c.room,c.bench,c.itemNumber&&"Item "+c.itemNumber,c.purpose].filter(Boolean).join(' · ')
 export function change(c,key,item,remove=false){
   const all=items(c,key)
   const rows=remove?all.filter(r=>r.id!==item.id):all.some(r=>r.id===item.id)?all.map(r=>r.id===item.id?item:r):[item,...all]
