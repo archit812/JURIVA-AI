@@ -113,7 +113,9 @@ export function wordFile(root,page){
 }
 
 export async function saveWord(root,page,title,tracked){
-  const file=wordFile(root,page)
+  return saveWordFile(wordFile(root,page),title,tracked)
+}
+export async function saveWordFile(file,title,tracked){
   const name=(title.trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').slice(0,60)||'Draft')+(tracked?' - tracked':'')+'.docx'
   if(native)return exportCopy(file,name)
   const link=document.createElement('a')

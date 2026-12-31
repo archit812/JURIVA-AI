@@ -82,6 +82,11 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
             with ZipFile(Path(d) / "Revised fictional draft.docx") as archive:
                 assert archive.testzip() is None
                 assert b"A fictional unsaved draft" in archive.read("word/document.xml")
+            with ZipFile(Path(d) / "Fictional terms - tracked.docx") as archive:
+                assert archive.testzip() is None
+                xml = archive.read("word/document.xml")
+                assert b"delText" in xml and b">10<" in xml and b">30<" in xml
+                assert b"Fictional header" in archive.read("word/header.xml")
             memorial = PdfReader(Path(d) / "Fictional practice.pdf")
             written = " ".join(" ".join(p.extract_text().split()) for p in memorial.pages)
             assert "Fictional issue" in written and "Excluded bench question" not in written

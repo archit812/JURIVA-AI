@@ -2,7 +2,9 @@ import {esc} from './desk-text.js'
 import {layout,needsReview} from './document-engine.js'
 import {books,findings,clauses} from './contract-review.js'
 import {languages,glossary,drift,translateRow} from './translation.js'
-import {saveWord} from './studio-export.js'
+import {saveWord,saveWordFile} from './studio-export.js'
+import {wordSource,revisedWord} from './contract-word.js'
+import {mountAssist} from './contract-assist.js'
 
 const options=items=>items.map(v=>`<option>${esc(v)}</option>`).join('')
 const certification='For review only. This is not a certified translation.'
@@ -76,6 +78,7 @@ export function mountWork(host,c,kind,write){
         <label>From this case<select id="work-source"><option value="">Paste text</option>
         ${choices.map((s,i)=>`<option value="${i}">${esc(s.name)}</option>`).join('')}</select></label>
         <textarea id="work-paste" rows="12" placeholder="Paste text here. Each line becomes a paragraph." maxlength="90001" aria-label="Source text"></textarea>
+        <label class="work-check" id="word-mode" hidden><input type="checkbox" id="word-text">Use extracted text only and discard Word formatting</label>
         <p id="source-note">The original stays unchanged. <a href="#case/${esc(c.id)}/documents">Add a file to this case</a></p>
       </section><section><h2>${contract?'Review settings':'Language settings'}</h2>
       ${contract?`<label>Playbook<select id="work-book">${options(Object.keys(books))}</select></label>
@@ -90,7 +93,12 @@ export function mountWork(host,c,kind,write){
       <button class="primary" id="work-start">${contract?'Check clauses':'Prepare translation'}</button>
       </section></div>`
     const picker=$('#work-source')
-    picker.onchange=()=>{$('#work-paste').hidden=picker.value!==''}
+    const useWord=()=>contract&&/\.docx$/i.test(choices[picker.value]?.doc?.name||'')
+    picker.onchange=()=>{
+      $('#work-paste').hidden=picker.value!==''
+      $('#word-mode').hidden=!useWord()
+      $('#word-text').checked=false
+    }
     if(contract){
       const select=$('#work-book')
       select.onchange=()=>{$('#work-side').innerHTML=options(books[select.value].slice(0,2))}
@@ -101,11 +109,16 @@ export function mountWork(host,c,kind,write){
       body.inert=true
       try{
         const item=picker.value===''?null:choices[picker.value]
-        const pages=item?.doc?await layout(c,item.doc):[{text:item?.text??$('#work-paste').value}]
+        const base={name:item?.name||'Pasted text',reviewer:''}
+        if(useWord()&&!$('#word-text').checked){
+          Object.assign(base,await wordSource(c,item.doc.id))
+        }else{
+          const pages=item?.doc?await layout(c,item.doc):[{text:item?.text??$('#work-paste').value}]
+          if(item?.doc&&pages.some(needsReview))throw Error('Check unclear or empty pages in Documents before review, or paste verified text.')
+          base.rows=split(pages)
+        }
         if(!host.isConnected)return
-        if(item?.doc&&pages.some(needsReview))throw Error('Check unclear or empty pages in Documents before review, or paste verified text.')
-        const rows=split(pages)
-        const base={name:item?.name||'Pasted text',reviewer:'',rows}
+        const {rows}=base
         if(contract){
           const days=$('#work-days').valueAsNumber
           if(!Number.isInteger(days)||days<1||days>3650)throw Error('Choose a whole number of days from 1 to 3,650.')
@@ -122,10 +135,12 @@ export function mountWork(host,c,kind,write){
       finally{body.inert=false}
     }
   }
-  function show(){
+  function show(active){
     message('')
     if(contract){
       work.pending??={}
+      work.manual??=[]
+      work.assessments??={}
       queue=findings(work)
     }
     const description=contract?work.book+' · '+books[work.book][work.side]+' · '+work.days+' days':work.from+' → '+work.to+' · '+work.tone
@@ -133,7 +148,9 @@ export function mountWork(host,c,kind,write){
       <div id="review-content"></div>
       <div class="work-bar work-actions"><label>Reviewer<input id="work-reviewer" maxlength="80" value="${esc(work.reviewer)}" placeholder="Your name"></label>
       <button id="work-save">Save progress</button><button id="work-draft">Save as new draft</button>
+      ${work.word?'<button id="work-clean">Clean Word</button>':''}
       <button class="primary" id="work-word">${contract?'Tracked Word':'Bilingual Word'}</button></div>
+      ${work.word?'<p class="warning">Both Word files retain original package data, including metadata and headers. Clean Word applies changes without revision marks. Check the entire copy before sharing.</p>':''}
       <p>${contract?'Export includes proposed changes as Word revisions. The new text draft includes your changes directly.':'Check both columns against the original. '+certification} Save progress before leaving. One saved review per tool per case.</p>`
     $('#work-new').onclick=()=>{
       if(dirty&&!confirm('Discard unsaved review changes?'))return
@@ -143,7 +160,8 @@ export function mountWork(host,c,kind,write){
     }
     $('#work-reviewer').oninput=e=>{work.reviewer=e.target.value.trim();dirty=true;message('');progress()}
     for(const action of ['save','draft','word'])$('#work-'+action).onclick=()=>finish(action)
-    if(contract)reviewContract()
+    if(work.word)$('#work-clean').onclick=()=>finish('clean')
+    if(contract)reviewContract(active)
     else reviewTranslation()
     progress()
   }
@@ -158,13 +176,14 @@ export function mountWork(host,c,kind,write){
     }
     $('#work-progress').textContent=`${count} of ${total} reviewed`
     const blocked=count!==total||!work.reviewer||!!controller||saving
+    if(work.word)$('#work-clean').disabled=blocked
     $('#work-word').disabled=$('#work-draft').disabled=blocked
     $('#work-new').disabled=$('#work-save').disabled=!!controller||saving
   }
 
   async function finish(action){
     if(saving||controller||!host.isConnected)return
-    if(action!=='word'&&c[field]&&c[field].id!==work.id&&!confirm('Replace the saved review for this tool? Existing drafts are kept.'))return
+    if(!['clean','word'].includes(action)&&c[field]&&c[field].id!==work.id&&!confirm('Replace the saved review for this tool? Existing drafts are kept.'))return
     saving=true
     body.inert=true
     try{
@@ -173,6 +192,12 @@ export function mountWork(host,c,kind,write){
         if(pending||!work.reviewer)throw Error('Finish the review and enter your name first.')
       }
       const title=contract?work.book+' · reviewed terms':work.from+' – '+work.to+' · translation'
+      if(work.word&&['clean','word'].includes(action)){
+        const tracked=action==='word'
+        const file=await revisedWord(c,work,tracked)
+        if(host.isConnected&&await saveWordFile(file,title,tracked))message('Word copy exported using the original layout. Verify formatting and metadata before sharing.')
+        return
+      }
       if(action==='word'){
         const page={spacing:1.15,margin:'normal',header:title,footer:contract?'Proposed terms · '+work.reviewer:certification,numbers:true}
         if(await saveWord(output(work,contract).root,page,title,contract))message('Word copy exported. Save progress to keep the review in this case.')
@@ -192,7 +217,7 @@ export function mountWork(host,c,kind,write){
     finally{saving=false;body.inert=false;progress()}
   }
 
-  function reviewContract(){
+  function reviewContract(active){
     const items=queue
     const totals=[0,1,2].map(priority=>items.filter(it=>it.priority===priority).length)
     const unresolved=it=>!work.decisions[it.key]||Object.hasOwn(work.pending,it.key)
@@ -203,14 +228,16 @@ export function mountWork(host,c,kind,write){
       <section><h2>Original · ${work.rows.length} paragraphs</h2>
         <div class="work-bar"><label><input type="search" id="work-search" placeholder="Find a clause or phrase" aria-label="Find in source"></label>
         <button id="work-next">Next match</button><small id="work-matches"></small></div>
-        <div class="clause-list">${work.rows.map((r,i)=>`<div id="clause-${i}"><small>`+(i+1)+` · Page ${esc(r.page)}</small><div>${esc(r.text)}</div></div>`).join('')}</div></section>
-      <section><h2>Review queue</h2><div id="work-queue"></div><div id="work-edit"></div></section>
+        <div class="clause-list">${work.rows.map((r,i)=>`<div id="clause-${i}"><button class="pick-clause" data-paragraph="${i}">${i+1} · ${work.word?r.cell?'Table cell':'Body':'Page '+esc(r.page)} · Review</button><div>${esc(r.text)}</div></div>`).join('')}</div></section>
+      <section><h2>Review queue</h2>
+        <div id="score-order" class="work-bar" hidden><span></span><button id="score-sort" aria-pressed="false">Highest AI score first</button></div>
+        <div id="work-queue"></div><div id="work-edit"></div></section>
       </div><details><summary>Decision history · last 100</summary><ol id="work-history"></ol></details>`
     $('#work-switch').onclick=()=>{
-      const {decisions,pending,history,reviewer}=work
+      const {decisions,pending,history,reviewer,manual,assessments}=work
       const other=work.other||{decisions:{},pending:{},history:[],reviewer:''}
-      work={...work,decisions:other.decisions,pending:other.pending,history:other.history,
-        reviewer:other.reviewer,side:1-work.side,other:{decisions,pending,history,reviewer}}
+      work={...work,manual:other.manual,assessments:other.assessments,decisions:other.decisions,pending:other.pending,history:other.history,
+        reviewer:other.reviewer,side:1-work.side,other:{decisions,pending,history,reviewer,manual,assessments}}
       dirty=true
       show()
       message('Reviewing as '+books[work.book][work.side]+'. Decisions are separate for each side.')
@@ -222,6 +249,17 @@ export function mountWork(host,c,kind,write){
       if(el){
         el.classList.add('current')
         list.scrollTop+=el.getBoundingClientRect().top-list.getBoundingClientRect().top
+      }
+    }
+    $('.clause-list').onclick=event=>{
+      const button=event.target.closest('[data-paragraph]')
+      if(!button||controller)return
+      const index=Number(button.dataset.paragraph),item=items.find(it=>it.index===index)
+      if(item)open(item)
+      else{
+        work.manual.push(index)
+        dirty=true
+        show('p'+index)
       }
     }
     let matches=[],cursor=0
@@ -239,16 +277,36 @@ export function mountWork(host,c,kind,write){
     }
     $('#work-next').onclick=()=>{cursor=(cursor+1)%matches.length;locate()}
     locate()
+    const byScore=$('#score-sort')
+    const score=it=>work.assessments[it.key]?.score||0
+    const ranked=()=>byScore.getAttribute('aria-pressed')==='true'?[...items].sort((a,b)=>score(b)-score(a)):items
+    let selected
+    byScore.onclick=()=>{
+      byScore.setAttribute('aria-pressed',String(byScore.getAttribute('aria-pressed')!=='true'))
+      const sorted=ranked()
+      open(sorted.find(unresolved)||sorted[0])
+    }
+    $('#work-queue').onclick=e=>{
+      const target=e.target.closest('[data-finding]')
+      if(target&&!controller)open(selected[Number(target.dataset.finding)])
+    }
     function open(item){
+      selected=ranked()
+      const scored=selected.filter(score)
+      $('#score-order').hidden=!scored.length
+      $('#score-order span').textContent=scored.length+' of '+items.length+' scored · '+scored.filter(it=>score(it)>=4).length+' rated 4–5'
       search.value=''
       search.oninput()
       const {key,index,priority,hints}=item
       const old=work.decisions[key]
-      $('#work-queue').innerHTML=items.map((it,i)=>`<button aria-pressed="${it===item}" data-finding="${i}">${unresolved(it)?'':'✓ '}${esc(it.label)}</button>`).join('')
-      $('#work-queue').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>open(items[i]))
+      $('#work-queue').innerHTML=selected.map((it,i)=>`<button aria-pressed="${it===item}" data-finding="${i}">${unresolved(it)?'':'✓ '}${esc(it.label)}${work.assessments[it.key]?' · AI '+esc(work.assessments[it.key].score)+'/5':''}</button>`).join('')
+      const row=$('#work-queue [aria-pressed=true]'),list=$('#work-queue')
+      const offset=row.getBoundingClientRect().top-list.getBoundingClientRect().top
+      if(offset<0||offset+row.offsetHeight>list.clientHeight)list.scrollTop+=offset
       $('#work-edit').innerHTML=`<h3>${['Priority check','Possible omission','Check wording'][priority]} · ${esc(item.label)}</h3>
         ${hints.map(t=>`<p>${esc(t)}</p>`).join('')}
-        ${item.suggestion?'<button id="work-suggest">Preview '+esc(work.days)+'-day notice</button>':''}
+        <div id="work-assist"></div>
+        ${item.suggestion&&!work.rows[index]?.locked?'<button id="work-suggest">Preview '+esc(work.days)+'-day notice</button>':''}
         <label>${index<0?'New clause at the end':'Proposed replacement · paragraph '+(index+1)}<textarea id="work-edit-text" rows="5" maxlength="30000"></textarea></label>
         <div class="work-bar"><button id="work-keep">${index<0?'Dismiss':'Keep original'}</button><button id="work-change">${index<0?'Add clause':'Use revision'}</button></div>
         <p>${old?.action==='change'?'Revision selected':old?'No change selected':'Choose an action to record this decision.'}</p>`
@@ -267,7 +325,39 @@ export function mountWork(host,c,kind,write){
         message('')
         progress()
       }
-      if(item.suggestion)$('#work-suggest').onclick=()=>{
+      if(work.rows[index]?.locked){
+        box.readOnly=true
+        $('#work-change').disabled=true
+        $('#work-edit p:last-child').textContent='Special Word elements are read-only. Keep the original or start a text-only review.'
+      }
+      mountAssist($('#work-assist'),c,work,item,{
+        start(){
+          if(controller||saving)return
+          controller=new AbortController()
+          for(const el of host.querySelectorAll('#work-switch,.clause-list,#score-order,#work-queue,#work-edit> :not(#work-assist)'))el.inert=true
+          progress()
+          return controller
+        },
+        done(job,assessment){
+          if(controller!==job||!host.isConnected)return
+          controller=null
+          for(const el of host.querySelectorAll('#work-switch,.clause-list,#score-order,#work-queue,#work-edit> :not(#work-assist)'))el.inert=false
+          if(assessment){
+            work.assessments[key]=assessment
+            dirty=true
+            open(item)
+          }
+          progress()
+        },
+        preview(value){
+          if(controller)return
+          if(Object.hasOwn(work.pending,key)&&!confirm('Replace your unconfirmed wording with the suggested edit?'))return
+          box.value=value
+          box.oninput()
+          box.focus()
+        }
+      })
+      if($('#work-suggest'))$('#work-suggest').onclick=()=>{
         search.value=''
         search.oninput()
         jump(index)
@@ -276,8 +366,9 @@ export function mountWork(host,c,kind,write){
         box.focus()
       }
       const decide=action=>{
-        const value=box.value.trim()
-        if(action==='change'&&(!value||value===work.rows[index]?.text.trim()))return message('Enter new wording first.',true)
+        const value=work.word?box.value:box.value.trim()
+        if(action==='change'&&work.word&&/[\r\n\t]/.test(value))return message('Keep the Word revision on one line.',true)
+        if(action==='change'&&(!value.trim()||value.trim()===work.rows[index]?.text.trim()))return message('Enter new wording first.',true)
         message('')
         const decision=action==='change'?{action,value}:{action}
         delete work.pending[key]
@@ -285,14 +376,14 @@ export function mountWork(host,c,kind,write){
         work.history.unshift({at:Date.now(),label:item.label,...decision})
         work.history.length=Math.min(work.history.length,100)
         dirty=true
-        open(items.find(unresolved)||item)
+        open(selected.find(unresolved)||item)
         progress()
       }
       $('#work-keep').onclick=()=>decide('keep')
       $('#work-change').onclick=()=>decide('change')
       $('#work-history').innerHTML=work.history.map(d=>`<li>${esc(new Date(d.at).toLocaleString())} · ${esc(d.label)} · ${esc(d.value||'No change')}</li>`).join('')
     }
-    open(items.find(it=>Object.hasOwn(work.pending,it.key))||items.find(unresolved)||items[0])
+    open(items.find(it=>it.key===active)||items.find(it=>Object.hasOwn(work.pending,it.key))||items.find(unresolved)||items[0])
   }
 
   function reviewTranslation(){

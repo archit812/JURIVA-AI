@@ -20,11 +20,11 @@ export const books={
     ['Warranty',/\bwarrant(y|ies)\b/i,'Check repair or replacement terms.','Check warranty duration and exclusions.']]]
 }
 
-export function findings({rows,book,side,days}){
+export function findings({rows,book,side,days,manual=[]}){
   const cues=[...books[book][2],
     ['Termination',/\b(terminat\w*|cancel(?:l)?ation|expiry)\b/i,'Check exit rights and handover.','Check cure periods and obligations after exit.'],
     ['Liability',/\b(liabilit\w*|indemn\w*)\b/i,'Check available remedies and exclusions.','Check the cap and carve-outs.']]
-  const found=new Set(),items=[]
+  const found=new Set(),items=[],selected=new Set(manual)
   rows.forEach(({text},index)=>{
     const hints=[]
     for(const [label,pattern,a,b] of cues){
@@ -48,6 +48,7 @@ export function findings({rows,book,side,days}){
         }
       }
     }
+    if(selected.has(index)&&!flags.length&&!hints.length)hints.push('Selected for manual review.')
     if(flags.length||hints.length)items.push({index,key:'p'+index,priority:flags.length?0:2,label:'Paragraph '+(index+1),suggestion,hints:[...flags,...hints]})
   })
   for(const [label,,a,b] of cues)if(!found.has(label)){

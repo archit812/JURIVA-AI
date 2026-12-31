@@ -546,6 +546,26 @@
       const general=await storage.generalChat()
       if(general.chat[0].answer!=='Mock answer'||general.threads[0].id!==general.chat[0].thread)throw Error('General chat persistence failed')
       if((await storage.allCases()).some(c=>c.id===general.id))throw Error('General chat leaked into cases')
+      {
+        // Exercise the original-layout path in WKWebView with a real vault attachment.
+        const {wordFile,saveWordFile}=await import('./studio-export.js')
+        const {describe}=await import('./model.js')
+        const {wordSource,revisedWord}=await import('./contract-word.js')
+        const root=document.createElement('div')
+        root.innerHTML='<p>Notice of <strong>10</strong> days.</p>'
+        const data=wordFile(root,{margin:'normal',spacing:1.15,header:'Fictional header',footer:'',numbers:true})
+        const file=new File([data],'Terms.docx',{type:data.type}),doc=describe(file)
+        const read=async()=>(await storage.allCases()).find(item=>item.id===record.id)
+        const source=await read()
+        await storage.save({...source,docs:[...source.docs,doc]},[[doc.id,file]])
+        const attached=await read()
+        const work={...await wordSource(attached,doc.id),book:'Services',side:0,days:30,
+          decisions:{p0:{action:'change',value:'Notice of 30 days.'}},reviewer:'Test reviewer'}
+        const copy=await revisedWord(attached,work,true)
+        if(!await saveWordFile(copy,'Fictional terms',true))throw Error('Mac Word redline export failed')
+        await storage.save({...attached,docs:source.docs},[],[doc.id])
+        await progress('Word attachment revised in the Mac vault and exported')
+      }
       location.replace('?demo=1&ui=desk#cases')
       return
     }

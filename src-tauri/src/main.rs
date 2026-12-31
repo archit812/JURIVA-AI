@@ -67,6 +67,7 @@ fn save_document(
             | "Invoice.pdf"
             | "Payment receipt.pdf"
             | "Revised fictional draft.docx"
+            | "Fictional terms - tracked.docx"
             | "Fictional practice.pdf"
     ) {
         let root = std::env::var_os("JURIVA_TEST_OUTPUT").ok_or("Missing test folder.")?;
