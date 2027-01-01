@@ -47,3 +47,5 @@ python -B -m service.recovery restore /private/snapshot.db /private/recovered.db
 ```
 
 Restore in isolation. Reject damaged or incomplete backups. Stop the old process before cutover, rotate the cookie key, reapply changes since the snapshot including suspensions, reconcile usage and payment events, refresh each paid subscription, relink devices and confirm correct access. Restoration invalidates links, invitations and active calls and places paid access under review. Keep the previous database for rollback. This procedure is separate from recovery of encrypted desktop case files. Verify the correct matter, attachment bytes and account before retiring any backup.
+
+The optional document exchange uses a separate service, origin and database. See [document portal setup](../Phase%2013F%20online%20verification.md).

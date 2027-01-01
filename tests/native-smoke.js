@@ -593,7 +593,11 @@
       for(let k=0;k<65&&document.querySelector('[data-work=docs-import]');k++)await pause()
       const receiptItem=(await storage.allCases()).find(c=>c.id===record.id).documentRequests[0].items[0]
       if(!receiptItem.paper||!receiptItem.digital||await (await storage.getFile(record.id,receiptItem.digital.doc)).text()!=='Fictional upload')throw Error('Checklist import failed')
-      await progress('Checklist, owner-only original and encrypted upload passed')
+      let portalBlocked=false
+      try{await invoke('document_portal',{token:identity.token,data:{op:'status'}})}
+      catch(e){portalBlocked=String(e).includes('Online portal unavailable')}
+      if(!portalBlocked)throw Error('Smoke account must not have access to a live portal')
+      await progress('Checklist, owner-only original, encrypted upload and portal isolation passed')
       location.hash='voice/'+record.id
       if(!navigator.mediaDevices?.getUserMedia||!await invoke('live_status'))throw Error('Live unavailable in Mac test build')
       // Generate an actual WebKit offer without capturing any microphone input.

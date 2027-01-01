@@ -12,7 +12,7 @@ This first desktop milestone covers the offline portions of [JV-197 through JV-2
 
 ## Limits
 
-This is an offline exchange. A shared page is a snapshot and cannot be revoked remotely. Anyone with the page and access key can read it and submit a response. Verify the sender separately. Closing the checklist removes its current key and blocks further imports. Native readable exports and restored case copies close these checklists. Keep earlier backups and previously shared files protected. Hosted uploads, authenticated client accounts, direct SMS delivery, live receipt history and device-specific camera checks remain open.
+This is an offline exchange. A shared page is a snapshot and cannot be revoked remotely. Anyone with the page and access key can read it and submit a response. Verify the sender separately. Closing the checklist removes its current key and blocks further imports. Native readable exports and restored case copies close these checklists. Keep earlier backups and previously shared files protected. For the subsequent hosted workflow, simulated SMS tests and remaining live checks, see [Phase 13F online verification](Phase%2013F%20online%20verification.md).
 
 ## Verification
 

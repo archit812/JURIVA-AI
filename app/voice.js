@@ -6,6 +6,7 @@ import {reviewMeeting} from './meeting.js'
 import {personal} from './recovery.js'
 import {mountLive} from './live.js'
 import {native,invoke} from './native.js'
+import {outstandingCopies} from './document-requests.js'
 import {command,findMatters,outline} from './voice-commands.js'
 
 export function mountVoice(host,cases,focused,{run,save}){
@@ -72,7 +73,7 @@ export function mountVoice(host,cases,focused,{run,save}){
   }
   modes.forEach(btn=>btn.onclick=()=>changeMode(btn.dataset.mode))
   input.oninput=clear
-  const shortcuts=focused?['Summarise the last hearing','Next hearing','Prepare tomorrow’s arguments','Prepare a printable brief','Draft a client update','Show outstanding balance','Open documents']:['Open court diary','Find Sharma','Prepare a brief for Sharma versus Kapoor']
+  const shortcuts=focused?['Summarise the last hearing','Next hearing','Prepare tomorrow’s arguments','Prepare a printable brief','Draft a client update','Show outstanding balance','Which documents are missing?','Open documents']:['Open court diary','Find Sharma','Prepare a brief for Sharma versus Kapoor']
   for(const text of shortcuts){
     const btn=document.createElement('button')
     btn.textContent=text
@@ -94,8 +95,10 @@ export function mountVoice(host,cases,focused,{run,save}){
     if(plan.kind==='section'){
       const practice=['finance','clients','court','exchange'].includes(plan.section)
       const link=`#${practice?'practice':'case'}/${esc(c.id)}/${plan.section}`
+      const missing=plan.copies?outstandingCopies(c,plan.copies):null
       const stats=plan.section==='finance'?report([c]):null
       result.innerHTML=`<h2>${plan.label}</h2>${target}
+        ${missing?`<p>${missing.length} outstanding in open checklists</p>`+missing.map(x=>`<p>${esc(x)}</p>`).join(''):''}
         ${stats?`<p>Outstanding · ${money(stats.due)} &nbsp; Received · ${money(stats.received)}</p>`:''}
         <a class="btn" href="${link}">Open ${plan.label} →</a>`
       return

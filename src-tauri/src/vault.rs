@@ -1,6 +1,7 @@
 //! Local Mac accounts. Only the native process holds the unlocked workspace key.
 //! SQLite stores authenticated ciphertext for case records and file bodies.
 pub mod backup;
+pub mod document_portal;
 mod firm;
 pub mod links;
 pub mod mail;

@@ -6,6 +6,7 @@ import {demoMode} from './store.js'
 import {describe,today,dateLabel} from './model.js'
 import {items,link} from './matter-data.js'
 import {esc} from './desk-text.js'
+import {onlineRequest} from './online-requests.js'
 import {confirmBox} from './firm.js'
 
 const formats={digital:'Digital copy',original:'Paper original',both:'Digital + original'}
@@ -46,6 +47,17 @@ export function clientCopy(r){
       digital:x.digital&&{name:x.digital.name,pages:x.digital.pages,date:x.digital.date},
       paper:x.paper&&{date:x.paper.date}}))}
 }
+export function outstandingCopies(c,kind){
+  const rows=[]
+  for(const r of requests(c)){
+    if(r.closed)continue
+    for(const x of pending(r)){
+      const what=kind==='originals'?(needPaper(x)&&'paper original'):kind==='digital'?(needFile(x)&&'digital copy'):missing(x)
+      if(what)rows.push(`${r.recipient} · ${x.title} — ${what} · Due ${r.due}`)
+    }
+  }
+  return rows
+}
 export function reminderText(r){
   return ['Document reminder · Due '+r.due,...pending(r).map(x=>x.title+' — '+missing(x)),
     'Use the encrypted request page for uploads. Please arrange paper delivery separately.'].join('\n')
@@ -62,13 +74,13 @@ export function requestView(c,{group,button,line}){
       const left=pending(r).length
       const status=r.closed?'Closed':!left?'Complete':(r.due<today()?'Overdue · ':'')+left+' outstanding'
       const actions=active?`<div class="work-controls">${button('docs-export',left?'Save client page':'Save receipt page',r.id)}
-        ${button('docs-key','Show key',r.id)}${r.items.some(needFile)?button('docs-import','Review uploads',r.id):''}
+        ${native&&!demoMode?button('docs-online','Online portal',r.id):''}${button('docs-key','Show key',r.id)}${r.items.some(needFile)?button('docs-import','Review uploads',r.id):''}
         ${left?button('docs-remind','Draft reminder',r.id):''}${button('docs-close','Close checklist',r.id)}</div>`:''
       const lines=r.items.map(x=>{
         const digital=x.digital,paper=x.paper
         const info=[formats[x.mode],
           digital?`Received ${digital.date} · ${digital.name} · ${digital.pages} page(s)`:needFile(x)&&'Digital copy pending',
-          paper?`Original received ${paper.date} · ${paper.by} · ${paper.reference}`:needPaper(x)&&'Original pending'
+          paper?`Original received ${paper.date} · ${paper.by}${paper.delegate?' via '+paper.delegate:''} · ${paper.reference}`:needPaper(x)&&'Original pending'
         ].filter(Boolean).join('\n')
         return line(x.title,info,active&&needPaper(x)&&!(native&&demoMode)?button('docs-paper','Record original',r.id+'/'+x.id):'')
       }).join('')
@@ -130,6 +142,7 @@ export async function requestAction(key,ref,ctx,download){
   if(!r?.key||r.closed)throw Error('Request unavailable.')
   const update=(patch,files=[])=>save({...c,documentRequests:requests(c).map(x=>x===r?{...x,...patch}:x),
     docs:files.length?[...files.map(x=>x.doc),...c.docs]:c.docs},files.map(x=>[x.doc.id,x.file]))
+  if(key==='docs-close'&&r.online)throw Error('Revoke online access before closing this checklist.')
   if(key==='docs-close')return modal('Close checklist?',`<p>Save a final receipt page first. Closing discards the access key and stops imports. Previously shared copies remain readable.</p>`,'Close checklist',()=>update({closed:true,key:''}))
   if(key==='docs-paper'){
     const item=r.items.find(x=>x.id===itemId)
@@ -144,6 +157,7 @@ export async function requestAction(key,ref,ctx,download){
       })
   }
   const client=contacts(c).find(p=>p.id===r.pid&&p.title===r.recipient)
+  if(key==='docs-online'&&native&&!demoMode&&(client||r.online))return onlineRequest(ctx,r,client,update,clientCopy,reviewUploads)
   if(!client)throw Error('The original client changed. Verify Parties and create a fresh request.')
   if(key==='docs-key')return modal('Client access key',`<pre class="work-preview">${esc(r.key)}</pre><p>Share separately with ${esc(r.recipient)}. Anyone with the page and key can read it and prepare a reply.</p>`,'Done',close)
   if(key==='docs-export'){
@@ -233,9 +247,9 @@ function previewUpload(panel,{file,doc},i){
   }
 }
 
-function reviewUploads(c,r,modal,update){
+function reviewUploads(c,r,modal,update,online){
   let review,version=0
-  modal('Review uploads',`<label>Encrypted response<input type="file" accept=".txt" required></label>
+  modal('Review uploads',`<label ${online?'hidden':''}>Encrypted response<input type="file" accept=".txt" ${online?'disabled':'required'}></label>
     <p>Verify the sender independently. Review the list and confirm page counts. This only records digital copies.</p>
     <div data-review-files></div>${confirmBox('I verified the sender and checked these items')}`,'Accept uploads',data=>{
       if(!review||!data.confirmed)throw Error('Review an encrypted response first.')
@@ -261,7 +275,8 @@ function reviewUploads(c,r,modal,update){
     accept.disabled=true
     panel.textContent='Checking…'
     try{
-      const result=await checkReply(c,r,input.files[0])
+      const result=await checkReply(c,r,online?.file||input.files[0])
+      if(online&&result.id!==online.ticket)throw Error('Submission ID mismatch.')
       if(current!==version||!form.isConnected)return
       panel.innerHTML=`<p>${esc(result.note)}</p>`+result.files.map(({item,doc},i)=>
         `<strong>${esc(item.title)}</strong><p>${esc(doc.name)} · ${Math.ceil(doc.size/1024)} KB</p>`+
@@ -272,4 +287,5 @@ function reviewUploads(c,r,modal,update){
       accept.disabled=false
     }catch(e){if(current===version)panel.textContent=e.message}
   }
+  if(online)input.onchange()
 }

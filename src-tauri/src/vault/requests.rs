@@ -39,6 +39,24 @@ pub(super) fn validate(c: &Value) -> Result<()> {
         {
             return Err(BAD.into());
         }
+        if let Some(online) = request.get("online") {
+            if request["closed"] == true
+                || !field(online, "origin")?.starts_with("https://")
+                || (online["client"] != true && !online["staff"].is_object())
+            {
+                return Err(BAD.into());
+            }
+            if let Some(staff) = online.get("staff") {
+                text(staff, "label", 100)?;
+                let access = field(staff, "key")?;
+                if access == key
+                    || access.len() != 44
+                    || STANDARD.decode(access).map_or(true, |b| b.len() != 32)
+                {
+                    return Err(BAD.into());
+                }
+            }
+        }
         checked_id(field(request, "pid")?)?;
         text(request, "message", 2000)?;
         text(request, "recipient", 240)?;
@@ -93,6 +111,13 @@ pub(super) fn validate(c: &Value) -> Result<()> {
     }
     Ok(())
 }
+pub(super) fn check_inactive(c: &Value) -> Result<()> {
+    if rows(c)?.iter().any(|r| r["online"].is_object()) {
+        return Err("Revoke online document access in Client portal before archiving or deleting this case.".into());
+    }
+    Ok(())
+}
+
 pub(super) fn changes(
     old: &Value,
     c: &Value,
@@ -102,6 +127,10 @@ pub(super) fn changes(
 ) -> Result<()> {
     let before = rows(old)?;
     let after = rows(c)?;
+    if c["archived"] == true && old["archived"] != true {
+        check_inactive(old)?;
+        check_inactive(c)?;
+    }
     if before == after {
         return Ok(());
     }
@@ -112,6 +141,9 @@ pub(super) fn changes(
         let next = after.iter().find(|v| v["id"] == r["id"]).ok_or(BAD)?;
         if r == next {
             continue;
+        }
+        if r["online"] != next["online"] && (space != "personal" || next["closed"] == true) {
+            return Err(BAD.into());
         }
         if r["closed"] == true
             || ["pid", "recipient", "date", "due", "message"]
@@ -136,6 +168,12 @@ pub(super) fn changes(
                 return Err(BAD.into());
             }
             if a["paper"] != b["paper"] {
+                if b["paper"].get("delegate").is_some() || b["paper"].get("ticket").is_some() {
+                    checked_id(field(&b["paper"], "ticket")?)?;
+                    if field(&b["paper"], "delegate")? != field(&r["online"]["staff"], "label")? {
+                        return Err(BAD.into());
+                    }
+                }
                 if !a["paper"].is_null()
                     || space != "personal"
                     || b["paper"]["by"] != owner
@@ -186,6 +224,9 @@ pub(super) fn changes(
 pub(super) fn close_copies(c: &mut Value) {
     if let Some(list) = c.get_mut("documentRequests").and_then(Value::as_array_mut) {
         for r in list {
+            if let Some(obj) = r.as_object_mut() {
+                obj.remove("online");
+            }
             r["key"] = json!("");
             r["closed"] = json!(true);
         }
@@ -219,7 +260,16 @@ mod tests {
             json!({"doc":"doc","date":"2025-02-02","pages":2,"name":"letter.pdf"});
         assert!(valid(&paper, &c, "personal", &empty).is_err());
         valid(&paper, &c, "personal", &json!({"additions":[{"id":"doc"}]})).unwrap();
+        c["documentRequests"][0]["online"] = json!({"origin":"https://example.test","staff":{"label":"Clerk","key":STANDARD.encode(bytes::<32>())}});
+        validate(&c).unwrap();
+        assert!(check_inactive(&c).is_err());
+        let mut forged = c.clone();
+        forged["documentRequests"][0]["online"]["staff"]["key"] =
+            c["documentRequests"][0]["key"].clone();
+        assert!(validate(&forged).is_err());
         close_copies(&mut c);
+        assert!(c["documentRequests"][0].get("online").is_none());
+        check_inactive(&c).unwrap();
         assert_eq!(c["documentRequests"][0]["key"], "");
         validate(&c).unwrap();
     }

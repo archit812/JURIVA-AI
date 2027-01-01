@@ -274,7 +274,11 @@ The [Delhi High Court display board](https://delhihighcourt.nic.in/app/display-b
 4. Choose **Review uploads** on that checklist. Verify the sender independently, preview files, confirm the page counts and accept. Juriva saves the files to the case. Choose **Record original** separately after physical inspection. Keep the receipt reference private.
 5. **Draft reminder** lists only outstanding copies. Save an updated page to share a receipt. Closing the checklist discards its key and stops new imports. Copies already shared remain accessible with the original key.
 
-See [Phase 13F verification](Phase%2013F%20verification.md) for scope and limitations.
+**Online option for a configured Mac.** Open **Online portal** on the checklist, choose **Enable client access**, verify the items and give the recipient their invitation link and key separately. For paper receipts choose **Delegate originals** and use the separate staff invitation. **Send SMS** asks for consent and uses the client number in Parties. The message contains a portal link. Share the access key through a different channel.
+
+Reopen **Online portal** to publish updated receipts, review pending items or revoke access. Review and accept digital uploads and staff confirmations separately. Revoke both accounts before closing, archiving or deleting. To see what remains, open Voice assistant for the case and type or dictate “Which documents are missing?” or “Which originals are missing?”.
+
+See [portal setup and verification](Phase%2013F%20online%20verification.md) for the optional service, privacy limits and outstanding live checks. See [Phase 13F verification](Phase%2013F%20verification.md) for scope and limitations.
 
 ### Client hearing reminders
 

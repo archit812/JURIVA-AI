@@ -98,6 +98,9 @@ pub(super) fn manage(
         .map_err(|_| STALE)?;
     let raw = open(&s.key, &format!("case/{uid}/{from}/{cid}"), &blob)?;
     let mut item: Value = serde_json::from_slice(&raw).map_err(err)?;
+    if deleting {
+        requests::check_inactive(&item)?;
+    }
     let revision = item["revision"].as_u64().ok_or(INTEGRITY)?;
     if Some(revision) != data["revision"].as_u64() {
         return Err(STALE.into());

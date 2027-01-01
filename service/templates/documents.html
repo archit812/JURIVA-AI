@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Juriva · Document requests</title>
+<link rel="stylesheet" href="/assets/documents.css">
+<main>
+<header><strong>Juriva</strong><button id="exit" hidden>Sign out</button></header>
+<p role="status" aria-live="polite"></p>
+<form id="login">
+<h1>Document request</h1>
+<p id="intro"></p>
+<label>Password<input type="password" minlength="12" maxlength="128" id="password" autocomplete="current-password" required></label>
+<label>Separate access key<input type="password" id="key" autocomplete="off" required></label>
+<button class="primary">Open request</button>
+</form>
+<section id="content" hidden>
+<h1 id="title"></h1><p id="info"></p>
+<form id="send"><div id="items"></div>
+<label id="noteBox">Optional note<textarea id="note" maxlength="4000"></textarea></label>
+<button class="primary" id="submit">Submit encrypted files</button>
+</form>
+<div class="row"><h2>Receipt history</h2><button id="refresh">Refresh</button></div>
+<div id="history"></div><small>Updates every 15 seconds while this page is visible. Submitted files still require review.</small>
+</section>
+</main><script type="module" src="/assets/documents.js"></script>
+</html>

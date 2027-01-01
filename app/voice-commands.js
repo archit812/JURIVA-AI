@@ -38,6 +38,11 @@ function scopedCommand(input,raw){
   }
   const action=input.replace(/^(?:open|show|view|go to|check) (?:the )?/,'').replace(/ (?:खोलो|खोलें|दिखाओ|kholo|dikhao)$/,'')
   const [name,query]=action.split(/ (?:for|in|of) (?:case )?(.+)/)
+  const copies=/^(?:(?:which|what) (?:client )?(documents|originals|paper originals|digital copies) (?:are |are still )?(?:missing|outstanding|pending)|(?:missing|outstanding|pending) (?:client )?(documents|originals|paper originals|digital copies))$/.exec(name)
+  if(copies){
+    const type=copies[1]||copies[2]
+    return {kind:'section',section:'exchange',label:'Outstanding requests',copies:type.includes('originals')?'originals':type==='digital copies'?'digital':'all',query:['this case','current case'].includes(query)?'':query||''}
+  }
   const match=sections.find(([,path,aliases])=>aliases.includes(name))
   if(match){
     const [label,section]=match
