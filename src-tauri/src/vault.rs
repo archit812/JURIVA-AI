@@ -7,6 +7,7 @@ pub mod mail;
 pub mod managed;
 pub mod mobile;
 mod recovery;
+mod requests;
 mod trash;
 mod usage;
 use aes_gcm::{
@@ -948,7 +949,10 @@ fn write_case(tx: &Connection, s: &Session, space: &str, data: &Value) -> Result
         return Err(STALE.into());
     }
     let revision = match prev {
-        None if record.get("revision").is_none() => 0,
+        None if record.get("revision").is_none() => {
+            requests::changes(&Value::Null, &record, &s.email, space, data)?;
+            0
+        }
         Some(raw) => {
             let old: Value = serde_json::from_slice(&open(key, &context, &raw)?).map_err(err)?;
             if old["revision"] != record["revision"] {
@@ -957,6 +961,7 @@ fn write_case(tx: &Connection, s: &Session, space: &str, data: &Value) -> Result
             if old["archived"] == true && record["archived"] != false {
                 return Err("Restore this case before editing.".into());
             }
+            requests::changes(&old, &record, &s.email, space, data)?;
             old["revision"].as_u64().ok_or(STALE)?
         }
         _ => return Err(STALE.into()),

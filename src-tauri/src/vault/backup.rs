@@ -558,6 +558,7 @@ fn limitation_record_review() {
 }
 
 pub(super) fn validate_register(v: &Value) -> Result<()> {
+    requests::validate(v)?;
     validate_entries(v)?;
     validate_reviews(v)?;
     validate_preparation(v)?;
@@ -854,6 +855,7 @@ fn inspect(
         let cid = URL_SAFE_NO_PAD.encode(bytes::<18>());
         if let Some(tx) = db {
             v["id"] = json!(cid);
+            requests::close_copies(&mut v);
             // Restored copies share links with each other only, never with pre-existing folders.
             if let Some(people) = v
                 .get_mut("register")
@@ -968,7 +970,13 @@ fn export(db: &Connection, s: &Session, parent: &Path) -> Result<Value> {
             dir.join("case.json")
         };
         let mut out = File::create_new(path).map_err(io)?;
-        out.write_all(data).map_err(io)?;
+        if doc.is_none() {
+            let mut record: Value = serde_json::from_slice(data).map_err(bad)?;
+            requests::close_copies(&mut record);
+            serde_json::to_writer(&mut out, &record).map_err(bad)?;
+        } else {
+            out.write_all(data).map_err(io)?;
+        }
         out.sync_all().map_err(io)
     })?;
     tx.commit().map_err(err)?;

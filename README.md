@@ -266,6 +266,16 @@ Choose **Review listing → View published page** to inspect a match. Confirm id
 
 The [Delhi High Court display board](https://delhihighcourt.nic.in/app/display-board) shows room and item information that can be delayed. Check directly with the court. [Phase 13E-E verification](Phase%2013E-E%20verification.md) covers source limits, refresh and expiry.
 
+### Client document checklists
+
+1. Open **Case → Practice → Client portal → Request documents**. Select a client or represented party, set a deadline and add instructions. Review any suggested names before adding them. Each item can require a digital copy, paper original or both.
+2. Choose **Save client page**. Give this encrypted HTML file to the recipient. Use **Show key** to share the access key separately. Anyone holding both can open it and prepare a reply.
+3. The client opens the saved page in a browser, chooses requested files and saves an encrypted response to return. The recipient can send partial sets of up to 5 MB per response. For a paper-only request, arrange physical delivery separately.
+4. Choose **Review uploads** on that checklist. Verify the sender independently, preview files, confirm the page counts and accept. Juriva saves the files to the case. Choose **Record original** separately after physical inspection. Keep the receipt reference private.
+5. **Draft reminder** lists only outstanding copies. Save an updated page to share a receipt. Closing the checklist discards its key and stops new imports. Copies already shared remain accessible with the original key.
+
+See [Phase 13F verification](Phase%2013F%20verification.md) for scope and limitations.
+
 ### Client hearing reminders
 
 1. In a signed-in personal Mac workspace, open **Court diary → Client reminders**. Select an upcoming hearing and a client or represented party from **Parties**. Include private cases only when needed.
@@ -293,7 +303,7 @@ Comparison runs on request. Existing Mac Calendar alerts remain separate and can
 
 See [Phase 13E-C verification](Phase%2013E-C%20verification.md) for assumptions, sources, coverage and limitations.
 
-Open a case and choose **Practice**. Court & filing checks cause lists, retrieves orders from supported public PDF links and records filing reviews. Clients brings together party matches, appointments and contact history. Client portal creates a standalone encrypted page and imports one reviewed reply. Time & fees records work, retainers, expenses and receipts, and prepares itemised invoices with user-entered GST. See [Phase 8 verification](Phase%208%20verification.md) for provider setup, scope and limits.
+Open a case and choose **Practice**. Court & filing checks cause lists, retrieves orders from supported public PDF links and records filing reviews. Clients brings together party matches, appointments and contact history. Client portal supports multi-item document checklists as well as single-reply updates and approvals. Time & fees records work, retainers, expenses and receipts, and prepares itemised invoices with user-entered GST. See [Phase 8 verification](Phase%208%20verification.md) for provider setup, scope and limits.
 
 Run `node tests/hearing-outcome.cjs` with the local preview running. The native smoke test uses disposable accounts and a loopback inbox for the hearing email. The Rust vault tests exercise invoice linkage through encrypted backup and restore.
 

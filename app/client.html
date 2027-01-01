@@ -1,21 +1,62 @@
 <!doctype html><html lang="en"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Juriva · Client portal</title>
-<style>body{max-width:620px;margin:8vh auto;padding:24px;font:16px/1.55 system-ui;color:#eee;background:#18181a;overflow-wrap:anywhere}input,select,textarea,button{font:inherit;padding:10px;border:1px solid #555;border-radius:8px;color:inherit;background:#29292d;margin:8px 0 18px;box-sizing:border-box;width:100%}button,a{background:#d0e4ff;color:#172030;cursor:pointer}a{padding:8px}p{white-space:pre-wrap}</style>
+<style>body{max-width:620px;margin:8vh auto;padding:24px;font:16px/1.55 system-ui;color:#eee;background:#18181a;overflow-wrap:anywhere}input,select,textarea,button{font:inherit;padding:10px;border:1px solid #555;border-radius:8px;color:inherit;background:#29292d;margin:8px 0 18px;box-sizing:border-box;width:100%}button,a{background:#d0e4ff;color:#172030;cursor:pointer}a{padding:8px}p{white-space:pre-wrap}article{border-top:1px solid #424247;padding:14px 0}article p{margin:4px 0;color:#c3c9d2} [hidden]{display:none}</style>
 <h1>Juriva · Client portal</h1>
 <p>This file works offline. Verify the sender before opening an attachment. Keep the access key separate from the file.</p>
 <section id="login"><label>Access key<input type="password" id="key" autocomplete="off"></label><button id="unlock">Open update</button></section>
 <section hidden id="content"><h2 id="heading"></h2><p id="message"></p><a id="document" hidden>Download attachment</a>
-<label>Response<select id="decision"><option>Acknowledged</option><option>Approved</option><option>Changes requested</option></select></label>
-<label>Note<textarea id="note" maxlength="4000"></textarea></label>
-<label>Optional document · up to 5 MB<input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.txt"></label>
+<div id="checklist"></div>
+<label id="decision-label">Response<select id="decision"><option>Acknowledged</option><option>Approved</option><option>Changes requested</option></select></label>
+<label id="note-label">Note<textarea id="note" maxlength="4000"></textarea></label>
+<label id="file-label">Optional document · up to 5 MB<input type="file" id="file" accept=".pdf,.png,.jpg,.jpeg,.txt"></label>
 <button id="reply">Save encrypted response</button>
-<p>Return the saved text file to your lawyer. No response is sent automatically.</p></section>
+<p id="return">Return the saved text file to your lawyer. No response is sent automatically.</p></section>
 <p role="alert" id="error"></p>
 <script type="module">
 /*EXCHANGE*/
 const el=id=>document.getElementById(id)
 let key,request
+const fields=[]
+function renderChecklist(){
+  el('decision-label').hidden=el('file-label').hidden=true
+  const panel=el('checklist')
+  function add(parent,tag,text){
+    const node=document.createElement(tag)
+    node.textContent=text
+    parent.append(node)
+    return node
+  }
+  add(panel,'strong','Due '+request.due)
+  add(panel,'p','This page is a snapshot. Ask your lawyer for an updated copy to check receipts. Deliver paper originals separately.')
+  for(const item of request.items){
+    const row=add(panel,'article','')
+    add(row,'strong',item.title)
+    if(item.mode!=='digital')add(row,'p',item.paper?'Original received · '+item.paper.date:'Paper original requested')
+    if(item.mode==='original')continue
+    if(item.digital){
+      const d=item.digital
+      add(row,'p','Digital copy received · '+d.date+' · '+d.name+' · '+d.pages+' page(s)')
+      continue
+    }
+    const label=add(row,'label','Digital copy · choose a file or photo')
+    const input=add(label,'input','')
+    input.type='file'
+    input.accept='image/jpeg,image/png,application/pdf,text/plain'
+    fields.push({id:item.id,input})
+  }
+  if(fields.length)add(panel,'p','Return one or more requested files. PDF, JPEG, PNG or plain text · 5 MB total per response.')
+  else el('reply').hidden=el('note-label').hidden=el('return').hidden=true
+}
+async function checklistReply(){
+  const selected=fields.map(({id,input})=>({id,file:input.files[0]})).filter(x=>x.file)
+  if(!selected.length)throw Error('Choose a requested file first.')
+  if(selected.reduce((sum,x)=>sum+x.file.size,0)>5*1024*1024)throw Error('Choose up to 5 MB in total. Send the other files in a separate response.')
+  const uploads=[]
+  for(const x of selected)uploads.push({id:x.id,file:await attachment(x.file)})
+  return seal(key,'documents/'+request.id,{id:crypto.randomUUID(),note:el('note').value,uploads})
+}
 el('unlock').onclick=async()=>{
   try{
     key=el('key').value.trim()
@@ -25,6 +66,7 @@ el('unlock').onclick=async()=>{
     el('content').hidden=false
     el('heading').textContent=request.kind+' · '+request.recipient
     el('message').textContent=request.message
+    if(request.kind==='Document checklist')renderChecklist()
     if(request.kind!=='Approval')el('decision').options[1].remove()
     if(request.file){
       const link=el('document')
@@ -37,7 +79,7 @@ el('unlock').onclick=async()=>{
 }
 el('reply').onclick=async()=>{
   try{
-    const data=await seal(key,'reply/'+request.id,{decision:el('decision').value,note:el('note').value,file:await attachment(el('file').files[0])})
+    const data=request.kind==='Document checklist'?await checklistReply():await seal(key,'reply/'+request.id,{decision:el('decision').value,note:el('note').value,file:await attachment(el('file').files[0])})
     const link=document.createElement('a')
     link.href=URL.createObjectURL(new Blob([data],{type:'text/plain'}))
     link.download='Juriva response.txt'

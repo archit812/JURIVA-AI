@@ -1,3 +1,4 @@
+import {requestView,requestAction} from './document-requests.js'
 import {encode,decode,seal,unseal,attachment} from './exchange.js'
 import {select} from './matter-forms.js'
 import {native,invoke} from './native.js'
@@ -7,7 +8,7 @@ import {esc} from './desk-text.js'
 import {getFile} from './store.js'
 
 export function portalView(c,cases,{group,button,line}){
-  return group('Offline client portal',`<p>Create an encrypted page with the recipient’s name, message and optional document. Share the access key separately. Anyone with both can open the page and reply. Verify the sender independently before accepting a reply.</p>
+  return requestView(c,{group,button,line})+group('Updates & approvals',`<p>Create an encrypted page with the recipient’s name, message and optional document. Share the access key separately. Anyone with both can open the page and reply. Verify the sender independently before accepting a reply.</p>
     ${c.archived?'':button('create','New request')}`)+
     group('Requests & responses',(c.exchanges||[]).map(r=>line(r.recipient+' · '+r.kind,
       [r.date,r.message,r.name,r.reply&&[r.reply.date,r.reply.decision,r.reply.note,r.reply.name].filter(Boolean).join(' · '),r.closed&&'Closed without reply'].filter(Boolean).join('\n'),
@@ -26,14 +27,16 @@ async function download(payload){
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),30000)
 }
-export async function portalAction(key,id,{c,modal,save,required,close,host,notify}){
+export async function portalAction(key,id,ctx){
+  if(key.startsWith('docs-'))return requestAction(key,id,ctx,download)
+  const {c,modal,save,required,close,host,notify}=ctx
   if(c.archived)throw Error('Restore the case first.')
   const rows=c.exchanges||[]
   if(key==='create'){
     const contacts=items(c,'people').filter(p=>['Client','Represented party'].includes(p.role))
     if(!contacts.length)throw Error('Add a client in Parties first.')
     return modal('New request',select('recipient','Recipient','',contacts.map(p=>[p.id,p.title]))+
-      select('kind','Purpose','Case update',['Case update','Document request','Approval'])+
+      select('kind','Purpose','Case update',['Case update','Approval'])+
       required('message','Message','','textarea')+select('document','Optional attachment','',[['','None'],...c.docs.filter(d=>d.size<=5242880&&/\.(pdf|png|jpe?g|txt)$/i.test(d.name)).map(d=>[d.id,d.name])])+
       '<p>Save the page after creating this request. Send the key through a different channel.</p>','Create request',data=>{
         const recipient=contacts.find(p=>p.id===data.recipient)?.title

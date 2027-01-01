@@ -557,6 +557,43 @@
       for(let k=0;k<50&&!document.querySelector('#status')?.textContent.includes('Client page saved');k++)await pause()
       if(!document.querySelector('#status')?.textContent.includes('Client page saved'))throw Error('Encrypted portal export failed')
       await progress('Encrypted portal export and partial receipt passed')
+      ;(await see('[data-work=docs-create]')).click()
+      const requestForm=(await see('dialog[open] [name=pid]')).form
+      requestForm.elements.pid.value='fictional'
+      requestForm.elements.due.value='2090-06-12'
+      requestForm.elements.message.value='Bring a legible copy'
+      requestForm.querySelector('.request-line input').value='Example letter'
+      requestForm.elements.mode.value='both'
+      // Simulate a separate user turn after the practice action opens its modal.
+      await pause()
+      requestForm.requestSubmit()
+      for(let k=0;k<55&&!document.querySelector('[data-work=docs-paper]');k++)await pause()
+      if(!document.querySelector('[data-work=docs-paper]'))throw Error('Checklist creation failed '+JSON.stringify({status:document.querySelector('#status')?.textContent,error:document.querySelector('dialog #error')?.textContent,invalid:[...requestForm.querySelectorAll(':invalid')].map(x=>x.name),client:requestForm.elements.pid.value,mode:requestForm.elements.mode.value,saved:(await storage.allCases()).find(c=>c.id===record.id)?.documentRequests?.length}))
+      document.querySelector('[data-work=docs-paper]').click()
+      const receiptForm=(await see('dialog[open] [name=reference]')).form
+      receiptForm.elements.reference.value='Vault A'
+      receiptForm.elements.confirmed.checked=true
+      await pause()
+      receiptForm.requestSubmit()
+      for(let k=0;k<65&&document.querySelector('[data-work=docs-paper]');k++)await pause()
+      const checklist=(await storage.allCases()).find(c=>c.id===record.id).documentRequests[0]
+      if(checklist.items[0].paper?.by!==identity.email||checklist.items[0].digital)throw Error('Paper receipt was not independent')
+      const exchange=await import('./exchange.js')
+      const sealedReply=await exchange.seal(checklist.key,'documents/'+checklist.id,{id:crypto.randomUUID(),note:'Reviewed copy',
+        uploads:[{id:checklist.items[0].id,file:{name:'sample.txt',data:btoa('Fictional upload')}}]})
+      ;(await see('[data-work=docs-import]')).click()
+      const responseField=await see('dialog[open] input[type=file]')
+      const transfer=new DataTransfer()
+      transfer.items.add(new File([sealedReply],'response.txt',{type:'text/plain'}))
+      responseField.files=transfer.files
+      responseField.dispatchEvent(new Event('change'))
+      await see('dialog[open] [name=pages0]')
+      responseField.form.elements.confirmed.checked=true
+      responseField.form.requestSubmit()
+      for(let k=0;k<65&&document.querySelector('[data-work=docs-import]');k++)await pause()
+      const receiptItem=(await storage.allCases()).find(c=>c.id===record.id).documentRequests[0].items[0]
+      if(!receiptItem.paper||!receiptItem.digital||await (await storage.getFile(record.id,receiptItem.digital.doc)).text()!=='Fictional upload')throw Error('Checklist import failed')
+      await progress('Checklist, owner-only original and encrypted upload passed')
       location.hash='voice/'+record.id
       if(!navigator.mediaDevices?.getUserMedia||!await invoke('live_status'))throw Error('Live unavailable in Mac test build')
       // Generate an actual WebKit offer without capturing any microphone input.

@@ -81,7 +81,7 @@ async function saveWork(next,slot){
 }
 function save(c,additions,removals,completed,linked=[]){
   const previous=cases.find(x=>x.id===c.id)
-  const areas={contractReview:'Contract review',translationReview:'Translation',practiceArea:'Practice area',specialistReviews:'Specialist review',specialistEntries:'Specialist register',ledger:'Time and fees',communications:'Communications',exchanges:'Client portal',docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing',preparation:'Court preparation'}
+  const areas={contractReview:'Contract review',translationReview:'Translation',practiceArea:'Practice area',specialistReviews:'Specialist review',specialistEntries:'Specialist register',ledger:'Time and fees',communications:'Communications',documentRequests:'Document requests',exchanges:'Client portal',docs:'Documents',notes:'Notes',chat:'Chat',research:'Research',drafts:'Drafts',invoices:'Billing',preparation:'Court preparation'}
   let label='Case details updated'
   if(!previous)label='Case created'
   else if(previous.archived!==c.archived)label=c.closed?'Case closed':c.archived?'Case archived':'Case restored'

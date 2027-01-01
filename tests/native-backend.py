@@ -141,15 +141,16 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
                 assert not db.execute("PRAGMA foreign_key_check").fetchall()
                 assert db.execute("SELECT count(*) FROM accounts").fetchone() == (2,)
                 assert db.execute("SELECT count(*) FROM account_deletions WHERE deadline>strftime('%s','now')").fetchone() == (1,)
-                for table in ("records", "documents"):
-                    assert db.execute(f"SELECT count(*) FROM {table} WHERE space='personal' AND uid NOT IN (SELECT uid FROM account_deletions)").fetchone() == (2,)
+                # Two cases plus one reviewed checklist attachment in the active vault.
+                for table, expected in (("records", 2), ("documents", 3)):
+                    assert db.execute(f"SELECT count(*) FROM {table} WHERE space='personal' AND uid NOT IN (SELECT uid FROM account_deletions)").fetchone() == (expected,)
                     assert db.execute(f"SELECT count(*) FROM {table} WHERE space='personal' AND uid IN (SELECT uid FROM account_deletions)").fetchone() == (1,)
             db.close()
             assert len(list(vault.glob("snapshots-*/*.juriva"))) == 2
             for path in [database, *vault.glob("snapshots-*/*.juriva")]:
                 raw = path.read_bytes()
                 for marker in [b"fixture@example.test", b"fictional only 123!", b"Sharma Textiles", b"Private submission", b"Fictional practice",
-                               b"Delivery register", b"A fictional unsaved draft", b"Temporary account only", b"Fictional local template", b"Fictional tablet"]:
+                               b"Fictional upload", b"Vault A", b"Bring a legible copy", b"Delivery register", b"A fictional unsaved draft", b"Temporary account only", b"Fictional local template", b"Fictional tablet"]:
                     assert marker not in raw, "Unexpected plaintext in fixture storage"
             print("Two-account isolation, scoped deletion scheduling, SQLite integrity and storage markers passed")
             print('Loopback inbox confirmed outcome, WhatsApp refusal and reviewed email reminder fallback')
