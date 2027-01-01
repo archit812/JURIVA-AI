@@ -4,6 +4,7 @@ import {monitorLists} from './court-feed.js'
 import {mountUpdates} from './court-updates.js'
 import {syncCalendar} from './practice-court.js'
 import {mountFirm} from './firm.js'
+import {mountClientReminders} from './client-reminders.js'
 import {mountCalendarSync} from './calendar-sync.js'
 import {mountConnections} from './connections.js'
 import {areaField,mountSpecialist,summary as areaSummary} from './specialist.js'
@@ -480,6 +481,13 @@ function renderView(invoiceFilter) {
     document.title='Juriva · '+selected.name
     $('#app').innerHTML=sidebar(null,origin)+'<main class="catalogue">'+(id==='notifications'?practiceTools.alerts(cases,origin):toolPage(selected,cases,origin,target===''))+'</main>'
     if(id==='themes')readingStyle($('[data-reading]'))
+    return
+  }
+  if(desk.desktop&&personal()&&page==='client-reminders'){
+    view='diary'
+    document.title='Juriva · Client reminders'
+    $('#app').innerHTML=sidebar(null,'')+'<main class="practice cause-page client-reminders no-print"></main>'
+    mountClientReminders($('.client-reminders'),cases,modal)
     return
   }
   if(desk.desktop&&personal()&&page==='calendar-sync'){

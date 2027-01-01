@@ -25,7 +25,7 @@ export async function mailSettings(modal,notify){
   }
 }
 const waiting=['accepted','sent','delivery_delayed','scheduled','queued']
-const labels={accepted:'Accepted by provider',sent:'Sent · awaiting delivery',delivered:'Delivered to mail server',
+export const labels={accepted:'Accepted by provider',sent:'Sent · awaiting delivery',delivered:'Delivered to mail server',
   opened:'Open event reported',clicked:'Click event reported',bounced:'Bounced',failed:'Delivery failed',
   suppressed:'Suppressed',delivery_delayed:'Delayed',unconfirmed:'Delivery unconfirmed',queued:'Queued',
   rejected:'Rejected · check sender and recipient',complained:'Complaint received',canceled:'Cancelled',scheduled:'Scheduled'}

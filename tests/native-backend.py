@@ -104,7 +104,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
         threading.Thread(target=server.serve_forever,daemon=True).start()
         try:
             subprocess.run([sys.argv[1]],env=dict(os.environ,TMPDIR=d+'/',JURIVA_RELAY_URL=f'http://127.0.0.1:{relay.server_port}',JURIVA_RELAY_SECRET='r'*32,JURIVA_TEST_OUTPUT=d,JURIVA_INBOX_PORT=str(mailbox.server_port)),timeout=360 if os.getenv('JURIVA_TEST_COURT_PDF') else 150,check=True)
-            assert upstream.call_count==11 and mailbox.checked and live_api.urlopen.call_count==1
+            assert upstream.call_count==11 and mailbox.checked and mailbox.reminder_checked and live_api.urlopen.call_count==1
             from zipfile import ZipFile
             with ZipFile(Path(d) / "Revised fictional draft.docx") as archive:
                 assert archive.testzip() is None
@@ -152,7 +152,7 @@ with tempfile.TemporaryDirectory(dir="/private/tmp") as d, patch("chat_api.urlop
                                b"Delivery register", b"A fictional unsaved draft", b"Temporary account only", b"Fictional local template", b"Fictional tablet"]:
                     assert marker not in raw, "Unexpected plaintext in fixture storage"
             print("Two-account isolation, scoped deletion scheduling, SQLite integrity and storage markers passed")
-            print('Loopback inbox received one fictional message and verified delivery status')
+            print('Loopback inbox confirmed outcome, WhatsApp refusal and reviewed email reminder fallback')
         finally:
             relay.shutdown()
             mailbox.shutdown()

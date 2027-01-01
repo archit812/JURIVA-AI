@@ -213,7 +213,7 @@ export function mountConnections(host,cases,focused,copy,initial){
       }
     })
   }
-  if(['calendar','outlookCalendar'].includes(initial))service.value=initial
+  if(['calendar','outlookCalendar','whatsapp'].includes(initial))service.value=initial
   drafts()
   run(refresh)
 }

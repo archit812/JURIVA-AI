@@ -117,7 +117,7 @@ fn signed_file(db: &Connection, s: &Session, d: &Value, t: u64) -> Result<Value>
         "fingerprint":format!("{:x}",Sha256::digest(pair.public_key().as_ref()))}),
     )
 }
-fn metadata(db: &Connection, s: &Session, p: &str) -> Result<Option<Value>> {
+pub(super) fn metadata(db: &Connection, s: &Session, p: &str) -> Result<Option<Value>> {
     get(db, s, p)?
         .map(|v| serde_json::from_slice(&v).map_err(err))
         .transpose()
@@ -211,7 +211,7 @@ fn file_id(v: &str) -> Result<&str> {
     }
     Ok(v)
 }
-fn build(client: &Client, p: &str, d: &Value, config: &Value) -> Result<RequestBuilder> {
+pub(super) fn build(client: &Client, p: &str, d: &Value, config: &Value) -> Result<RequestBuilder> {
     if d["confirmed"] != true || d["connection"] != config["id"] {
         return Err(BAD.into());
     }
@@ -322,7 +322,7 @@ fn approved_download(link: &str) -> Result<reqwest::Url> {
     }
     Ok(url)
 }
-fn result(p: &str, d: &Value, body: &[u8]) -> Result<Value> {
+pub(super) fn result(p: &str, d: &Value, body: &[u8]) -> Result<Value> {
     if d["op"] == "download" {
         let text = std::str::from_utf8(body).map_err(|_| "Choose a UTF-8 text file.")?;
         if text.contains('\0') || text.trim().is_empty() || text.chars().count() > 100000 {

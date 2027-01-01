@@ -1,5 +1,6 @@
 //! Account-local sender and delivery journal. Neither is included in shared cases.
 use super::*;
+mod reminder;
 use std::time::Duration;
 const UNKNOWN: &str = "Delivery unconfirmed. Check the existing update before sending another.";
 pub(super) fn init(db: &Connection) -> Result<()> {
@@ -105,6 +106,7 @@ pub(super) fn manage(db: &Connection, s: &Session, action: &str, data: &Value) -
             backup::record(db, s, "Email sender removed");
             Ok(Value::Null)
         }
+        "reminder_review" => reminder::review(db, s, data, now()),
         "mail_history" => {
             let (cid, pid) = keys(data)?;
             if !exists(db, s, cid)? {
@@ -115,7 +117,7 @@ pub(super) fn manage(db: &Connection, s: &Session, action: &str, data: &Value) -
                     read(db, s, cid, pid, &id)?.into_iter().collect(),
                 ));
             }
-            let mut q=db.prepare("SELECT request FROM mail_log WHERE uid=? AND cid=? AND pid=? ORDER BY rowid DESC LIMIT 20").map_err(err)?;
+            let mut q=db.prepare("SELECT request FROM mail_log WHERE uid=? AND cid=? AND pid=? AND request NOT LIKE 'notice.%' ORDER BY rowid DESC LIMIT 20").map_err(err)?;
             let mut rows = q.query(params![s.uid, cid, pid]).map_err(err)?;
             let mut result = Vec::new();
             while let Some(row) = rows.next().map_err(err)? {
@@ -142,7 +144,7 @@ fn exists(db: &Connection, s: &Session, cid: &str) -> Result<bool> {
     )
     .map_err(err)
 }
-fn recipient(db: &Connection, s: &Session, cid: &str, pid: &str, data: &Value) -> Result<String> {
+fn client_record(db: &Connection, s: &Session, cid: &str, pid: &str) -> Result<(Value, Value)> {
     let raw: Vec<u8> = db
         .query_row(
             "SELECT sealed FROM records WHERE uid=? AND space='personal' AND cid=?",
@@ -163,6 +165,11 @@ fn recipient(db: &Connection, s: &Session, cid: &str, pid: &str, data: &Value) -
         .as_array()
         .and_then(|rows| rows.iter().find(|p| p["id"] == pid))
         .ok_or(STALE)?;
+    let p = p.clone();
+    Ok((c, p))
+}
+fn recipient(db: &Connection, s: &Session, cid: &str, pid: &str, data: &Value) -> Result<String> {
+    let (c, p) = client_record(db, s, cid, pid)?;
     if let Some(hid) = data.get("hearing") {
         if data["revision"] != c["revision"]
             || !matches!(p["role"].as_str(), Some("Client" | "Represented party"))
@@ -173,11 +180,16 @@ fn recipient(db: &Connection, s: &Session, cid: &str, pid: &str, data: &Value) -
             return Err(STALE.into());
         }
     }
-    address(field(p, "email")?)
+    address(field(&p, "email")?)
 }
 fn prepare(db: &Connection, s: &Session, data: &Value) -> Result<(Value, Zeroizing<String>, bool)> {
     let (cid, pid) = keys(data)?;
-    let outcome = outcome_request(s, cid, pid, data)?;
+    let notice = data["reminder"] == true;
+    let outcome = if notice {
+        Some(reminder::authorize(db, s, data, "email", now())?)
+    } else {
+        outcome_request(s, cid, pid, data)?
+    };
     let request = match outcome.as_deref() {
         Some(key) => key,
         None => checked_id(field(data, "request")?)?,
@@ -213,7 +225,7 @@ fn prepare(db: &Connection, s: &Session, data: &Value) -> Result<(Value, Zeroizi
     {
         return Err("Check the subject and message.".into());
     }
-    let msg = if let Some(existing) = old {
+    let mut msg = if let Some(existing) = old {
         if (outcome.is_some() && data["retry"] != true)
             || existing["status"] != "unconfirmed"
             || existing["body"] != body
@@ -228,6 +240,10 @@ fn prepare(db: &Connection, s: &Session, data: &Value) -> Result<(Value, Zeroizi
     } else {
         json!({"request":request,"subject":subject,"body":body,"to":to,"from":cfg["sender"],"created":now(),"status":"unconfirmed"})
     };
+    if notice {
+        msg["attempted"] = json!(now());
+        msg["fallback"] = json!(data["fallback"] == true);
+    }
     write(db, s, cid, pid, &msg)?;
     Ok((msg, key, true))
 }
@@ -266,6 +282,9 @@ pub async fn hearing_mail(
     token: String,
     data: Value,
 ) -> Result<Value> {
+    if data["reminder"] == true && data["channel"] == "whatsapp" {
+        return reminder::whatsapp(&vault, &token, &data).await;
+    }
     let (cid, pid) = keys(&data)?;
     let (mut msg, key, send) = {
         let mut state = vault.0.lock().map_err(err)?;
@@ -323,6 +342,14 @@ pub async fn hearing_mail(
         .ok_or(LOCKED)?;
     if !exists(&state.db, session, cid)? {
         return Err(STALE.into());
+    }
+    if data["reminder"] == true {
+        let previous = read(&state.db, session, cid, pid, field(&msg, "request")?)?.ok_or(STALE)?;
+        if send && previous["status"] != "unconfirmed"
+            || !send && previous["provider"] != msg["provider"]
+        {
+            return Err(STALE.into());
+        }
     }
     write(&state.db, session, cid, pid, &msg)?;
     Ok(msg)

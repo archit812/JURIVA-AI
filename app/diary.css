@@ -54,6 +54,14 @@
 .desk .diary-tools select option{background:#202126;color:#eee}
 .desk dialog [data-next-alert]{font-size:13px;line-height:1.5;color:#c2dbff;overflow-wrap:anywhere}
 @media screen{
+  .client-reminders .notice-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr));gap:16px}
+  .client-reminders .notice-fields label,.client-reminders .notice-fields select{min-width:0;width:100%}
+  .client-reminders .notice-option{padding:17px 18px;display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+  .client-reminders .notice-option+.notice-option{border-top:1px solid var(--line)}
+  .client-reminders .notice-option>div:first-child{flex:1 1 230px;min-width:0}
+  .client-reminders .notice-option small{margin-top:5px}
+  .client-reminders .notice-message,dialog .notice-message{white-space:pre-line;line-height:1.6;padding:15px 18px}
+  .client-reminders [role=status]{color:var(--text)}
   .calendar-sync [data-halt][hidden]{display:none}
   .calendar-sync .sync-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:14px}
   .calendar-sync .sync-body{display:grid;gap:12px;padding:16px 18px}

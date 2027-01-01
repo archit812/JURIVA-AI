@@ -601,9 +601,8 @@ impl State {
                 return Ok(Value::Null);
             }
             "legacy" => return recovery::legacy(&mut self.db, session, data, t),
-            "mail_config" | "mail_remove" | "mail_settings" | "mail_history" => {
-                return mail::manage(&self.db, session, action, data)
-            }
+            "mail_config" | "mail_remove" | "mail_settings" | "mail_history"
+            | "reminder_review" => return mail::manage(&self.db, session, action, data),
             "connections" => return links::manage(&self.db, session, data, t),
             "firm" => return firm::manage(&mut self.db, session, data, t),
             "backup_status" => return backup::summary(&self.db, session),

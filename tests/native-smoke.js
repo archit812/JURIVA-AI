@@ -111,7 +111,7 @@
       const {sample}=await import('./model.js')
       const {vault,identity}=await import('./session.js')
       const [record,files]=sample()
-      record.register={people:[{id:'fictional',title:'Fictional client',role:'Client',email:'client@example.test'}]}
+      record.register={people:[{id:'fictional',title:'Fictional client',role:'Client',email:'client@example.test',phone:'+1 202 555 0111'}]}
       record.practiceArea='civil'
       const reviewQuote='12 March — 60 rolls received.'
       const offset=(await files[0][1].text()).indexOf(reviewQuote)
@@ -486,6 +486,32 @@
       try{await invoke('hearing_mail',{token:identity.token,data:repeat})}catch(e){blocked=String(e).includes('cannot be retried')}
       if(!blocked)throw Error('Duplicate hearing mail was not blocked')
       await progress('hearing fee, draft scope and repeat delivery protection passed')
+      await vault('connections',{op:'connect',service:'whatsapp',label:'Local fixture',phone:'123456789',accessToken:'fictional-whatsapp',confirmed:true})
+      location.hash='client-reminders'
+      const selectHearing=await see('.client-reminders [data-hearing]')
+      selectHearing.value=record.id
+      selectHearing.dispatchEvent(new Event('change'))
+      const toClient=await see('.client-reminders [data-recipient]')
+      toClient.value='fictional'
+      toClient.dispatchEvent(new Event('change'))
+      ;(await see('[data-review=whatsapp]')).click()
+      const consent=await see('dialog[open] [name=consent]')
+      consent.checked=true
+      consent.form.elements.confirmed.checked=true
+      consent.form.requestSubmit()
+      await see('[data-result=whatsapp]')
+      ;(await see('[data-review=email]')).click()
+      const fallback=await see('dialog[open] [name=fallback]')
+      fallback.checked=true
+      fallback.form.elements.confirmed.checked=true
+      fallback.form.requestSubmit()
+      ;(await see('.client-reminders [data-refresh]')).click()
+      for(let k=0;k<60&&!document.querySelector('[data-result=email]')?.textContent.includes('Delivered to mail server');k++)await pause()
+      if(!document.querySelector('[data-result=email]')?.textContent.includes('Delivered to mail server'))throw Error('Fallback delivery failed')
+      if((await vault('mail_history',query)).length!==1)throw Error('Reminder leaked into ordinary mail history')
+      const senderId=(await vault('connections',{op:'list'})).whatsapp.id
+      await vault('connections',{op:'disconnect',service:'whatsapp',connection:senderId,confirmed:true})
+      await progress('Opted-in reminder refusal, reviewed fallback and receipt passed')
       await vault('mail_remove')
       location.hash='cause-list/2032-03-08'
       ;(await see('.cause-page [data-edit]')).click()

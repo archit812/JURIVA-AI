@@ -266,6 +266,14 @@ Choose **Review listing → View published page** to inspect a match. Confirm id
 
 The [Delhi High Court display board](https://delhihighcourt.nic.in/app/display-board) shows room and item information that can be delayed. Check directly with the court. [Phase 13E-E verification](Phase%2013E-E%20verification.md) covers source limits, refresh and expiry.
 
+### Client hearing reminders
+
+1. In a signed-in personal Mac workspace, open **Court diary → Client reminders**. Select an upcoming hearing and a client or represented party from **Parties**. Include private cases only when needed.
+2. Review the date, time in IST and court. Check the recorded client address. Configure Resend under **Contacts → Email settings**, or WhatsApp Business under **Connections**. WhatsApp needs an international number starting with `+`. Confirm the client's opt-in and conversation eligibility for each WhatsApp send.
+3. Confirm the exact message. **Check delivery** refreshes an email receipt. WhatsApp acceptance does not prove delivery. If a request is unconfirmed, wait 20 seconds, refresh and check with the provider before choosing a retry or another channel. Every fallback requires a separate review.
+
+These are manual reminders. No messages leave the app on a timer. See [Phase 13E-G verification](Phase%2013E-G%20verification.md) for safeguards and limits.
+
 ### Google and Outlook Calendar sync
 
 1. Open **Court diary → Calendar sync** in the signed-in personal Mac workspace. Choose Google Calendar or Outlook Calendar. In **Connections**, save an authorized access token, then choose **Manage → Check account**. Check the address before continuing.
